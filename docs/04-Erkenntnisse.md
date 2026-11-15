@@ -1865,6 +1865,16 @@ mode, it has no 50 Hz. The time base (`MD_VGA`) and the line doubling
 (`MD_VERTFLAG`) stay inherited, so the program still runs at RGB and VGA.
 The ST build does the same in `ST.S` (sync bit, PAL bit on the Falcon).
 
+**Addendum 2026-11-12 (T77 passed): only the time base is inherited.**
+`Open_screen` keeps only `MD_VGA` from the desktop mode and sets the rest:
+at RGB `MD_PAL` as before; at VGA `MD_VERTFLAG`, the line doubling, so the
+Videl shows 320x240 and `Vga_200_lines` centres our 200 lines in it (without
+the bit, from a 640x480 desktop, it showed 480 lines: our second screen and
+foreign memory below the first); `MD_OVERSCAN` never. `MODEMASK` is gone
+from `FALCON_OFF.S`; `HOSTMESS.S` and the archived `farbkante.s` and
+`timerb.s` keep their own copy. The lesson above stands: what belongs to the
+monitor, the time base, is inherited; what follows from our picture is set.
+
 ## 153. Ein Palettenwechsel je Bild ist die Frage -- nicht dreißig
 
 > Gruppe **T** (Timer-B-Raster), Regel in der Kurzform.
@@ -5416,3 +5426,21 @@ our `Bibliothek_vbl` does. Fixed in the library by capping `Timer`
 (docs/17 D11). *(Rule: a counter in the VBL that only a game action
 clears runs for as long as the player waits.)*
 
+
+## 276. install.py stopped in every package: an argparse default that looks the game files up
+
+*2026-11-15, found by the package probe of `tools/make_packages.py` before
+0.9; the released 0.8.5 packages are older and not hit.*
+
+`thalion_prepare.py`, `am2cpu_extract.py`, `build_name.py` and
+`text_labels.py` wrote `add_argument("--amberfiles",
+default=paths.amberfiles())`. Python computes a default when the line runs,
+so the lookup ran even when `install.py` named the folder. Since 24a6fca
+(2026-11-12) `paths.daten()` resolves zips and disk images and stops when it
+finds nothing; on a player's PC there is no `ambermoon_gamedata/`, so
+`install.py` stopped with "AMBER_DATEN: no game files" for every version.
+In the repository the lookup always found the user's files, so no build
+showed it. Now the default is `None` and the tools look up only when the
+argument is missing. *(Rule: a default that searches belongs after
+`parse_args`; a tool that also runs outside the repository must not ask
+`paths.py` for what it was given.)*

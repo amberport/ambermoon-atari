@@ -11,6 +11,10 @@ and never will be. The build reads them where they lie, takes what it
 needs and writes a folder `ATARI/` that you copy to a Falcon030 or an
 ST/STE.
 
+**Prebuilt programs** (from 0.8.5): the release packages in
+[amberport/ambermoon-atari-packages](https://github.com/amberport/ambermoon-atari-packages).
+This page is for building from source.
+
 **The short way is the [Quickstart in the README](../../README.md#quickstart):**
 put the game files into `ambermoon_gamedata/` next to the repository and
 run `sh tools/build_all.sh`. On Linux x86-64 the build fetches what else
@@ -29,6 +33,7 @@ stops.
 | Thalion's released source: the folder that holds `GAME_OFF.S`, `HULL/`, `MAP/` … | fetched by the build, or your clone of [jhorneman/ambermoon](https://github.com/jhorneman/ambermoon) | `AMBER_URCODE` |
 | Optional: Big Alec's YM music, `big_alec/ambermon.snd` | by hand from the [SNDH archive](https://sndh.atari.org/?ID=5364); the build does not download it | `AMBER_YMSNDH`: the file itself |
 | Optional: a TOS image, for the emulator Hatari | your own | `AMBER_TOS` |
+| Optional: a Falcon on the network with uIPtool, for `tools/testpaket.py falcon` | your own | `AMBER_FALCON`: its network address, not a path; no default |
 
 ### Telling the build where they are
 
@@ -72,6 +77,12 @@ nothing is ever written next to your files. If nothing names the game
 files and the default folder is missing, the build searches
 `ambermoon_gamedata/` for one set. With several sets it stops and lists
 them; name one.
+
+The tools that read the game files outside a build (`set_save_game.py`,
+`am2cpu_read.py`, `farbreduktion.py`, the save game editor, ...) find
+them the same way: `paths.amberfiles()` and `paths.daten()` in
+`tools/paths.py` take `AMBER_DATEN` in every form above and unpack a zip
+or disk images into `build/game_files/` of the working tree they run in.
 
 **A build fits the game files it was built from.** The engine compares
 the version lines of the `Text.amb` it loads with those it was built for.
@@ -327,7 +338,8 @@ the test versions of the intros and the extro (chapter 9).
 game files, `python3 tools/make_packages.py GAME_FILES...` builds one zip
 per game version from a clean clone of the current commit; the receiver
 adds their own game files with the `install.py` inside (chapter 9,
-"Release packages").
+"Release packages"). Published packages are in
+`amberport/ambermoon-atari-packages`.
 
 **A build empties `ATARI/`** apart from `*.INF` and the other machine's
 programs, and that includes the save games. If you play from this folder,

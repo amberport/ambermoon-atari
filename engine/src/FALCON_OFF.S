@@ -102,75 +102,50 @@ VgetRGB  = 94
 EsetPalette = 84
 EgetPalette = 85
 
-; Videl: Farbtiefe und Spaltenzahl setzen, Monitorbits behalten
+; Videl: colour depth and columns; of the monitor bits Open_screen
+; (FALCON.S) keeps only the time base from the desktop (T77, user
+; 2026-11-09).
 BPS8    = 3
 COL40   = 0
-; Beim Moduswechsel nur die Monitorbits uebernehmen: VGA, PAL, Overscan und
-; vertikal.  Zwei Bits muessen dabei weg:
+; Two bits of the desktop mode must never come along, which is why
+; Open_screen keeps only MD_VGA instead of a mask:
 ;
-; Bit 3 (COL80).  Bleibt es stehen, ist der Bildschirm 640 Byte je Zeile
-; breit, das 320 Byte breite Bild erscheint doppelt nebeneinander und die
-; untere Haelfte bleibt Muell.
+; Bit 3 (COL80).  With it the screen is 640 bytes a line, the 320-byte
+; picture appears twice side by side and the lower half stays garbage.
 ;
-; Bit 7 (STMODES).  Es sagt, dass VIDEL die Bilddaten ST-vertraeglich lesen
-; soll, und das vertraegt sich nicht mit acht Ebenen.  Wer aus einem
-; 16-Farb-Desktop startet, der ST-vertraeglich laeuft, erbt das Bit und
-; bekommt STMODES zusammen mit BPS8 -- einen Modus, den es nicht gibt.  Das
-; Bild sieht dann genauso aus wie beim vergessenen COL80.  Aus einem
-; Desktop mit 256 Farben faellt es nicht auf, weil dort STMODES nicht
-; gesetzt ist.
+; Bit 7 (STMODES).  It tells the Videl to read the picture ST-compatibly,
+; which does not go with eight planes.  Started from a 16-colour desktop
+; that runs ST-compatibly, the bit came along with BPS8 -- a mode that does
+; not exist; the picture looked as with a forgotten COL80.  From a
+; 256-colour desktop it did not show, because STMODES is not set there.
 ;
-;     $092  STMODES + VGA + BPS4   ein 16-Farb-Desktop
-;     $093  STMODES + VGA + BPS8   daraus mit der alten Maske: ungueltig
-;     $013            VGA + BPS8   daraus mit dieser Maske: richtig
+;     $092  STMODES + VGA + BPS4   a 16-colour desktop
+;     $093  STMODES + VGA + BPS8   from it with the old mask: invalid
+;     $013            VGA + BPS8   from it with this mask: right
 ;
-; Die einzelnen Bits, benannt statt gerechnet:
-MD_VGA      = $010		; Bit 4: gesetzt = VGA, geloescht = RGB/TV
-MD_PAL      = $020		; Bit 5
-MD_OVERSCAN = $040		; Bit 6
-MD_STMODES  = $080		; Bit 7  (muss weg, siehe oben)
-MD_VERTFLAG = $100		; Bit 8: Zeilenverdopplung
-MODEMASK = MD_VGA+MD_PAL+MD_OVERSCAN+MD_VERTFLAG	; = $170
+; The single bits, named instead of computed:
+MD_VGA      = $010		; bit 4: set = VGA, clear = RGB/TV
+MD_PAL      = $020		; bit 5
+MD_OVERSCAN = $040		; bit 6
+MD_STMODES  = $080		; bit 7 (must go, see above)
+MD_VERTFLAG = $100		; bit 8: line doubling
 
 ; ***************************************************************************
-; **Die Monitorbits gehoeren dem Monitor, nicht uns.**
+; **The time base belongs to the monitor, not to us** (finding 152).
 ;
-; MODEMASK uebernimmt aus oldmode -- dem Modus, in dem der Rechner gerade
-; laeuft -- vier Bits, und alle vier haengen am *angeschlossenen* Geraet:
+; MD_VGA is the time base of the *connected* monitor: set 31 kHz (VGA),
+; clear 15 kHz (RGB/TV).  The Falcon shows ST-like resolutions on both kinds
+; of monitor; inherit the bit and the same program runs everywhere, fix it
+; and half the users are locked out.  That happened here from 2026-09-12 to
+; 2026-09-13 (a MODEMASK_RGB that cleared MD_VGA and MD_VERTFLAG); the
+; three reasons for it and why none held are in finding 152.
 ;
-;   MD_VGA       Zeitbasis: gesetzt 31 kHz (VGA), geloescht 15 kHz (RGB/TV)
-;   MD_VERTFLAG  an VGA die Zeilenverdopplung, die 200 Zeilen auf einen
-;                400-zeiligen Schirm bringt; an TV waere es Interlace
-;   MD_PAL       Bildnorm
-;   MD_OVERSCAN  Rand (an VGA ohnehin ungueltig)
-;
-; Der Falcon zeigt ST-vertraegliche Aufloesungen **an beiden** Monitorarten --
-; ST Low, Medium und High laufen an VGA wie am SC1224.  Erbt man die Bits,
-; laeuft dasselbe Programm ueberall; nagelt man eine Zeitbasis fest, sperrt
-; man die halbe Anwenderschaft aus.
-;
-; **Das ist hier schon passiert.**  Vom 2026-09-12 bis 2026-09-13 stand hier
-; ein MODEMASK_RGB, das MD_VGA und MD_VERTFLAG *loeschte* und damit 15 kHz
-; erzwang.  Die Begruendung hatte drei Gruende, und keiner hat gehalten:
-;
-;   1. "RGB ist die ST-vertraegliche Zeitbasis."  Stimmt, ist aber kein Grund:
-;      der Falcon kann ST-Aufloesungen auch an VGA, per Zeilenverdopplung.
-;   2. "Der STE kann nur RGB."  Stimmt ebenfalls -- betrifft aber einen
-;      eigenen Bau (PLANES=4, andere Hardwareschicht), nicht diesen hier.
-;      Der Falcon-Bau muss sich dafuer nicht beschneiden.
-;   3. "Timer-B-Raster sind auf Falcon-VGA unzuverlaessig."  Der Emulator-
-;      befund dahinter war untauglich (Hatari zeichnet Falcon-Bilder mit nur
-;      einer Palette, Erkenntnis 150).  Und die Demoszene macht zeilengenaue
-;      Palettenwechsel auf dem Falcon sehr wohl -- mit Jitter-Vorbehalt, auf
-;      VGA mehr als an RGB, aber sie gehen.
-;
-; Einzelheiten in Erkenntnis 152.  Kurz: erben, nicht setzen -- except PAL
-; at RGB.
-;
-; **Exception since 2026-10-25 (T65):** at RGB Open_screen (FALCON.S) sets
-; MD_PAL (50 Hz), because Thalion counts VBLs for 50 Hz; VGA keeps its
-; mode, it has no 50 Hz.  The time base (MD_VGA) and the line doubling
-; (MD_VERTFLAG) stay inherited.
+; Until T77 a MODEMASK (MD_VGA+MD_PAL+MD_OVERSCAN+MD_VERTFLAG) inherited
+; four bits, since T65 with MD_PAL set at RGB.  Since T77 (passed
+; 2026-11-12) Open_screen inherits only MD_VGA and sets the rest from it
+; and our 200 lines: at RGB MD_PAL (50 Hz, Thalion counts VBLs for 50 Hz),
+; at VGA MD_VERTFLAG (320x240, our 200 lines centred by Vga_200_lines);
+; MD_OVERSCAN never.
 ;
 ; **Zur Monitorerkennung**, falls sie je gebraucht wird: $FF8006 Bit 7-6
 ; meldet den angeschlossenen Monitor (00 mono, 01 RGB, 10 VGA, 11 Fernseher).

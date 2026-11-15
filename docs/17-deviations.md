@@ -32,7 +32,7 @@ markers of D2, D4 and D5 in the 2D session's files stand on `main`
 | D6 | 1, 2 | YM music from Big Alec's SNDH file (`big_alec/ambermon.snd`, until 2026-10-27 the "Ambermoon Music Demo" disk), extracted at build time; Big Alec's player instead of Thalion's | ST, Falcon with `YM` | user, 2026-09-29 (docs/11 7.1) | open (music session) |
 | D7 | 2 | Game versions 1.01 and 1.07: `Text.amb`, `Objects.amb`, `Button_graphics` made from `AM2_CPU` at build time | both | user, 2026-11-02 | `tools/thalion_prepare.py` |
 | D8 | 1 | Our column loop for opaque 3D walls instead of Thalion's inner loop in `put_dpoly`; same picture, point for point | both | user, 2026-11-02 | `HULL/D3_WALLS.S`, `tools/am2cpu_code.py` (`EINGRIFFE`), `engine/engine.s` |
-| D9 | 1 | Texel loop of floor and ceiling (Falcon Tempo, E16); the number is kept for it, the text follows from Falcon Tempo after T74 | Falcon | open (Falcon Tempo) | open (Falcon Tempo: `HULL/D3_FLOOR.S`) |
+| D9 | 1 | Our texel loop of floor and ceiling instead of Thalion's in `Draw_floor`; the line table stays Thalion's; same picture, point for point | Falcon (68000 code; the ST draws no floors) | user, 2026-11-02 (E16 step 2), OK 2026-11-04; kept after T74, 2026-11-14 | `HULL/D3_FLOOR.S`, `tools/am2cpu_code.py` (`EINGRIFFE`), `engine/engine.s` |
 | D10 | 1 | Coarse walls while the view moves: opaque walls in pairs of columns from one texel; standing still, Thalion's picture; a switch, off by default. For it, the first instruction of Thalion's `Draw_dungeon` is turned into a jump to our `D3_frame` at run time | both | user, 2026-11-04 | `HULL/D3_WALLS.S`, `engine/engine.s` |
 | D11 | 1 | `Timer` capped at $1000 in the VBL, so that Thalion's word compare in `Make_2D_move` cannot go negative: the 2D map no longer stops taking moves after 9–11 minutes of standing still (a bug of the Amiga original) | both | user, 2026-11-06 | `HULL/LIBRARY.S` (`Bibliothek_vbl`) |
 | D12 | 1 | Our loop for the horizontal scaling of an enlarged 3D object instead of Thalion's in `draw_zoomshape`; same picture, point for point | both | user, 2026-11-07 | `HULL/D3_WALLS.S`, `tools/am2cpu_code.py` (`EINGRIFFE`, `EINSPRUENGE`) |
@@ -233,7 +233,7 @@ for them.
 |---|---|---|---|---|
 | `put_dpoly` | near plane, projection, edge list, clipping in x, the loop of see-through walls | the column loop of opaque walls; coarse walls while moving (switch, off) | D8, D10 | `-DWALLS_THALION=1`; `COARSE_WALLS=NO` |
 | `draw_zoomshape` | clipping, step tables, shrunk objects, mask, copy into the 3D buffer | the horizontal scaling of enlarged objects | D12 | `-DZOOM_THALION=1` |
-| `Draw_floor`, `Draw_ceiling` | Falcon: open (Falcon Tempo) | Falcon: the texel loop (open) | D9 | open |
+| `Draw_floor`, `Draw_ceiling` | lines, angles, corner vectors, the line table (u and v at both edges of each line) | the texel loop (Falcon; the ST draws no floors) | D9 | `-DFLOOR_THALION=1` |
 | `Draw_zoom_shape`, `Draw_zoom_silhouette` (combat) | head and zoom tables | the blitter part (`COMBAT_SUP.S`, hardware layer, no deviation) | – | – |
 | `Sa_spieler` (music) | the player | operands bent onto shadow registers (D2) | D2 | – |
 | `Insert_horizon`, `Recolour_block`, `Fade_colour`, `Lob_core`, the library data | all | – | D2 | – |
@@ -581,6 +581,9 @@ The same code runs on Falcon and ST, with no machine switch.
 point (docs/05c, 3D profile). One code base for both machines was the user's
 condition.
 
+**Measured.** All 3D measurements behind this deviation (A500, STE,
+Falcon 030, CT60) side by side: `docs/developer/12-3d-measurements.md`.
+
 **Decided.** User, 2026-11-02: "los, dinge, die sinnvoll sind und eine Codebasis
 erlauben, bitte auch für falcon 3d umsetzen und dich mit falcon tempo abstimmen.
 damit wartbarkeit beider versionen einfacher bleibt". Before it, on goal 1: "das
@@ -602,6 +605,72 @@ include in `engine/engine.s`.
 **Going back.** `VASM_EXTRA="-DWALLS_THALION=1"` takes Thalion's loop in one
 build; it stays in the program for that. For good: delete `EINGRIFFE` and the two
 `put_dpoly_*` entries in `tools/am2cpu_code.py`, and the file and its include.
+
+## D9: the texel loop of floor and ceiling (goal 1)
+
+**What.** Thalion's `Draw_ceiling` and `Draw_floor` from `AM2_CPU` keep
+everything up to the line table: lines, angles, the four corner vectors, per
+line u and v at the left and right edge. The build turns the first
+instruction of the texel loop, `movea.l MPB_ptr,a3`, into `jmp Floor_texels`
+(same length, `EINGRIFFE` in `tools/am2cpu_code.py`). `Floor_texels` steps
+through the texture with Thalion's arithmetic, carry for carry, but gathers
+the 8 points of a longword of the 3D buffer in a register through a table of
+16 longwords, where Thalion writes each texel as a byte into a line, reads it
+back and converts four at a time through a 64 KB table that the 68030's data
+cache cannot hold. `3D_MAP.S` is untouched. 68000 code with no machine switch;
+on the ST Thalion never draws floors (`CPU_68020_plus` is clear), so it runs
+on the Falcon only.
+
+**Step 2, hidden groups (E16 step 3, since 2026-11-15).** Floor and ceiling
+wait in a slot until the first drawing call of `Draw_faces`' pass 2 and
+then skip the 8-column groups that opaque walls paint over. Two more
+entries in `EINGRIFFE` take the second instruction of `put_dpoly`
+(0:$29A76, `move.l a0,$E930` -> `jmp Floor_hook_wall`) and of
+`draw_zoomshape` (0:$2A03C, `move.w d1,$E27A` -> `jmp Floor_hook_zoom`);
+the hooks go on at the names `put_dpoly_head` and `draw_zoomshape_head`.
+The first instruction stays free, so `FRAME_CLOCK.S` still binds at +0.
+`Show_MOVEP_screen` (`D3_SUP.S`) calls `Floor_flush` for a frame whose
+pass 2 draws nothing. On the ST, where no floor is drawn, each wall and
+object costs a flag test and the moved instruction, and the slots take
+about 5.2 KB of BSS. Details: docs/02 A7, "Hidden groups".
+
+**Why.** Floor and ceiling cost about 4 of 9 VBL of a 3D frame on the Falcon
+030 (finding 201; T117, docs/05c: 9.0 against 5.2 VBL a frame without them).
+Measured gain on the 030 (T74): floor and ceiling 2.90 → 2.55 VBL a frame
+standing in the cellar, 3.13 → 2.67 walking, 1.54 → 1.32 in Spannenberg, 12 to
+15 %, a quarter of what Hatari showed. Step 2: about 1 VBL a frame less
+near walls (the bar 4 -> 3, Hatari).
+
+**Measured.** All 3D measurements behind this deviation (A500, STE,
+Falcon 030, CT60) side by side: `docs/developer/12-3d-measurements.md`.
+
+**Decided.** User, 2026-11-02 (draft E16 step 2), OK 2026-11-04 ("beides
+los"); after T74 (2026-11-14): "D9 soll bleiben". Step 2: user's OK to E16
+step 3, 2026-11-15 ("Los").
+
+**Same picture.** `VASM_EXTRA="-DFLOORCHECK=1"` draws every frame both ways and
+compares the buffers (docs/02 A7). Step 2: `VASM_EXTRA="-DFLOORSKIPCHECK=1"`
+checks the skipped groups in real frames: 0 bad, 0 different, 0 lost at
+T115 A, T115 E and Spannenberg; the shots equal the build before byte for
+byte.
+
+**Tested.** T74 passed on the Falcon 030 with 1.07 en (user, 2026-11-14:
+"sichtprüfung war identisch"). Step 2: T81 passed (user, 2026-11-15; same
+picture, by eye).
+
+**Where.** `engine/src/HULL/D3_FLOOR.S` (Falcon Tempo's file), the table
+`EINGRIFFE` in `tools/am2cpu_code.py`, the include in `engine/engine.s`.
+Committed on `falcon-tempo` as 9ff6e8a; on main with the merge of that branch.
+Step 2: also `engine/src/HULL/D3_SUP.S` (`jsr Floor_flush`), two more
+entries in `EINGRIFFE`; `falcon-tempo` 6767c91.
+
+**Going back.** `VASM_EXTRA="-DFLOOR_THALION=1"` takes Thalion's loop
+(`Floor_texels_thalion`, kept in the program) in one build. For good: delete
+the entry in `EINGRIFFE`, `Floor_texels_thalion`, the file and its include.
+`FLOOR_THALION` also takes back step 2 (floor and ceiling drawn at once and
+whole). Step 2 alone for good: the two entries in `EINGRIFFE`, the names
+`put_dpoly_head` and `draw_zoomshape_head`, the `jsr Floor_flush` and the
+slot code in `D3_FLOOR.S`.
 
 ## D10: coarse walls while the view moves (goal 1)
 
@@ -630,6 +699,9 @@ picture costs 87-95 cycles a point, and there is not much more in it
 (STE, 8 MHz), the same standing frames once full and once coarse
 (`COARSE_ALWAYS`, a measuring switch): Keller 10.75 → 9.71 VBL a frame,
 Spannenberg 10.99 → 9.09.
+
+**Measured.** All 3D measurements behind this deviation (A500, STE,
+Falcon 030, CT60) side by side: `docs/developer/12-3d-measurements.md`.
 
 **Decided.** User, 2026-11-04, on the proposal to draw walls in double
 width only while moving, as a switch: "2 als schalter"; on a renderer of our
@@ -731,6 +803,9 @@ on the ST: 0.5 M cycles at 99 a point (docs/05c, "Objects in 3D"). Objects
 close by are about 1:1 across: Grandfather's cellar, a pillar one square ahead,
 63 columns from 63 source columns. Hatari STE, standing, VBL per frame:
 
+**Measured.** All 3D measurements behind this deviation (A500, STE,
+Falcon 030, CT60) side by side: `docs/developer/12-3d-measurements.md`.
+
 | Scene (docs/05c) | Thalion | D12 | the step itself |
 |---|---|---|---|
 | A, a pillar close by | 15.15 | 12.20 | 499 k → 54 k |
@@ -796,6 +871,9 @@ ST, with no machine switch.
 
 **Why.** Speed in 3D on the ST, the next step after D12 (docs/05c, "Speed in
 3D, step 0"). Hatari STE, standing, cycles per frame:
+
+**Measured.** All 3D measurements behind this deviation (A500, STE,
+Falcon 030, CT60) side by side: `docs/developer/12-3d-measurements.md`.
 
 | | Thalion | D13 |
 |---|---|---|

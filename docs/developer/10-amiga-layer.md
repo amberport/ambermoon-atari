@@ -468,29 +468,32 @@ Amiga (the intro relies on it). Line and fill mode are counted in
 `Bl_fremd`, not executed; none of the programs uses them.
 
 `Amiga_blit_genau` is the exact reference. In front of it, `Amiga_blit`
-looks for a pattern with a tight loop:
+looks for a pattern with a tight loop; line and fill mode, blits without
+D and descending blits always take the exact way:
 
-| Path | Pattern | Written for |
+| Path | Pattern | Used by |
 |---|---|---|
-| `Bl_schnell_spalte` | one word column, `$CA` or `$E2`, up or down | Thalion's zoom in the intro |
-| `Bl_schnell_stern` | `$CA`, two words, `ASH` = `BSH` | the fantasy intro's stars (before E30) |
-| `Bl_schnell_ca` | `$CA`, A?B:C, C = D | the fantasy intro's logo (before E30) |
-| `Bl_schnell_d8` | `$D8`, C?B:A, unshifted | the extro's scroll text |
-| `Bl_schnell_fc`, `_fe` | OR of two or three sources, shifted | the intro's space scene |
-| `Bl_schnell_f0`, `_00` | copy, clear | all |
-| `Bl_ziel_d8`, `_ca`, `_f0`, `_allg` | the same into a target screen (above) | extro text; intro logo stages, menu text |
+| `Bl_schnell_f0` | `$F0` ascending, only A and D, A unshifted: copy | all |
+| `Bl_schnell_00` | `$00` ascending, only D: clear | the intro |
+| `Bl_ziel_d8`, `_ca`, `_f0`, `_allg` | blits into a target screen (above) | extro text; intro logo stages, menu text |
 
 **What runs today.** The path is chosen by the registers, not by the
 program. Counted in Hatari (Falcon Tempo, 2026-10-30, `INTRO.TOS` alone
 from the desktop to the menu, no click): of 3025 blits 3008 went into a
 target (`Bl_ziel_ca` 2584, `Bl_ziel_f0` 412, `Bl_ziel_allg` 12), 15 to
-`Amiga_blit_genau`, 2 to `Bl_schnell_00`. None of the other fast paths
-was reached. Which call site gives which of these blits was not measured;
-the last column of the table comes from reading the code. The four cloud
-blits no longer count here: `Clouds_draw` replaces them (K3 at `$E3A`,
-above). The extro was not counted; no `$xFCA` word in its hunks, which does
-not rule out a computed value. Whether the unreached paths go is open
-(`docs/05b`, open points).
+`Amiga_blit_genau`, 2 to `Bl_schnell_00`. Which call site gives which of
+these blits was not measured; the last column of the table comes from
+reading the code. The four cloud blits no longer count here:
+`Clouds_draw` replaces them (K3 at `$E3A`, above).
+
+**Six fast paths went** (T75, 2026-11-14): `Bl_schnell_spalte` (a word
+column, Thalion's zoom in the intro), `Bl_schnell_stern` and
+`Bl_schnell_ca` (the fantasy intro before E30), `Bl_schnell_d8` (the
+extro's scroll text) and `Bl_schnell_fc`, `_fe` (the intro's space
+scene). Since the target screens and our own routines in the intro,
+nothing reached them in Amiga memory: the count of the intro above and a
+count of the whole extro with clicks (2026-11-05). The exact way is
+their fallback; git has them (docs/11, "The fast ways").
 
 `BLIT_PRUEF` runs every fast blit through the exact path as well and
 counts differences (`Bl_abweichung`); with it the fast paths are

@@ -19,6 +19,9 @@ die Laufzeit unabhaengig vom VBL, daraus die Bildfrequenz (50 oder 60 Hz).
 Dahinter beim Fantasy-Intro "BILD": je Sekunde Bilder, knapp, zu spaet und
 die Summe von vindex (Bild_messen in fantasy/FEE_SUP.S).
 
+Dahinter beim 3D-Test T73 "D3FR": Bilder und Bildzeiten; dann die Teile eines
+Bilds in VBL (D3_TEILE).
+
 Aufruf: mess_auswerten.py <Datei.MES> <Linkkarte.map> [--verlauf]
 """
 
@@ -104,6 +107,8 @@ def main():
         if daten[block_ab:block_ab + 4] == b"H200":
             takte = struct.unpack_from(">L", daten, block_ab + 4)[0]
             block_ab += 8
+        if daten[block_ab:block_ab + 4] == b"D3FR":
+            d3_block(daten, block_ab, werte, fach, fremd, gesamt, vbls, marken)
         if daten[block_ab:block_ab + 4] == b"BILD":
             n = struct.unpack_from(">H", daten, block_ab + 4)[0]
             bilder = [struct.unpack_from(">HHHH", daten, block_ab + 8 + 8 * i)
@@ -138,6 +143,64 @@ def main():
                 bi, kn, sp, vi = bilder[s]
                 zeile += f"   {bi:3d} {kn:3d} {sp:3d}  {vi / max(bi, 1):4.2f}"
             print(zeile)
+
+
+# D3MESS (engine/src/HULL/D3_MESS.S): the parts of a 3D frame.  A label's part
+# is the first entry whose prefix fits; what fits none counts as "other", and
+# Thalion's geometry is in there.  Walls and objects name both Thalion's loops
+# and ours in D3_WALLS.S (D8, D10, D12); T74's first count had the wall loop
+# under "other".
+D3_TEILE = (
+    ("wait for the VBL", ("as_warten",)),
+    ("floor, ceiling", ("Draw_floor", "Draw_ceiling", "Floor_", "fl_", "fll_", "fld_")),
+    ("walls", ("put_dpoly", "Am2cpu_0_29E52", "Am2cpu_11_",
+               "Wall_", "wall_", "wc", "wpo_", "wpm_", "wpl", "Coarse_")),
+    ("objects", ("draw_zoomshape", "Am2cpu_0_2A6CA", "Zoom_columns", "zoom_ours", "zc")),
+    ("horizon", ("Insert_horizon",)),
+    ("show buffer", ("Show_MOVEP_screen", "sms_", "sme_", "smv_", "Zeilenersatz", "ze_")),
+    ("mouse pointer", ("Zeiger", "zeiger", "Draw_HDOBs", "Erase_HDOBs")),
+    ("music", ("Musik", "Mischer", "md_", "mx_", "mk_", "Sa_", "sa_")),
+    ("measuring", ("D3m_", "d3f_", "d3s_", "d3p_", "d3t_", "d3w_", "Zeigertakt", "ztb_", "ztz_")),
+)
+
+
+def d3_teil(name):
+    for teil, praefixe in D3_TEILE:
+        if name.startswith(praefixe):
+            return teil
+    return "other"
+
+
+def d3_block(daten, ab, werte, fach, fremd, gesamt, vbls, marken):
+    """The parts of a frame, in VBL per frame.  A bin with a label in it goes
+    to its last label: the wait loop as_warten shares a bin with the code in
+    front of it, and nearly all of that bin's samples are the loop."""
+    bilder = struct.unpack_from(">L", daten, ab + 4)[0]
+    takte = struct.unpack_from(">16H", daten, ab + 8)
+    print(f"\n3D frames: {bilder}, {vbls / max(bilder, 1):.2f} VBL per frame")
+    print("Frame times: " + ", ".join(f"{i}: {n}" for i, n in enumerate(takte) if n)
+          + "  (VBL: frames; 15 = 15 or more)")
+    teile = {}
+    andere = {}
+    k = 0
+    for i, n in enumerate(werte):
+        while k < len(marken) and marken[k][0] < (i + 1) * fach:
+            k += 1
+        if not n or not k:
+            continue
+        name = marken[k - 1][1]
+        teil = d3_teil(name)
+        teile[teil] = teile.get(teil, 0) + n
+        if teil == "other":
+            andere[name] = andere.get(name, 0) + n
+    teile["outside the program (TOS)"] = fremd
+    je_bild = vbls / max(bilder, 1) / max(gesamt, 1)
+    print(f"\nParts of a frame ({gesamt} samples):")
+    for teil, n in sorted(teile.items(), key=lambda x: -x[1]):
+        print(f"  {teil:28s} {n:8d}  {100 * n / max(gesamt, 1):5.1f} %  {n * je_bild:5.2f} VBL")
+    print("\nThe largest of \"other\":")
+    for name, n in sorted(andere.items(), key=lambda x: -x[1])[:25]:
+        print(f"  {name:28s} {n:8d}  {100 * n / max(gesamt, 1):5.1f} %  {n * je_bild:5.2f} VBL")
 
 
 def art_text(art):

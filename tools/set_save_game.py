@@ -114,6 +114,10 @@ def main():
     if not 1 <= o.slot <= SLOTS:
         sys.exit("--slot 1..10 (0 is the template \"new game\")")
     source = o.source or os.path.join(paths.amberfiles(), "Save.00")
+    if not o.source and not os.path.isdir(source):
+        # Thalion's 1.0x have no Save.00; their new game is Initial/
+        # (thalion_prepare.py copies it to Save.00-10 for the build).
+        source = os.path.join(paths.amberfiles(), "Initial")
 
     m = load_map(o.map)
     kind = {1: "3D", 2: "2D"}.get(m["type"], "?")

@@ -1,5 +1,35 @@
 # Release notes
 
+## 0.9
+
+### Falcon030: the game is complete
+
+Every part of the game now runs on the Falcon: 2D and 3D maps with floor and ceiling textures, combat, inventory, saving and loading, the music, the fantasy intro, the intro and the extro. It has not been played through to the end yet, and some parts of combat are untested (see [Known limitations](README.md#known-limitations)).
+
+- **3D is faster on the Falcon030:** floor and ceiling are drawn about 12–15 % faster, floor and ceiling hidden behind walls are no longer drawn, and the picture reaches the screen faster. Together that is about one screen refresh less per picture in Spannenberg, and near walls one more. There is still room for more.
+- **CT60 (68060):** the game now uses TT-RAM (Alt-RAM) and runs smoothly. One `ENGINE.TOS` runs on every Falcon, with or without TT-RAM.
+- **VGA monitors:** the display is fixed; the picture is now centred on the screen.
+
+### ST/STE
+
+- **Combat on the STE is much faster:** the monsters zoom in and out more quickly, and the background is put back faster.
+- **Better colours, above all on the maps:** the ST's 16 colours per screen area are chosen anew, so paths, shores and the greens of the forests stay apart.
+
+### Both machines
+
+- **Text:** long texts scroll quickly, and all text is drawn faster.
+- **Map texts:** the port fixes leftover characters after the last word of some map texts in the original versions 1.01 and 1.07 (for example the lizard on the desert map). 1.2x has them fixed already.
+- **A start page:** before the game starts, it shows the build, the game version and where the program was loaded. The same text is in `ATARI\AMBFILES\START.TXT`. Please add it to bug reports.
+
+### Not in this release
+
+- **YM music for the intro and the extro** is being worked on. First tests went well, but it is not good enough yet, so it stays out of 0.9.
+
+### For those who build it themselves
+
+- A save game editor page: `tools/save_editor/` writes a page to view and change the party's characters.
+- Documentation for testers: installing the packages and choosing the music.
+
 ## 0.8.5
 
 ### Faster 3D on both machines

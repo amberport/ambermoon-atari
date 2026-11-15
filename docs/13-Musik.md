@@ -207,7 +207,7 @@ Hunk 3 ab `$37BE`. Sprungtabelle:
 | +20 | `$2BC8E` | niemand (abs.) | einen Ton auf Kanal `d1` sofort anschlagen (Klangeffekt), mit `Disable`/`Enable` und sofortigem `DMACON` |
 | +24 | `$2ADD6` | VBL (0:`$21278`) | der Takt selbst, einmal je Bild, ohne Betriebssystem. (Über `Cause` (-180) ruft ihn nur der CIA-Interrupt 0:`$2AD98`, den +4 anmeldet; das Spiel tut das nie.) |
 
-**Hardware im Spieler, ausgezählt** (2026-10-01, `am2cpu_lesen.py dis`).
+**Hardware im Spieler, ausgezählt** (2026-10-01, `am2cpu_read.py dis`).
 Die Kanäle spricht der Spieler über `a3` an: `lea $DFF0A0/B0/C0/D0,a3` an
 drei Stellen je vier (`$2ADE8`, `$2AF7A`, `$2B3BA`) und einmal gerechnet
 (`$2BCF0`). Darüber schreibt er:
@@ -310,10 +310,16 @@ eine Attrappe (`SDL_AUDIODRIVER=dummy`); nicht nachgewiesen.
 bleibt als Rückfall: Ist der DSP belegt (`Dsp_Lock`), oder ist der Bau mit
 `VASM_EXTRA="-DMUSIK_CPU=1"` übersetzt, mischt wieder der Prozessor.
 
-- **Bau:** `a56` (Ubuntu-Paket `a56`) übersetzt in `build_engine.sh` (Falcon only; the ST build skips it),
-  `tools/dsp_lod.py` macht daraus das Abbild für `Dsp_ExecBoot` (nur
-  P-Speicher, höchstens 512 Worte; jetzt 298), `MUSIK_SUP.S` holt es mit
-  `incbin`. Ohne `a56` bricht der Bau ab.
+- **Build:** `a56` (Ubuntu package `a56`) assembles the mixer through
+  `tools/musik_dsp.sh`, called by `build_engine.sh` (Falcon only; the ST
+  build skips it) and `amiga_bauen.sh`. `tools/dsp_lod.py` turns the result
+  into the image for `Dsp_ExecBoot` (P memory only, at most 512 words; now
+  298), which `musik/mischer_daten.i` includes with `incbin`. **`a56` is
+  optional** (main, 2026-11-02): the image lies in the repository as
+  `musik/musik_dsp.dsp`, and a build without `a56` takes that one. With
+  `a56` the result must equal it, or the build stops; after a change to
+  `MUSIK_DSP.A56`, `cp build/musik_dsp.dsp musik/musik_dsp.dsp` and commit
+  it with the source.
 - **Ausgabeweg:** `Dsp_ExecBoot`, `Dsptristate(an, an)`, `Devconnect` von
   DSP-Senden auf den DAC, 12 292 Hz. Die SSI sendet im Netzwerkbetrieb zwei
   16-Bit-Worte je Rahmen aus einem Ring in Y (schnelle Unterbrechung).
@@ -482,7 +488,12 @@ gehen nur noch Kopfwerte über den Port.
 The mixer (4b, 4c, 4e) left `MUSIK_SUP.S` and is now `musik/MISCHER.S`,
 for the game, the intro and the extro. No SECTION in it: the includer
 places `MISCHER.S` in code, `mischer_daten.i` in data, `mischer_bss.i` in
-bss and `mischer_chip.i` (the DMA ring) where memory is ST-RAM.
+bss. The DMA ring must lie in ST-RAM; the includer names it in `MS_RING`
+of the parameter block (since 2026-11-10, T76): intro and extro take
+`Musik_ring` from `mischer_chip.i` in their BSS (they load into ST-RAM),
+the game takes a block from `Mxalloc` mode 0 (`mu_ring_holen` in
+`MUSIK_SUP.S`), so `ENGINE.TOS` itself may load into TT-RAM (CT60).
+`MS_RING` 0 keeps the mixer silent.
 `mischer_daten.i` pulls in `build/musik_dsp.dsp`, which
 `tools/musik_dsp.sh` makes from `musik/MUSIK_DSP.A56`; the game's build
 calls it from `build_engine.sh` (Falcon only), the intro's from `amiga_bauen.sh`.
@@ -651,7 +662,7 @@ beiden Bauten.
 **Die Weiche.** Thalions `Set_music` und `Remove_music` rufen über das
 Makro `music` `Music_routine+0/+12/+16`. `Music_routine` ist jetzt unsere
 Sprungtabelle (sieben `bra.w`, je 4 Byte, im Programmabschnitt); Thalions
-Spieler aus AM2_CPU heißt `Sa_spieler` (`am2cpu_code.py`, `am2cpu_lesen.py`).
+Spieler aus AM2_CPU heißt `Sa_spieler` (`am2cpu_code.py`, `am2cpu_read.py`).
 Ohne YM geht jeder Einsprung unverändert dorthin; `mk_takt` ruft
 `Sa_spieler+24` direkt. Mit YM nimmt `mw_start` die Nummer aus Thalions
 `Playing_music` (Set_music setzt sie vor `Music_start`), schlägt sie in

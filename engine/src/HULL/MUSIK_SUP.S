@@ -171,9 +171,27 @@ Musik_install:
 	moveq	#0,d0
 	move.b	mi_wahl,d0		; MI_DSP, MI_CPU = MISCHER_DSP, MISCHER_CPU
 	move.w	d0,MS_WAHL(a0)
+	bsr	mu_ring_holen		; MS_RING, 0 without ST-RAM
 	bsr	Mischer_install
 .raus:	movem.l	(sp)+,d0/a0
 	rts
+
+; mu_ring_holen -- the mixer's DMA ring in ST-RAM (Mxalloc mode 0), into
+; MS_RING of mu_satz.  Not in the program's BSS: with TT-RAM flags in the
+; header (CT60, T76) TOS would load the BSS there, and the sound DMA reads
+; only ST-RAM.  Once per run; TOS frees the block when the program ends.
+; Without memory MS_RING stays 0 and the mixer stays silent.  Only d0
+; changes.
+mu_ring_holen:
+	tst.l	mu_satz+MS_RING
+	bne.s	.da
+	clr.w	-(sp)			; mode 0: ST-RAM only
+	move.l	#MUSIK_RING_B,-(sp)
+	move.w	#Mxalloc,-(sp)
+	Gemdos
+	addq.l	#8,sp
+	move.l	d0,mu_satz+MS_RING	; GEMDOS blocks start even
+.da:	rts
 
 ; mu_takt -- the tick for the mixer: Thalion's +24 (AM2_CPU 0:$21270), past
 ; the switch Music_routine.  It saves d0-a6 itself (0:$2ADD6).  The mixer
@@ -225,6 +243,7 @@ mu_satz:				; parameter block (MISCHER.S, MS_*)
 	dc.l	Am2cpu_3_037BE		; 4e: the four channel records
 	dc.l	Am2cpu_3_03AF6		; 4e: the player's silence
 	dc.w	0			; wahl, from AMBER.INF
+	dc.l	0			; ring, mu_ring_holen
 	even
 
 	SECTION	Program,code
@@ -586,8 +605,7 @@ mm_text:	ds.b	300+MM_HOECHSTENS*80
 	INCLUDE	"../musik/mischer_daten.i"
 	SECTION	Fast_BSS,bss
 	INCLUDE	"../musik/mischer_bss.i"
-	SECTION	Chip_BSS,bss		; DMA reads only ST-RAM
-	INCLUDE	"../musik/mischer_chip.i"
+	; the DMA ring: mu_ring_holen (Mxalloc mode 0), not mischer_chip.i
 
 	SECTION	Program,code
 	ENDC				; ZIEL_ST

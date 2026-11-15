@@ -103,31 +103,39 @@ Open_screen:
 	lea	10(sp),sp
 
 ; ---- jetzt erst umschalten ----
-; **The monitor bits are inherited, not set -- with one exception.**  oldmode
-; is the mode the machine runs in now, the one that fits the *connected*
-; monitor.  MODEMASK keeps MD_VGA (time base 31 or 15 kHz), MD_VERTFLAG (at
-; VGA the line doubling that puts 200 lines on a 400-line screen), MD_PAL and
-; MD_OVERSCAN.  We set what is ours: eight planes, 40 columns; and at RGB
-; MD_PAL, because Thalion counts VBLs for 50 Hz (T65, 2026-10-27).
-;
-; So the same program runs at RGB *and* at VGA -- the Falcon shows
-; ST-compatible resolutions on both.  Fixing a time base here locks out half
-; the users; that was the case from 2026-09-12 to 2026-09-13 (finding 152).
-; PAL at RGB is not a time base: RGB stays 15 kHz.
+; **The time base is inherited, the rest is set** (T77, user 2026-11-09).
+; oldmode is the mode the machine runs in now, the one that fits the
+; *connected* monitor; of it we keep only MD_VGA (31 or 15 kHz).  Fixing a
+; time base here locks out half the users; that was the case from 2026-09-12
+; to 2026-09-13 (finding 152).  Everything else follows from the time base
+; and our 200 lines, so we set it: eight planes, 40 columns, and
+;   at RGB  MD_PAL, because Thalion counts VBLs for 50 Hz (T65, 2026-10-27);
+;           no MD_VERTFLAG (it would be interlace, 400 lines);
+;   at VGA  MD_VERTFLAG, the line doubling: 240 lines.  Without it the Videl
+;           shows 480 lines, our second screen below the first and foreign
+;           memory below that (seen in Hatari from a 640x480 desktop).  The
+;           40 lines over our 200 go into the border: Vga_200_lines below.
+; MD_OVERSCAN is not inherited either: we have no overscan screen.
 	move.w	oldmode(a5),d0
-	and.w	#MODEMASK,d0		; Monitorbits vom Desktop uebernehmen
+	and.w	#MD_VGA,d0		; only the time base from the desktop
 	or.w	#BPS8+COL40,d0
-	; At RGB always PAL (main's wish, user 2026-10-25): Thalion counts VBLs
-	; for 50 Hz (Realtime, VBLs_per_step "10 seconds on 50 Hz", Delay), and
-	; a 60 Hz desktop ran the game a fifth too fast.  VGA keeps its mode.
 	btst	#4,d0			; MD_VGA
 	bne.b	.vga
 	or.w	#MD_PAL,d0
-.vga:
+	bra.b	.modus
+.vga:	or.w	#MD_VERTFLAG,d0
+.modus:
 	move.w	d0,-(sp)
 	move.w	#VsetMode,-(sp)
 	Xbios
 	addq.l	#4,sp
+	btst	#4,oldmode+1(a5)	; MD_VGA, in the low byte
+	beq.b	.fenster
+	move.w	#Vsync,-(sp)		; the Videl registers after a frame start
+	Xbios
+	addq.l	#2,sp
+	bsr	Vga_200_lines
+.fenster:
 
 	pea	cursoff(pc)
 	move.w	#Cconws,-(sp)
@@ -167,6 +175,40 @@ Open_screen:
 	st	Schirme_an
 	st	Schirm_offen
 	rts
+
+; ***************************************************************************
+; Vga_200_lines -- at VGA show our 200 lines in the middle of the 240.
+;
+; VsetMode with MD_VERTFLAG gives 320x240 at VGA; there is no 200-line VGA
+; mode.  So the display window of the Videl (VDB, VDE: where the picture
+; begins and ends, the lines outside are border in colour 0, black) shrinks
+; by 20 lines at the top and 20 at the bottom.  The picture is centred, the
+; monitor gets the same timing as before (only the blanking moves), no
+; memory is added, and the screen shake works as at RGB (SCHIRM_RAND).
+; VsetMode on the way back (Close_screen) sets both registers anew.
+;
+; The registers count half-lines; how many make one of our lines is read off
+; the window itself (its height / 240), so no unit is assumed.  If the
+; height is not a multiple of 240, nothing is changed.
+;   Supervisor, after a Vsync.  d0-d1 are lost.
+; ***************************************************************************
+VIDEL_VDB	equ	$FFFF82A8	; vertical display begin, half-lines
+VIDEL_VDE	equ	$FFFF82AA	; vertical display end
+
+Vga_200_lines:
+	moveq	#0,d1
+	move.w	VIDEL_VDE.w,d1
+	sub.w	VIDEL_VDB.w,d1
+	bls.b	.raus
+	divu.w	#240,d1			; d1.w = half-lines per line
+	move.l	d1,d0
+	swap	d0
+	tst.w	d0
+	bne.b	.raus			; remainder: not our 240 lines
+	mulu.w	#(240-SCRH)/2,d1	; 20 lines
+	add.w	d1,VIDEL_VDB.w
+	sub.w	d1,VIDEL_VDE.w
+.raus:	rts
 
 ; ***************************************************************************
 ; Bildschirm abraeumen: zurueck auf den von TOS, alten Modus und alte

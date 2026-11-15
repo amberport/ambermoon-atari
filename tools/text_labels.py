@@ -253,9 +253,12 @@ def parse_text_amb(d):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--amberfiles", default=paths.amberfiles())
+    p.add_argument("--amberfiles", default=None,
+                   help="default: from tools/paths.py, looked up only when not given")
     p.add_argument("--out", default="build/textmarken.i")
     a = p.parse_args()
+    if a.amberfiles is None:
+        a.amberfiles = paths.amberfiles()
 
     kind, parts = unpack(open(os.path.join(a.amberfiles, "Text.amb"), "rb").read())
     if len(parts) != 1:

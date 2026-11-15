@@ -62,25 +62,45 @@
 # weighted, user 2026-11-06): the worlds stay weighted,
 # their large areas need it (Lyramion: sea blue instead of grey, the greens
 # apart); unweighted elsewhere keeps the rare accents.  Pal 7 (= 8, 9,
-# Grandfather's house) stays unweighted, so the kitchen fire keeps a
-# register of its own (user, 2026-11-06, after weighted 3; the editor shows
-# that kitchen).
+# Grandfather's house) was unweighted for the kitchen fire (user,
+# 2026-11-06); since 2026-11-15 it is weighted, and own registers keep the
+# accents instead.  Own registers (user, 2026-11-15, set in the palette
+# editor): pal 1, 2, 3, 4, 6, 7, 12, 14, 15, 16, 17.
 main method unweighted oklab
 pal 1 method weighted 1 oklab # Lyramion, maps 1-256
 pal 1 ramp 4
 pal 1 own 21
+pal 1 own 5 6
+pal 1 own 9 10 11
 pal 2 method weighted 1      # forest moon, maps 300-335
+pal 2 own 7 8 21
 pal 3 method weighted 1      # Morag, maps 513-528
+pal 3 own 22 23
+pal 3 own 10 11
+pal 3 own 7
 pal 4 method weighted 1
+pal 4 own 7 8
 pal 6 method weighted 1
+pal 6 own 14 15
+pal 6 own 12 13
+pal 7 method weighted 1
+pal 7 own 23 24
+pal 7 own 6 7
+pal 7 own 15
 pal 10 method weighted 3
 pal 11 method weighted 1
 pal 12 method weighted 1
+pal 12 own 12 13
+pal 12 own 2 3
 pal 13 method weighted 1
 pal 14 method weighted 1
+pal 14 own 14 15
 pal 15 method weighted 1
+pal 15 own 12 13
 pal 16 method weighted 1
+pal 16 own 12 13 23 24
 pal 17 method weighted 1
+pal 17 own 12 13
 pal 18 method weighted 1
 pal 19 method weighted 1
 pal 20 method weighted 1

@@ -1,0 +1,46 @@
+; ***************************************************************************
+; HOSTMESS.A56 -- the DSP side of musik/HOSTMESS.S (test build T73, docs/05b):
+; how fast do words cross the host port?
+;
+; The processor sends two words (host words, 24 bits): mode, N.
+;   mode 0: the DSP sends the counter 0, 1, ... N-1 as fast as it can.
+;   mode 1: the DSP takes N words and answers with their sum.
+; Then it waits for the next pair.
+; ***************************************************************************
+PBC	equ	$ffe0			; port B: host
+HSR	equ	$ffe9			; host status (bit 0 HRDF, 1 HTDE)
+HRX	equ	$ffeb			; host receive / transmit
+BCR	equ	$fffe			; bus wait states
+
+	org	p:0
+	jmp	start
+
+	org	p:$40
+start
+	movep	#0,x:<<BCR
+	movep	#1,x:<<PBC
+cmd
+w_mode	jclr	#0,x:<<HSR,w_mode
+	movep	x:<<HRX,b
+w_n	jclr	#0,x:<<HSR,w_n
+	movep	x:<<HRX,x0
+	clr	a
+	tst	b
+	jne	recv
+	move	#>1,y0
+	do	x0,s_end
+s_w	jclr	#1,x:<<HSR,s_w
+	movep	a1,x:<<HRX
+	add	y0,a
+s_end
+	jmp	cmd
+recv
+	do	x0,r_end
+r_w	jclr	#0,x:<<HSR,r_w
+	movep	x:<<HRX,y0
+	add	y0,a
+r_end
+a_w	jclr	#1,x:<<HSR,a_w
+	movep	a1,x:<<HRX
+	jmp	cmd
+	end

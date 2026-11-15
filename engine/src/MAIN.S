@@ -64,34 +64,6 @@ start:
 	addq.l	#8,sp
 	move.l	d0,alter_term
 
-	pea	m_hello(pc)
-	move.w	#Cconws,-(sp)
-	Gemdos
-	addq.l	#6,sp
-	; Which build, for which game files (tools/build_name.py, VERSION),
-	; two lines: "Ambermoon Atari 0.8 (65202f9)" and
-	; "for Ambermoon v1.07 26-3-1994 / English".
-	pea	Build_line
-	move.w	#Cconws,-(sp)
-	Gemdos
-	addq.l	#6,sp
-	; The load address as well (2026-10-02): with the PC of a crash
-	; (debugger, savestate) and the symbol map it leads to the routine.
-	; start ist der erste Befehl des Programms.
-	lea	start(pc),a0
-	move.l	a0,d0
-	lea	m_adresse_zahl,a0
-	lea	m_ziffern(pc),a1
-	moveq	#7,d2
-.hex:	rol.l	#4,d0
-	moveq	#$F,d1
-	and.w	d0,d1
-	move.b	(a1,d1.w),(a0)+
-	dbf	d2,.hex
-	pea	m_adresse
-	move.w	#Cconws,-(sp)
-	Gemdos
-	addq.l	#6,sp
 
 ; ---- Bibliotheksdaten ----
 	; Was im Original in AM2_CPU lag und Thalions Code an festen Adressen
@@ -99,6 +71,9 @@ start:
 	; zur Laufzeit geladen wird nur, was aus einer Spieldatei kommt.
 	bsr	Ordner_suchen		; AMBFILES\ vor jeden Dateinamen? (FILES_SUP.S)
 	bsr	Einstellungen_lesen	; AMBER.INF (E17), before Open_screen and Musik_install
+	; The start page (T43): build, game files, program address, settings;
+	; also into AMBFILES\START.TXT; 5 s or a key (START_PAGE.S).
+	jsr	Start_page
 	lea	Zeichensatz,a0		; fuer Put_text_line (WORDS_SUP.S)
 	move.l	a0,p_font(a5)
 	bsr	Load_objects		; Objects.amb -> Object_data
@@ -256,8 +231,8 @@ Main_loop:
 ; Einstellungen_lesen -- AMBER.INF, the one settings file (E17,
 ; shared/SETTINGS.S), read once at the start: after Ordner_suchen (Datei_name
 ; puts AMBFILES\ in front), before Open_screen (PLAIN_ST, ST.S) and
-; Musik_install (MUSIC, MUSIK_SUP.S).  The line under "Ladeadresse" shows
-; what was read.  Without the file every setting is SET_NONE, and each
+; Musik_install (MUSIC, MUSIK_SUP.S).  The start page (START_PAGE.S) shows
+; what came of it.  Without the file every setting is SET_NONE, and each
 ; reader takes its default.  COARSE_WALLS is set here, into Coarse_walls
 ; (D3_WALLS.S, docs/17 D10); not named, the built-in value stays.
 ;   All registers are preserved.
@@ -272,12 +247,6 @@ Einstellungen_lesen:
 	bmi.b	.text			; not named: the built-in value
 	sne	Coarse_walls		; SET_YES: $FF, SET_NO: 0
 .text:
-	lea	m_einstellungen,a0
-	bsr	Settings_text
-	pea	m_einstellungen
-	move.w	#Cconws,-(sp)
-	Gemdos
-	addq.l	#6,sp
 	movem.l	(sp)+,d0-d2/a0-a2
 	rts
 
@@ -373,6 +342,9 @@ Exit_program:
 	bne.b	.eigener_wert
 	move.l	#GAME_COMPLETED-ENDETEST,Return_value
 .eigener_wert:
+	ENDC
+	IFD	FRAME_CLOCK
+	jsr	Clock_write		; FRAMECLK.TXT (FRAME_CLOCK.S)
 	ENDC
 	jsr	Musik_remove		; DMA-Ton aus (MUSIK_SUP.S)
 	bsr	Raster_remove
@@ -522,11 +494,6 @@ Speicher_voll:
 
 ; ***************************************************************************
 	even
-; ESC v: TOS wraps long lines (the ST's 40 columns cut them otherwise)
-m_hello: dc.b	27,"v"
-	MACHINE_NAME			; per machine in vorspann.i
-	dc.b	13,10,0
-m_ziffern: dc.b	"0123456789ABCDEF"
 m_done:	dc.b	"Fertig.",13,10,0
 m_voll:	dc.b	"Speicher voll: Allocate_memory bekam nichts (Erkenntnis 182, 267).",13,10
 	dc.b	"Taste beendet.",13,10,0
@@ -534,8 +501,6 @@ m_noobj: dc.b	"OBJECTS.AMB fehlt -- kein Gewicht/keine Typpruefung.",13,10,0
 	even
 
 	SECTION	Fast_DATA,data
-m_adresse:	dc.b	"Ladeadresse $"
-m_adresse_zahl:	dc.b	"00000000",13,10,0
 m_amber_inf:	dc.b	"AMBER.INF",0
 ; at most 38 characters a line, for the ST's 40 columns
 m_wrong1:	dc.b	13,10,"The game files in AMBFILES\\ are not",13,10
@@ -557,8 +522,6 @@ Return_value:	ds.l	1
 Tos_rette:	ds.l	5		; d1-d2/a0-a2 ueber einen TOS-Aufruf (FALCON_OFF.S, 270)
 Wahl_vom_lader:	ds.b	1		; die Befehlszeile trug '0' oder '1'
 Im_notausgang:	ds.b	1		; gesetzt: Abbau aus etv_term, kein GEMDOS
-	even
-m_einstellungen: ds.b	SET_TEXT_LEN	; the AMBER.INF line (Einstellungen_lesen)
 	even
 alter_term:	ds.l	1		; etv_term vor uns (Notausgang)
 	IFD	ABSTURZTEST

@@ -136,10 +136,28 @@ EINSPRUENGE = {
     # put_dpoly: Thalion's column loops, opaque and see-through (D3_WALLS.S).
     (0, 0x29B56): "put_dpoly_opaque",
     (0, 0x29D1E): "put_dpoly_seethru",
+    # put_dpoly: the three subroutines of its head, each ending in rts, for
+    # Falcon Tempo's floor behind the walls (E16 step 3, an extension of D9;
+    # contracts in docs/02 "put_dpoly").  Names only, the piece is unchanged.
+    #   project:   a0 = dpoly_koos3d -> x, top, bottom of both ends at
+    #              9:$0E6D8, and the four flags "outside cy1/cy2".
+    #   nearclip:  a0 = dpoly_koos3d, cuts the edge at z = 0;
+    #              d0 = 0 visible, -1 both ends behind the viewer.
+    #   edges:     from 9:$0E6D8 the top and bottom row per column into
+    #              9:$0E6E8, cut at cx1/cx2.  Saves no register.
+    (0, 0x29E72): "put_dpoly_project",
+    (0, 0x29F20): "put_dpoly_nearclip",
+    (0, 0x29F7C): "put_dpoly_edges",
+    # put_dpoly and draw_zoomshape: the instruction behind Falcon Tempo's
+    # two hooks below (E16 step 3), where the hooks return.
+    (0, 0x29A7C): "put_dpoly_head",
+    (0, 0x2A042): "draw_zoomshape_head",
     # draw_zoomshape: Thalion's horizontal scaling of an enlarged object, and
     # the place behind its call (D3_WALLS.S, D12).
     (0, 0x2A2C8): "draw_zoomshape_hscale",
     (0, 0x2A3CE): "draw_zoomshape_hdone",
+    # Draw_floor: Thalion's texel loop behind the line table (D3_FLOOR.S).
+    (0, 0x2A8EA): "Floor_texels_thalion",
 }
 
 # DEVIATION (goal 1), docs/17-deviations.md D8, D12 (and Falcon Tempo's D9): an
@@ -152,6 +170,12 @@ EINGRIFFE = {
     # D12: move.w <source height>,d5, the head of the enlarged object's
     # horizontal scaling in draw_zoomshape.
     (0, 0x2A3A8): (0x3A39, "Am2cpu_9_0E27E", "Zoom_columns"),
+    (0, 0x2A8E4): (0x2679, "MPB_ptr", "Floor_texels"),        # movea.l MPB_ptr,a3
+    # E16 step 3 (D9): the second instruction of put_dpoly and of
+    # draw_zoomshape, so that floor and ceiling wait for the walls; not the
+    # first, FRAME_CLOCK.S binds there.
+    (0, 0x29A76): (0x23C8, "Am2cpu_9_0E930", "Floor_hook_wall"),   # move.l a0,$E930
+    (0, 0x2A03C): (0x33C1, "Am2cpu_9_0E27A", "Floor_hook_zoom"),   # move.w d1,$E27A
 }
 
 # Wortspruenge aus einem Stueck heraus, die bei uns an einer eigenen Marke

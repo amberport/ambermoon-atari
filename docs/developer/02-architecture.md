@@ -233,7 +233,7 @@ the Falcon that breaks the ST shows at once; `build_falcon.sh` and
 | Colour when drawing | bank of the line + colour number | table per screen area: colour number → register (`ST_LIB.S`) |
 | Palettes per screen area | colour banks, no interrupt | Timer B reloads the 16 registers at each border |
 | Gradients (`R_range`) | one slot per line in banks 3–7 | flat, by decision |
-| 3D floors and ceilings | yes (Thalion's 68020 code, chosen by `_CPU`) | no |
+| 3D floors and ceilings | yes (Thalion's 68020 code, chosen by `_CPU`; its texel loop ours, D9) | no |
 | Music | Paula emulated, mixed on the DSP or the CPU; or YM | YM (Big Alec's arrangement) |
 | Machine detection | cookies `_CPU`, `_SND` | cookies `_MCH`, `_VDO`; STE colours and fine scrolling when present |
 

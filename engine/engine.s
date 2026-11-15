@@ -75,6 +75,8 @@
 ; in BSS.
 	SECTION	Program,code
 	INCLUDE	"../shared/SETTINGS.S"
+; The start page (T43), after Einstellungen_lesen in MAIN.S.
+	INCLUDE	"src/START_PAGE.S"
 ; **Thalions HULL/WORDS.S**.  Textausgabe mit Seiten und
 ; Warten (Display_text_and_wait), Eingabefelder und der Print-Area-Stapel
 ; (Push_PA, Pop_PA, Erase_PA).  Daran haengen seine Meldungen (Do_prompt).
@@ -222,6 +224,7 @@
 	INCLUDE	"src/HULL/D3_SUP.S"	; 3D: Schirm, Weichen
 	INCLUDE	"src/HULL/COMBAT_SUP.S"	; Kampf: Zoom der Kampfobjekte (hinter am2cpu_code.i)
 	INCLUDE	"src/HULL/MUSIK_SUP.S"	; Musik: Schattenbloecke unter Thalions Spieler (docs/13)
+	INCLUDE	"src/HULL/D3_FLOOR.S"	; 3D: the texel loop of floor and ceiling; DEVIATION (goal 1), docs/17-deviations.md D9
 	SECTION	Program,code
 ; Die Farbtabelle des ST erst hier: vorn waere sie zwischen MAIN.S und
 ; D3_SUP.S gewachsen, und MAIN.S erreicht D3_einrichten mit bsr.

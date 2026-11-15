@@ -103,7 +103,7 @@ der Zähler steht auf null, und alle Zielhunks sind abgeschlossen):
 - Das Startstück (Hunk 0) springt danach an den **Anfang von Hunk 1**.
 
 `python3 tools/imploder_exe.py <Datei> <Ziel>` legt die Hunks und
-`relok.txt` ab. Beide Dateien gehen durch, der Kern ist derselbe, die
+`relocs.txt` ab. Beide Dateien gehen durch, der Kern ist derselbe, die
 Parameter liest das Werkzeug aus dem Code.
 
 ## 3. Fantasy-Intro
@@ -593,7 +593,8 @@ K3 (den Busfehler abfangen).
 | `build/falcon_fantasy/` | build | `tools/fantasy_st_data.py --falcon` (shared with the ST): background, fairy, logo in Falcon format, the stars as code |
 
 Build: `tools/fantasy_bauen.sh`, called by `build_falcon.sh`, makes
-`FANTASY.TOS` and two test builds. `FEEMESS.TOS` (`FEE_MESSEN`) counts
+`FANTASY.TOS` and, with `TESTBUILDS=1` (since 2026-11-02), two test
+builds. `FEEMESS.TOS` (`FEE_MESSEN`) counts
 the frames done just in time (after the 2nd VBL) or late (after the 3rd);
 Thalion's loop takes three VBL a frame, so "just in time" costs nothing
 yet. `FEECHECK.TOS` (`CHECK_STARS`, `CHECK_DEFER`) runs Thalion's
@@ -855,17 +856,23 @@ Vorgehen (Nutzer: „Wir gehen 1 und 2 an“):
    Bau, wie K2), nicht das ganze Programm. Das beschließt der Nutzer.
 4. ST: eigene Entscheidung, voraussichtlich mit Umschreiben.
 
-**Die schnellen Wege** (`amiga/AMIGA_BLIT.S`, `Amiga_blit` wählt nach den
-Registern; Linien- und Füllmodus laufen immer genau):
+**The fast ways** (`amiga/AMIGA_BLIT.S`; in Amiga memory `Amiga_blit`
+chooses by the registers, line and fill mode always run exact):
 
-| Weg | Muster | je Wort |
+| Way | Pattern | per word |
 |---|---|---|
-| `Bl_schnell_spalte` | Breite 1, `$CA`/`$E2`, auf- und absteigend, verschoben, B auch fest | Rohr wie genau, Minterm eingesetzt, kein Aufruf |
-| `Bl_schnell_ca` | `$CA` aufsteigend, ABCD, C = D | wie bisher (T2) |
-| `Bl_schnell_d8` | `$D8` aufsteigend, ABCD, unverschoben | `D = A ^ ((A ^ B) & C)`, 5 Befehle |
-| `Bl_schnell_f0` | `$F0` aufsteigend, A und D, A unverschoben | `move.w (a0)+,(a3)+`, Masken am Rand |
-| `Bl_schnell_00` | `$00` aufsteigend, nur D | `move.l` je zwei Worte |
-| `Bl_schnell_fc`, `Bl_schnell_fe` | `$FC` (ABD), `$FE` (ABCD, C = D), aufsteigend, verschoben | Rohr wie `Bl_schnell_ca`, `or` (2026-10-03) |
+| `Bl_schnell_f0` | `$F0` ascending, A and D, A unshifted | `move.w (a0)+,(a3)+`, masks at the edges |
+| `Bl_schnell_00` | `$00` ascending, only D | `move.l` per two words |
+
+Until 2026-11-05 there were also `Bl_schnell_spalte` (one word column,
+`$CA`/`$E2`, the intro's zoom), `Bl_schnell_ca`, `Bl_schnell_stern`
+(fantasy intro before E30), `Bl_schnell_d8` (extro) and `Bl_schnell_fc`,
+`Bl_schnell_fe` (the intro's space scene). Since the target screens
+(`Bl_umlenken`, `Bl_ziel_*`, 7.8) and our own routines in the intro
+nothing reached them in Amiga memory any more: Hatari counts of the intro
+to the menu (2026-10-30) and of the whole extro with clicks (2026-11-05),
+docs/05b "For later". They went, the exact way is the fallback; git has
+them.
 
 Die Prüffassung (`BLIT_PRUEF`) prüft jetzt jeden Weg (`Pr_weg`). Der
 geprüfte Bereich ist alles, was D überstreicht, auch absteigend und mit
@@ -1198,8 +1205,8 @@ Dann:
 - *straight into the target* when only D lies in the screen and there is
   a way for it: ascending, each line stays in one plane of one Amiga line,
   the step is whole lines. So far `Bl_ziel_d8` (minterm `$D8`, extro),
-  the same code as `Bl_schnell_d8`, only with the word step as a macro
-  value. The buffer lines are marked stale *before* the target is written
+  the same code as the former `Bl_schnell_d8` (gone 2026-11-05), only
+  with the word step as a macro value. The buffer lines are marked stale *before* the target is written
   (since 2026-10-30, ST's finding, T72): marked after, a VBL in between
   would take stale lines as valid.
 - *über den Zwischenspeicher* in allen anderen Fällen: die berührten

@@ -8,7 +8,7 @@
 <p align="center">
   <a href="SCREENSHOTS.md"><img src="docs/screenshots/falcon-spannenberg.png" width="24%" alt="Falcon030: the city of Spannenberg in 3D"></a>
   <a href="SCREENSHOTS.md"><img src="docs/screenshots/st-spannenberg.png" width="24%" alt="ST/STE: the same place"></a>
-  <a href="SCREENSHOTS.md"><img src="docs/screenshots/falcon-lyramion.png" width="24%" alt="Falcon030: the Lyramion islands in 2D"></a>
+  <a href="SCREENSHOTS.md"><img src="docs/screenshots/falcon-lyramion.png" width="24%" alt="Falcon030: the Lyramionic Isles in 2D"></a>
   <a href="SCREENSHOTS.md"><img src="docs/screenshots/st-lyramion.png" width="24%" alt="ST/STE: the same place"></a>
   <br>
   <sub>Falcon030 and ST/STE at the same places. More in the <a href="SCREENSHOTS.md">screenshots</a>.</sub>
@@ -58,7 +58,7 @@ That is how this project began.
 
 **Prebuilt binaries and installation guide:** [amberport/ambermoon-atari-packages](https://github.com/amberport/ambermoon-atari-packages). The rest of this section is about building the port from source.
 
-New in this version: faster 3D, better ST colours and ready-built programs, see the [release notes](RELEASE-NOTES.md).
+New in this version: the game is complete on the Falcon030, 3D is faster there, and the ST has better colours, see the [release notes](RELEASE-NOTES.md).
 
 ### What you need
 
@@ -121,7 +121,7 @@ sudo apt install python3 binutils-m68k-linux-gnu
 
    ```text
    Done in 0:53. No warnings. YM music on; diagnostic switches: none (release build).
-   Built: Ambermoon Atari 0.8.5 (6c5aae5) for Ambermoon v1.07 26-3-1994 / English
+   Built: Ambermoon Atari 0.9 (6c5aae5) for Ambermoon v1.07 26-3-1994 / English
    ```
 
    The rest of the output goes into `build/build.log` (`VERBOSE=1` shows all of it). If something is missing or fails, the build names the step and shows the last lines of the log.
@@ -159,7 +159,7 @@ Run `AMBER.TOS` on either machine; it finds out which one it runs on. It leads t
 The game shows its build at the start:
 
 ```text
-Ambermoon Atari 0.8.5 (6c5aae5)
+Ambermoon Atari 0.9 (6c5aae5)
 for Ambermoon v1.07 26-3-1994 / English
 ```
 
@@ -180,18 +180,18 @@ The ST always plays the YM music; there only `MUSIC=OFF` counts.
 
 ### Known limitations
 
-State: 2026-11-08.
+State: 2026-11-15.
 
 - **ST, 3D on 8 MHz is still slow.** Some of Thalion's 3D code is now our own (walls, enlarged objects, point grid and sort, listed in [docs/17-deviations.md](docs/17-deviations.md)), which gains about one VBL per frame; most of a 3D frame is still Thalion's code.
 - **YM music: 18 pieces instead of 32.** Big Alec's YM version covers 18 of Thalion's pieces; with YM, the other places stay silent, intro and extro too. Grandfather's house, where the game starts, is one of them. `AMBFILES\MUSIK_YM.INF` says which YM piece plays for which of Thalion's pieces and can be changed.
 - **ST: the intro's start menu** does not yet highlight the entry under the pointer.
 - **ST: the "drugged" effect** shows no colours; only the mouse pointer shakes.
 - **ST: the palettes are not fine-tuned everywhere yet**; the build writes a palette editor page for corrections.
-- **Falcon: not at full speed yet.** The 2D maps are meant to need at most 4 screen refreshes (VBLs) per picture drawn; scrolling text is slow; moving the mouse costs frames in 3D.
+- **Falcon030: 3D still has room for more speed.** With a CT60 (68060) and its TT-RAM the game runs smoothly.
 - **Speed work is measured**, in Hatari and on the real machines; the numbers are in `docs/`.
 - **Mega STE at 16 MHz:** the intro and the fantasy intro run at 8 MHz for now and set the clock back at the end; not tested on the hardware yet.
-- **Falcon with a CT60:** the game runs (first test), but 3D is about as fast as on the 68030; TT-RAM (Alt-RAM) is not used yet.
-- **Not tested yet:** a whole game through to the end; save games exchanged with the Amiga version; parts of combat (spells, flight, the death of a party member); the smallest memory it runs with (4 MB on a real Falcon).
+- **YM music for the intro and the extro** is being worked on and is not part of 0.9 yet: first tests went well, but not well enough.
+- **Not tested yet:** a whole game through to the end; save games taken from the Amiga version to the Atari (the Atari's save games load on the Amiga); parts of combat (spells, flight, the death of a party member); the smallest memory it runs with (4 MB on a real Falcon).
 - **Some names are still German.** Many file, routine and variable names in our code and tools, and some notes, are German; they are becoming English step by step.
 
 ### Possible improvements
@@ -201,7 +201,7 @@ Ideas, nothing of it is promised or measured:
 - **YM pieces of our own** for the 14 that are missing, as SNDH files in one shared folder, perhaps made by a converter from Sonic Arranger; and loading `ambermon.snd` directly, without a build step.
 - **STE: DMA sound instead of YM**, so the ST plays Thalion's original music with the Amiga samples. It costs much processor time; probably too much for 3D on 8 MHz.
 - **ST: faster 3D**, by more of our own code in place of Thalion's 3D routines or by more precomputation in our layer.
-- **Faster machines:** Mega STE at 16 MHz with cache, TT030, a Falcon with an accelerator card. A CT60 runs the game but does not gain in 3D yet; using its TT-RAM is the next step.
+- **Faster machines:** Mega STE at 16 MHz with cache, TT030.
 - **Save games exchanged with the Amiga version:** the format is Thalion's, unchanged; it only needs testing.
 
 ---
@@ -292,7 +292,7 @@ What started as an experiment has become a working port.
 
 ### Atari Falcon
 
-On the Atari Falcon the actual game now runs completely.
+On the Atari Falcon the game is complete. It has not been played through to the end yet.
 
 Current minimum requirements:
 
@@ -324,7 +324,7 @@ Not finished yet are in particular:
 
 - the highlighting in the intro's start menu
 - further performance optimisations
-- fine-tuning of the palettes, for example the tactic field in combat
+- fine-tuning of the palettes
 - fine-tuning of individual hardware-specific routines
 
 Performance on an 8 MHz ST without a blitter remains one of the biggest technical challenges.

@@ -397,6 +397,12 @@ wc_b0:
 	bne.s	wc_b1
 	bsr	wc_bind
 wc_b1:
+	IFD	FRAME_CLOCK		; measuring build: the frame clock
+	tst.b	fc_bound		; (FRAME_CLOCK.S), after both binds
+	bne.s	wc_fc
+	jsr	Clock_bind
+wc_fc:
+	ENDC
 	IFD	WALLCHECK
 	bra	Wall_check
 	ENDC
@@ -898,9 +904,11 @@ d3f_go:	clr.w	dface_anz		; Draw_dungeon's first instruction
 ;   what Thalion's source says there, "clr.w dface_anz" with an absolute
 ;   address; otherwise nothing changes, and the walls stay full (wc_hooked =
 ;   0 tells).  Draw_dungeon is running already when this happens (the wall
-;   comes from its Draw_faces), so the change counts from the next frame.  On
-;   the 68030 the instruction cache may still hold the old instruction for a
-;   frame; that frame is then simply drawn in full.
+;   comes from its Draw_faces), so the change counts from the next frame.
+;   Code_changed (D3_SUP.S) then pushes the data cache and clears the
+;   instruction cache on a 68030/040/060 (on the 060's copyback cache the new
+;   instruction would otherwise stay in the data cache); on the ST it returns
+;   at once.
 ;   All registers are preserved.
 ; ---------------------------------------------------------------------------
 wc_bind:
@@ -916,6 +924,7 @@ wc_bind:
 	move.l	#D3_frame,2(a0)
 	move.w	#$4EF9,(a0)		; jmp abs.l
 	st	wc_hooked
+	jsr	Code_changed		; caches (D3_SUP.S), registers kept
 wcb_x:	move.l	(sp)+,a0
 wcb_out:
 	rts
@@ -1871,6 +1880,8 @@ geo_list:	ds.l	GEO_MAX*2	; the invented lists
 
 ; ---------------------------------------------------------------------------
 ; Geo_bind -- once, at the first wall: bind rotate_y and Quicksort to ours.
+;   After both, Code_changed (D3_SUP.S) makes the caches see the new
+;   code (68030/040/060; at once back on the ST).
 ;   All registers are preserved.
 ; ---------------------------------------------------------------------------
 Geo_bind:
@@ -1904,7 +1915,8 @@ gb_1:	; Quicksort: "move.l a0,a1", "move.w d7,d0", "subq.w #1,d0"
 	move.l	#Sort_faces,2(a0)
 	move.w	#$4EF9,(a0)
 	bset	#1,geo_hooked
-gb_2:	move.l	(sp)+,d0
+gb_2:	jsr	Code_changed		; caches (D3_SUP.S), registers kept
+	move.l	(sp)+,d0
 	move.l	(sp)+,a0
 	rts
 
@@ -2427,4 +2439,8 @@ geo_rand:
 	eor.l	d1,d0
 	move.l	d0,geo_seed
 	rts
+	ENDC
+
+	IFD	FRAME_CLOCK
+	INCLUDE	"src/HULL/FRAME_CLOCK.S"	; measuring build (handover-st-2026-11-12)
 	ENDC

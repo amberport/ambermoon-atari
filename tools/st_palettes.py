@@ -1188,7 +1188,16 @@ def save_png(pic, w, h, colours, path):
     for c in colours:
         flat.extend(c)
     im.putpalette(flat + [0] * (768 - len(flat)))
-    im.convert("RGB").resize((w * 2, h * 2), Image.NEAREST).save(path)
+    doubled(im.convert("RGB")).save(path)
+
+
+def doubled(im):
+    """An RGB picture at twice the size, each point four times.  BOX, not
+    NEAREST: at exactly twice the size both give the same bytes, and since
+    Ubuntu's python3-pil 12.1.1-2ubuntu1.5 (2026-11-14) NEAREST fails with
+    "SystemError: ... returned NULL"."""
+    from PIL import Image
+    return im.resize((im.width * 2, im.height * 2), Image.BOX)
 
 
 def slug(names):
@@ -1247,7 +1256,7 @@ def cmd_ramp(a, game):
                 dr.text((x0, 8), title, fill=(230, 230, 230))
             for j, i in enumerate(range(24, 32)):
                 dr.rectangle([x0 + j * S, y, x0 + j * S + S - 2, y + S - 1], fill=colours[i])
-    store(im.resize((w * 2, h * 2), Image.NEAREST), a.o or "ramp_k%d_s%d.png" % (a.k, a.s))
+    store(doubled(im), a.o or "ramp_k%d_s%d.png" % (a.k, a.s))
 
 
 def cmd_screen(a, game):
@@ -1280,7 +1289,7 @@ def cmd_screen(a, game):
             for y in range(MIDDLE_Y + 1, 200):
                 for x in range(320):
                     im.putpixel((x0 + x, y0 + 14 + y - MIDDLE_Y - 1), colours[pic[y * 320 + x]])
-    store(im.resize((w * 2, h * 2), Image.NEAREST),
+    store(doubled(im),
           a.o or "screen_%s_k%d_s%d.png" % ("_".join(map(str, a.pal)), a.k, a.s))
 
 

@@ -321,7 +321,9 @@ Screen_width	equ	320
 ; bytes (the low byte came with the STE).  8*160 = 1280 = 5*256, so
 ; Schirm_vorn and the second screen start on a 256 byte boundary.
 ;
-; MACHINE_NAME -- the first line ENGINE.TOS / ENGINEST.TOS prints (MAIN.S).
+; MACHINE_NAME -- the title line of the start page (START_PAGE.S).
+; MACHINE_PLAIN_ST -- 1: the setting PLAIN_ST counts here (ST.S), so the
+; start page shows it.
 ;
 ; The hooks of the memory list (HULL/MEMORY.S).  The ST keeps recoloured
 ; copies of Thalion's 3D graphics (E12, ST_LIB.S); the Falcon has none,
@@ -338,6 +340,7 @@ SCHIRM_RAND	equ	8
 MACHINE_NAME	macro
 	dc.b	"Ambermoon ST"
 	endm
+MACHINE_PLAIN_ST equ	1
 MEM_ADDRESS	macro
 	jsr	St_abschrift_zeiger
 	endm
@@ -353,6 +356,7 @@ SCHIRM_RAND	equ	4
 MACHINE_NAME	macro
 	dc.b	"Ambermoon Falcon"
 	endm
+MACHINE_PLAIN_ST equ	0
 MEM_ADDRESS	macro
 	move.l	MEM_ADR(a0),d0
 	endm

@@ -355,11 +355,11 @@ Put_masked_block2:
 	; clipped; C clear = drawn, C set = go on here.  All registers
 	; preserved.  (ST_LIB.S: one block on a block border; FALCON_LIB.S:
 	; nothing yet.)
-	bsr	Pm2_schnell
+	jsr	Pm2_schnell
 	bcc.b	pm2_nichts
 	cmp.w	#SCHIRM_FORMAT,d5
 	bcc.b	pm2_setzen		; unsere Daten: unmittelbar setzen
-	bsr	Quelle_aufweiten		; Thalions Daten -> Zwischenpuffer
+	jsr	Quelle_aufweiten		; Thalions Daten -> Zwischenpuffer
 	cmpa.w	#0,a0
 	beq.b	pm2_nichts		; passte nicht: lieber nichts als Muell
 pm2_setzen:
@@ -718,11 +718,15 @@ fbk_bank0:
 ; dafuer in Shadow_colour; sie kommt aus der Ausgabeflaeche (PA_Shadow) und
 ; ist ueblicherweise Default_shadow, also 0.  Der Wert -1 schaltet den
 ; Schatten ab.
+;
+; Speed (2026-11-13): with shadow colour 0, the usual case, Put_char_pair
+; draws shadow and character in one pass (same result, see there).
 ; ***************************************************************************
 Put_char:
 	movem.l	d0/a0-a1,-(sp)
 	move.w	Shadow_colour,d0
 	bmi.b	pc_ink			; -1: ohne Schatten
+	beq.b	pc_paar			; 0: one pass for both
 	move.w	d0,v_colour(a5)
 	addq.w	#1,txt_x(a5)
 	addq.w	#1,txt_y(a5)
@@ -735,6 +739,163 @@ pc_ink:
 	bsr	Put_char_at
 	movem.l	(sp)+,d0/a0-a1
 	rts
+pc_paar:
+	move.w	Ink_colour,d0
+	move.w	d0,v_colour(a5)
+	bsr	Put_char_pair
+	movem.l	(sp)+,d0/a0-a1
+	rts
+
+; ***************************************************************************
+; Put_char_pair -- Put_char with shadow colour 0 in one pass.
+;   IN : a1 = pattern, d6.w = rows, place txt_x/txt_y(a5), colour
+;        v_colour(a5) (the ink).  All registers are preserved.
+;
+; The same result as the two calls of Put_char_at (shadow at x+1/y+1 in
+; colour 0, then the character): per screen row, the shadow is the
+; character's row above, one point further right (lsr.l #1 of the shifted
+; row), and colour 0 clears all planes.  So a row clears shadow and
+; character points (d7 = not (shadow or character)) and sets the
+; character's colour bits (d5).  Rows are clipped against Y1..Y2 of the top
+; CA, and blocks against X1..X2, as in Put_char_at: the shadow never reaches
+; a third block (x+1+7 is at most the second block's point 8), and a block
+; the shadow shares with the character is tested the same way.  The
+; afterwork (Zeichen_nacharbeiten) is the character's only; colour 0 has
+; none.  The bank is that of the character's top row, as in Put_char_at.
+; ***************************************************************************
+Put_char_pair:
+	movem.l	d0-d7/a0-a4,-(sp)
+	move.w	d6,d2			; character rows
+	move.l	CA_Sp,a2
+	move.l	(a2),a2			; top CA
+	; ---- across: the shift and which of the two blocks is written ----
+	move.w	txt_x(a5),d1
+	and.w	#15,d1
+	moveq	#24,d3
+	sub.w	d1,d3			; shift into the long word
+	move.w	CA_X1(a2),d5
+	bpl.b	pp_x1
+	moveq	#0,d5
+pp_x1:	move.w	CA_X2(a2),d6
+	cmp.w	#SCRW-1,d6
+	ble.b	pp_x2
+	move.w	#SCRW-1,d6
+pp_x2:	move.w	txt_x(a5),d7
+	and.w	#-16,d7			; first block
+	cmp.w	d6,d7
+	bgt.b	pp_b1
+	move.w	d7,d0
+	add.w	#15,d0
+	cmp.w	d5,d0
+	blt.b	pp_b1
+	bset	#8,d3			; first block is written
+pp_b1:	add.w	#16,d7			; second block
+	cmp.w	d6,d7
+	bgt.b	pp_b2
+	move.w	d7,d0
+	add.w	#15,d0
+	cmp.w	d5,d0
+	blt.b	pp_b2
+	bset	#9,d3			; second block is written
+pp_b2:
+	; ---- down: rows y .. y+rows (the last one is shadow only) ----
+	move.w	CA_Y1(a2),d5
+	bpl.b	pp_y1
+	moveq	#0,d5
+pp_y1:	move.w	CA_Y2(a2),d0
+	cmp.w	#SCRH-1,d0
+	ble.b	pp_y2
+	move.w	#SCRH-1,d0
+pp_y2:	move.w	txt_y(a5),d7		; first row
+	move.w	d7,d4
+	add.w	d2,d4			; last row (shadow)
+	cmp.w	d0,d4
+	ble.b	pp_unten
+	move.w	d0,d4			; cut at the bottom
+pp_unten:
+	moveq	#0,d6			; the row above the first: nothing
+	sub.w	d7,d5			; rows above Y1
+	ble.b	pp_oben
+	add.w	d5,d7			; cut at the top
+	sub.w	d5,d2			; character rows left from there
+	lea	-1(a1,d5.w),a1		; the row above the first visible one
+	move.b	(a1)+,d6		; (exists: the loop below is not empty
+	lsl.l	d3,d6			; unless d4 < d7, checked next)
+pp_oben:
+	sub.w	d7,d4			; row counter
+	bmi	pp_aus			; nothing visible
+	move.w	d7,d0
+	mulu.w	#SCRROW,d0
+	move.w	txt_x(a5),d1
+	lsr.w	#4,d1
+	mulu.w	#TROW,d1
+	add.l	d1,d0
+	move.l	Work_screen,a0
+	add.l	d0,a0			; a0 = first block of the first row
+	; ---- the colour, the writers ----
+	move.l	d6,-(sp)
+	move.w	txt_y(a5),d0
+	move.w	v_colour(a5),d1
+	bsr	Zeilenfarbe
+	lea	pq_tab,a2
+	move.w	d1,d0
+	and.w	#15,d0
+	lsl.w	#2,d0
+	move.l	(a2,d0.w),a3
+	IFGT	PLANES-4
+	move.w	d1,d0
+	lsr.w	#2,d0
+	and.w	#15<<2,d0
+	move.l	(a2,d0.w),a4
+	ENDC
+	move.l	(sp)+,d1		; d1 = the row above, shifted
+pp_row:
+	moveq	#0,d6			; the character's row, shifted
+	subq.w	#1,d2
+	bmi.b	pp_leer			; below the character: shadow only
+	move.b	(a1)+,d6
+	beq.b	pp_leer
+	lsl.l	d3,d6
+pp_leer:
+	move.l	d1,d0
+	lsr.l	#1,d0			; the shadow
+	move.l	d6,d1			; the next row's row above
+	or.l	d6,d0			; every point of this row
+	beq.b	pp_next
+	; ---- first block: the upper words ----
+	btst	#8,d3
+	beq.b	pp_snd			; outside the CA
+	move.l	d0,d7
+	swap	d7
+	tst.w	d7
+	beq.b	pp_snd
+	not.w	d7
+	move.l	d6,d5
+	swap	d5
+	move.l	a0,a2
+	jsr	(a3)
+	IFGT	PLANES-4
+	jsr	(a4)
+	ENDC
+	; ---- second block: the lower words ----
+pp_snd:
+	btst	#9,d3
+	beq.b	pp_next			; outside the CA
+	move.w	d0,d7
+	beq.b	pp_next
+	not.w	d7
+	move.w	d6,d5
+	lea	TROW(a0),a2
+	jsr	(a3)
+	IFGT	PLANES-4
+	jsr	(a4)
+	ENDC
+pp_next:
+	lea	SCRROW(a0),a0
+	dbf	d4,pp_row
+pp_aus:
+	movem.l	(sp)+,d0-d7/a0-a4
+	jmp	Zeichen_nacharbeiten	; machine part: R_range afterwork
 
 ; ***************************************************************************
 ; Ein Zeichen in einer Farbe setzen.  a1 = Muster, d6 = Zeilen, Lage aus
@@ -748,9 +909,15 @@ pc_ink:
 ; beiden Bloecke wird nur geschrieben, wenn er X1..X2 beruehrt (Bit 8 und 9
 ; in d3; lsl.l nimmt vom Zaehler nur die Bits 0-5).  Der Schatten ist ein
 ; eigener Aufruf eine Zeile tiefer und wird so mitbeschnitten.
+;
+; Speed (2026-11-13, Hatari STE profile of a text scroll from the user's
+; savestate): Put_char_at took 73 % of a text page, 13 VBL a scroll step,
+; because it asked each colour bit again for every row, block and plane.
+; Now the colour picks one of 16 row writers per four planes once per
+; character (pz_tab); a row block is one jsr per four planes.
 ; ***************************************************************************
 Put_char_at:
-	movem.l	d0-d7/a0-a2,-(sp)
+	movem.l	d0-d7/a0-a4,-(sp)
 	move.l	CA_Sp,a2
 	move.l	(a2),a2			; oberster CA-Satz
 	; ---- senkrecht: Zeilen ausserhalb Y1..Y2 weglassen ----
@@ -820,57 +987,134 @@ pa_b2:
 	move.w	txt_y(a5),d0
 	move.w	v_colour(a5),d1
 	bsr	Zeilenfarbe
-	move.w	d1,d2
+	; the row writers of this colour: a3 planes 0-3, a4 planes 4-7
+	lea	pz_tab,a2
+	move.w	d1,d0
+	and.w	#15,d0
+	lsl.w	#2,d0
+	move.l	(a2,d0.w),a3
+	IFGT	PLANES-4
+	move.w	d1,d0
+	lsr.w	#2,d0
+	and.w	#15<<2,d0
+	move.l	(a2,d0.w),a4
+	ENDC
 pg_row:
 	moveq	#0,d6
 	move.b	(a1)+,d6
-	beq	pg_next			; leere Zeile: nichts zu tun
+	beq.b	pg_next			; leere Zeile: nichts zu tun
 	lsl.l	d3,d6			; d6 bleibt bis zum Zeilenende stehen
-	; ---- erster Block: oberes Wort ----
+	; ---- first block: the upper word ----
 	btst	#8,d3
-	beq.b	pg_snd			; ausserhalb der CA
+	beq.b	pg_snd			; outside the CA
 	move.l	d6,d5
 	swap	d5
 	tst.w	d5
 	beq.b	pg_snd
-	move.l	a0,a2
-	moveq	#0,d1
-pg_p1:	btst	d1,d2
-	beq.b	pg_c1
-	or.w	d5,(a2)
-	bra.b	pg_n1
-pg_c1:	move.w	d5,d7
+	move.w	d5,d7
 	not.w	d7
-	and.w	d7,(a2)
-pg_n1:	addq.l	#2,a2
-	addq.w	#1,d1
-	cmp.w	#PLANES,d1
-	bne.b	pg_p1
-	; ---- zweiter Block: unteres Wort, nur wenn das Zeichen hinueberragt ----
+	move.l	a0,a2
+	jsr	(a3)
+	IFGT	PLANES-4
+	jsr	(a4)
+	ENDC
+	; ---- second block: the lower word, only if the character reaches it ----
 pg_snd:
 	btst	#9,d3
-	beq.b	pg_next			; ausserhalb der CA
+	beq.b	pg_next			; outside the CA
 	move.w	d6,d5
 	beq.b	pg_next
-	lea	TROW(a0),a2
-	moveq	#0,d1
-pg_p2:	btst	d1,d2
-	beq.b	pg_c2
-	or.w	d5,(a2)
-	bra.b	pg_n2
-pg_c2:	move.w	d5,d7
+	move.w	d5,d7
 	not.w	d7
-	and.w	d7,(a2)
-pg_n2:	addq.l	#2,a2
-	addq.w	#1,d1
-	cmp.w	#PLANES,d1
-	bne.b	pg_p2
+	lea	TROW(a0),a2
+	jsr	(a3)
+	IFGT	PLANES-4
+	jsr	(a4)
+	ENDC
 pg_next:
 	lea	SCRROW(a0),a0
 	dbf	d4,pg_row
 pg_aus:
-	movem.l	(sp)+,d0-d7/a0-a2
+	movem.l	(sp)+,d0-d7/a0-a4
 	jmp	Zeichen_nacharbeiten	; machine part: R_range afterwork
+
+; ---------------------------------------------------------------------------
+; The row writers of Put_char_at: four planes of one 16-pixel block from
+; a2 on, a set colour bit sets the points of d5, a clear one clears them
+; (d7 = not d5).  pz_<n> is for the four colour bits n; a2 ends behind the
+; fourth plane, so the Falcon's second call does planes 4-7.
+; ---------------------------------------------------------------------------
+	IFNE	(PLANES-4)*(PLANES-8)
+	FAIL	"Put_char_at: row writers need 4 or 8 planes"
+	ENDC
+PZ_PLANE	MACRO
+	IFNE	(\1)&(\2)
+	or.w	d5,(a2)+
+	ELSE
+	and.w	d7,(a2)+
+	ENDC
+	ENDM
+PZ_ROW	MACRO
+	PZ_PLANE	\1,1
+	PZ_PLANE	\1,2
+	PZ_PLANE	\1,4
+	PZ_PLANE	\1,8
+	rts
+	ENDM
+pz_0:	PZ_ROW	0
+pz_1:	PZ_ROW	1
+pz_2:	PZ_ROW	2
+pz_3:	PZ_ROW	3
+pz_4:	PZ_ROW	4
+pz_5:	PZ_ROW	5
+pz_6:	PZ_ROW	6
+pz_7:	PZ_ROW	7
+pz_8:	PZ_ROW	8
+pz_9:	PZ_ROW	9
+pz_10:	PZ_ROW	10
+pz_11:	PZ_ROW	11
+pz_12:	PZ_ROW	12
+pz_13:	PZ_ROW	13
+pz_14:	PZ_ROW	14
+pz_15:	PZ_ROW	15
+pz_tab:	dc.l	pz_0,pz_1,pz_2,pz_3,pz_4,pz_5,pz_6,pz_7
+	dc.l	pz_8,pz_9,pz_10,pz_11,pz_12,pz_13,pz_14,pz_15
+
+; The row writers of Put_char_pair: d7 clears shadow and character points
+; in every plane, a set colour bit then sets the character's points d5.
+PQ_PLANE	MACRO
+	IFNE	(\1)&(\2)
+	and.w	d7,(a2)
+	or.w	d5,(a2)+
+	ELSE
+	and.w	d7,(a2)+
+	ENDC
+	ENDM
+PQ_ROW	MACRO
+	PQ_PLANE	\1,1
+	PQ_PLANE	\1,2
+	PQ_PLANE	\1,4
+	PQ_PLANE	\1,8
+	rts
+	ENDM
+pq_0:	PQ_ROW	0
+pq_1:	PQ_ROW	1
+pq_2:	PQ_ROW	2
+pq_3:	PQ_ROW	3
+pq_4:	PQ_ROW	4
+pq_5:	PQ_ROW	5
+pq_6:	PQ_ROW	6
+pq_7:	PQ_ROW	7
+pq_8:	PQ_ROW	8
+pq_9:	PQ_ROW	9
+pq_10:	PQ_ROW	10
+pq_11:	PQ_ROW	11
+pq_12:	PQ_ROW	12
+pq_13:	PQ_ROW	13
+pq_14:	PQ_ROW	14
+pq_15:	PQ_ROW	15
+pq_tab:	dc.l	pq_0,pq_1,pq_2,pq_3,pq_4,pq_5,pq_6,pq_7
+	dc.l	pq_8,pq_9,pq_10,pq_11,pq_12,pq_13,pq_14,pq_15
 
 ; ***************************************************************************
 ; Draw_box -- fill a rectangle with one colour.
@@ -2408,12 +2652,12 @@ pmsb_out:
 TIMER_CAP	equ	$1000
 
 Bibliothek_vbl:
-	bsr	Drogen_setzen		; first: the colours of Drugged_FX (FALCON_LIB.S; ST: none)
+	jsr	Drogen_setzen		; first: the colours of Drugged_FX (FALCON_LIB.S; ST: none)
 	addq.w	#1,VBL_counter
 	bsr	Basis_setzen		; Videobasis samt Bildschuetteln
 	bsr	Maus_vbl
 	bsr	Zeiger_vbl		; der Zeiger folgt in jedem Bild (269)
-	bsr	Drogen_farben		; Drugged_FX on the colours (FALCON_LIB.S; ST: none)
+	jsr	Drogen_farben		; Drugged_FX on the colours (FALCON_LIB.S; ST: none)
 	jsr	VblQ_handler
 	; DEVIATION (goal 1), docs/17-deviations.md D11: keep Thalion's word
 	; compare in Make_2D_move from going negative.

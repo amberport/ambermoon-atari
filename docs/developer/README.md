@@ -30,6 +30,7 @@ helps.
 | 9 | [Build and checks](09-build-and-checks.md) | what `build_all.sh`, `build_falcon.sh` and `build_st.sh` do, what each check guarantees |
 | 10 | [The Amiga layer](10-amiga-layer.md) | fantasy intro, intro, extro: Thalion's binaries on an emulated Amiga, K1/K2/K3, display, colours, blitter, music |
 | 11 | [Tools](11-tools.md) | every tool in `tools/`: what for, how to call it, what it needs |
+| 12 | [3D measurements](12-3d-measurements.md) | A500, STE, Falcon 030 and CT60 at the same places: how we measure, where a frame's time goes, what each speed deviation gained |
 
 ## Appendices (generated)
 

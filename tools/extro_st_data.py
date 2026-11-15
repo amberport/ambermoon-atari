@@ -162,8 +162,10 @@ def save_pngs(n, e):
                              base + "_st.png")
         st_palettes.save_png([e["map_b"][c] for c in flat], w, h, regs,
                              base + "_st_text.png")
-    except ImportError:         # no PIL: the pictures are only to look at
-        pass
+    except Exception as err:    # the pictures are only to look at: no PIL,
+        # or PIL failing, must not stop the build
+        print(f"extro_st_data: no PNGs for extro {n} ({type(err).__name__}: {err})",
+              file=sys.stderr)
 
 
 def main():

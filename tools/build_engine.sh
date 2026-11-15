@@ -105,6 +105,19 @@ echo "  cross-check opt t-: only ACTIONS.S:128 (btst d0,#Stationary_mask)"
 # and the code stands in "Program".  MAIN.S adds "Longword_BSS".  Without
 # the mapping vlink reports "Section was not recognized by target linker
 # script" and puts everything into one pot.
-vlink -b ataritos -s -N Program .text -N Fast_DATA .data -N Fast_BSS .bss \
+#
+# -tos-flags 6, Falcon only (CT60, 2026-11-10): bit 1 loads text, data and
+# BSS into TT-RAM, bit 2 lets Malloc give TT-RAM, where there is TT-RAM (a
+# CT60's Alt-RAM); without it TOS ignores both.  What the chips read must
+# not be there: the screens (Bildpuffer_anlegen, Mxalloc mode 0) and
+# Allocate_CHIP are not, nor is the mixer's DMA ring (MISCHER.S, Mxalloc
+# mode 0).  The cloud session's CT60 test (PRGFLAGS=6, 2026-11-09) made 3D
+# visibly smoother.  The ST has no TT-RAM: flags 0.
+case " $VASM_EXTRA " in
+	*" -DZIEL_ST"*) TOSFLAGS=0 ;;
+	*) TOSFLAGS=6 ;;
+esac
+vlink -b ataritos -s -tos-flags $TOSFLAGS \
+	-N Program .text -N Fast_DATA .data -N Fast_BSS .bss \
 	-N Longword_BSS .bss -N Chip_BSS .bss \
 	-o "$ZIEL" "$OBJ/engine.o" "$OBJ/spiel.o"

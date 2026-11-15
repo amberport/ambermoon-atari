@@ -694,9 +694,40 @@ Bloecke_nacharbeiten:
 ; Zeichen_nacharbeiten -- R_range afterwork for one character of
 ; Put_char_at: eight points from txt_x/txt_y(a5), d6 lines.  All registers
 ; are preserved.  (Was the end of Put_char_at in LIBRARY.S.)
+;
+; Speed (2026-11-12, Hatari profile of a text scroll, docs/05b T78): a
+; character is drawn in one colour, v_colour(a5), in the bank of its top row
+; (Put_char_at).  Only a row whose Verlaufsfarbe (Zb_tab) is that colour can
+; get a point to replace: bank + v_colour = bank' + Verlaufsfarbe needs
+; v_colour = Verlaufsfarbe, the banks being multiples of 32.  Colour 0 (the
+; usual shadow) stays 0 and never needs work.  Otherwise the character is
+; skipped; in the scroll measured (ink 31 on gradient colour 25) that was 55
+; % of the time.  A colour from 32 on is a screen colour: no shortcut.
 ; ***************************************************************************
 Zeichen_nacharbeiten:
-	movem.l	d0-d3,-(sp)		; R_range: Verlaufsfarbe -> Platz
+	movem.l	d0-d3/a0,-(sp)		; R_range: Verlaufsfarbe -> Platz
+	move.w	v_colour(a5),d0
+	beq.b	zn_raus			; 0 bleibt 0
+	cmp.w	#1<<Data_depth,d0
+	bcc.b	zn_alles		; schon eine Schirmfarbe
+	jsr	Bereich_aktuell		; Zb_tab fuer die Liste dieser Zeichnung
+	move.w	txt_y(a5),d1
+	move.w	d6,d3
+	subq.w	#1,d3
+	bmi.b	zn_raus
+	lea	Zb_tab,a0
+zn_zeile:
+	cmp.w	#SCRH,d1
+	bcc.b	zn_naechste		; ausserhalb des Bilds (auch negativ)
+	move.w	d1,d2
+	add.w	d2,d2
+	cmp.b	0(a0,d2.w),d0		; oberes Byte: Verlaufsfarbe der Zeile
+	beq.b	zn_alles
+zn_naechste:
+	addq.w	#1,d1
+	dbf	d3,zn_zeile
+	bra.b	zn_raus
+zn_alles:
 	move.w	txt_x(a5),d0
 	move.w	txt_y(a5),d1
 	move.w	d0,d2
@@ -705,7 +736,8 @@ Zeichen_nacharbeiten:
 	add.w	d6,d3
 	subq.w	#1,d3
 	jsr	Bereich_nacharbeiten
-	movem.l	(sp)+,d0-d3
+zn_raus:
+	movem.l	(sp)+,d0-d3/a0
 	rts
 
 ; ***************************************************************************

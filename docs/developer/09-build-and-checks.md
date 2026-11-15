@@ -134,8 +134,8 @@ Ambermoon Atari 0.8 (65202f9) for Ambermoon v1.07 26-3-1994 / English
 ```
 
 It appears in the build's overview and last line, in
-`ATARI/AMBFILES/BUILD.TXT`, and as the first lines `ENGINE.TOS` shows at
-the start, above the load address.
+`ATARI/AMBFILES/BUILD.TXT`, and on the start page of `ENGINE.TOS` and
+`ENGINEST.TOS` (chapter 3).
 
 **The check at the start.** `Check_game_files` (`MAIN.S`, after
 `D3_einrichten`, before the screen opens) compares Thalion's
@@ -197,10 +197,8 @@ message, shown under the step "Engine". Any of them is a finding. **vasm warning
 operand as unsigned") stops the build: once it turned `moveq
 #Pal_size-1` into `moveq #-1`, and a `dbra` copied 128 KB (finding 185).
 
-**vasm 1.9a, not 2.0f:** 2.0f reports warning 40 for Thalion's label
-`Touch:` and warning 53 for our macros `rseven` and `LOCAL`
-(`vorspann.i`), and the cross-check of `opt t-` wants exactly one message,
-so the engine step stops.
+**vasm 1.9a, not 2.0f:** with 2.0f the cross-check of `opt t-` stops
+the engine step (why: [building.md](building.md#tools)).
 
 **Why `-align`:** Thalion's assembler aligned `dc.w`/`dc.l` and
 `rs.w`/`rs.l` on its own; without the switch `Search_layer` read a pointer
@@ -233,7 +231,7 @@ What each check says and what it does not: `docs/16-Pruefwerkzeuge.md`.
 | `ENDETEST=n` | an end without its own return value counts as ending *n* |
 | `SPEICHERTEST=n` | the *n*th memory request after `Init_program` fails once |
 | `LADEFEHLERTEST` | the first `Load_subfile` in the game fails |
-| `ABSTURZTEST` | bombs about five seconds in, to test the emergency exit |
+| `ABSTURZTEST` | an `illegal` about 250 VBL (five seconds) after `Init_program`, four bombs (`Absturz_pruefen` in `MAIN.S`, from `Switch_screens`); the emergency exit must then give back the desktop with its colours, its mouse and no sound |
 | `ENTPACKPRUEF`, `RASTERPRUEF` | self-tests of unpacking and raster list |
 | `COARSE_WALLS` | D10 built on: coarse 3D walls while the view moves (a line `COARSE_WALLS=` in `AMBER.INF` still decides) |
 | `WALLS_THALION` | Thalion's loop for opaque walls again instead of `D3_WALLS.S` (the way back from D8) |
@@ -243,15 +241,26 @@ What each check says and what it does not: `docs/16-Pruefwerkzeuge.md`.
 | `ZOOMCHECK` | each enlarged object is scaled both ways and the points compared; before the first, `ZOOMCHECK_RANDOM` invented objects (default 5000) through Thalion's whole `draw_zoomshape` (`zchk_*`) |
 | `GEOM_THALION` | Thalion's `rotate_y` and `Quicksort` again instead of `Rotate_grid` and `Sort_faces` (the way back from D13) |
 | `GEOMCHECK` | each rotation and sort runs both ways and the output is compared; before the first call `GEOMCHECK_ROT` invented grids (2000) and `GEOMCHECK_SORT` invented lists (300) (`geo_*`) |
+| `FRAME_CLOCK` | a clock for the 3D frame, both engines (`HULL/FRAME_CLOCK.S`, included from `D3_WALLS.S`; T115): at the first wall it binds 13 routines of the frame, then counts each section's own time and the work per frame in Timer C steps, per window of 10 s; a window ends early at another map or field and keeps place, direction and how many frames turned or moved; at the exit (`Exit_program`, `MAIN.S`) it is written as text to `FRAMECLK.TXT` |
+| `FLOOR_THALION` | Thalion's texel loop of floor and ceiling again instead of `Floor_texels` (the way back from D9, `D3_FLOOR.S`) |
+| `FLOORCHECK` | every floor and ceiling is drawn both ways from the same buffer and all 144 lines compared; before the first, `FLOORCHECK_RANDOM` rounds of invented line tables (default 2) through both; the screen shows Thalion's result (`fchk_*`) |
+| `FLOORSKIPCHECK` | floor and ceiling behind the walls (T81, chapter 7): each surface is drawn whole, kept, drawn again with the skipped groups, and a changing poison longword is written into each skipped group; counts open groups that differ from the whole draw (`fsk_diff`), poison left after the frame, a skipped group no wall painted (`fsk_bad`), and a full list (`fsk_lost`); all must stay 0 |
+| `D3MESS`, `D3MESS_FIRST=n` | Falcon only, needs `ZEIGERTAKT` (`HULL/D3_MESS.S`): Caps Lock on starts a block at the next 3D frame, off ends it and writes `D3Mn.MES` (n from `D3MESS_FIRST`, default 1, up to 9) into the program's folder: where MFP Timer A found the PC, about 505 times a second, and the frame times; read with `mess_auswerten.py` and the map of the same build (chapter 11). `tools/floor_build.sh` builds the three programs of T74 with it |
+| `COMBAT_ZOOM_OLD` | ST: the combat zoom without `zr_row`, only the old `zst_punkt` (T79, `COMBAT_SUP.S`) |
+| `COMBAT_ZOOM_CHECK` | ST: every row of the combat zoom drawn both ways and compared; the screen keeps `zst_punkt`'s result (`zck_rows`, `zck_diff`). `tools/combat_zoom_build.sh` builds the three programs of T79 |
+
+`RASTER_VERFAHREN` is no
+switch: `FALCON_OFF.S` fixes it to `RASTER_RAUM`, the colour banks
+(chapter 6).
 
 A diagnostic build overwrites `ATARI/` like a normal one: set it aside,
 build normally, then copy it back under a name of its own.
 
 ## Release packages
 
-`python3 tools/make_packages.py GAME_FILES... [--ref REF] [--out DIR]`
-builds the packages for testers and players: the programs without the
-game (docs/14 F). One zip per game version, named
+`python3 tools/make_packages.py GAME_FILES... [--repo DIR] [--ref REF]
+[--out DIR]` builds the packages for testers and players: the programs
+without the game (docs/14 F). One zip per game version, named
 `ambermoon-atari-<VERSION>-for-<game version>-<de|en|fr>.zip`, by default
 in `ambermoon_gamedata/packages/`; a folder inside the repository is
 refused.
@@ -276,20 +285,27 @@ refused.
 
 On the player's PC, `python3 install.py GAME_FILES [--ym FILE] [--saves
 OLD_ATARI] [--force]` puts the game files and the YM music next to the
-programs (chapter 11). Publishing the zips is a step of its own; they
-never go into the repository.
+programs (chapter 11). The zips never go into this repository.
+
+**Published** (from 0.8.5, docs/14 F): four packages, 1.01 de, 1.07 en,
+1.21 de, 1.21 en, as assets of a GitHub release in
+`amberport/ambermoon-atari-packages`; that repository holds only the
+players' README. For a release `--repo` is the release checkout, so
+`BUILD.TXT` names the public commit.
 
 ## Symbol map
 
 ```
-cd engine && vlink -b ataritos -s -N Program .text -N Fast_DATA .data \
-  -N Fast_BSS .bss -N Longword_BSS .bss -N Chip_BSS .bss \
+cd engine && vlink -b ataritos -s -tos-flags 6 -N Program .text \
+  -N Fast_DATA .data -N Fast_BSS .bss -N Longword_BSS .bss -N Chip_BSS .bss \
   -M -o /tmp/x.TOS engine.o spiel.o > karte.map
 ```
 
-Exactly the call of `build_engine.sh`; `/tmp/x.TOS` must equal
-`ATARI/AMBFILES/ENGINE.TOS`. After a crash: PC minus the load address
-that `ENGINE.TOS` shows at start is the offset in this map (chapter 3).
+Exactly the call of `build_engine.sh` (the ST: `-tos-flags 0`; 6 lets a
+CT60 load the Falcon engine and its `Malloc` into TT-RAM, T42);
+`/tmp/x.TOS` must equal `ATARI/AMBFILES/ENGINE.TOS`. After a crash: PC
+minus the address in "Program at $…" on the start page (or in
+`AMBFILES\START.TXT`) is the offset in this map (chapter 3).
 
 ## Emulator and hardware
 

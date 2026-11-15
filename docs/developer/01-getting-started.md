@@ -42,8 +42,10 @@ once. Hatari for emulator runs.
 
 **Hardware it runs on:** a Falcon030 (tested with 14 MB, TOS 4.04, RGB and
 VGA; a CT60 in 68030 mode). On a CT60 with its own processor (first test
-by the user, release 0.8.5) the game runs, 3D about as fast as on the
-68030; TT-RAM (Alt-RAM) is not used yet. The ST build targets an STE with
+by the user, release 0.8.5) the game runs; since T42 (2026-11-13) the
+Falcon engine puts its program and what the processor alone reads into
+TT-RAM where there is TT-RAM (Alt-RAM), and 3D runs visibly smoother.
+The ST build targets an STE with
 8 MHz and 4 MB (user, 2026-10-21); it uses the blitter where there is one
 and keeps the CPU path for a plain ST. It also runs on a Mega STE, but
 nothing is laid out for it; 16 MHz and the cache are switched on by hand,

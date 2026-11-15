@@ -4,7 +4,10 @@
 ; A module for the game (engine/src/HULL/MUSIK_SUP.S), the intro and the
 ; extro (docs/11, E14).  No SECTION: the code lands in the code section of
 ; whoever includes it.  Data in mischer_daten.i, variables in
-; mischer_bss.i, the DMA ring in mischer_chip.i (it must lie in ST-RAM).
+; mischer_bss.i.  The DMA ring must lie in ST-RAM; the caller names it in
+; MS_RING (the intros: Musik_ring from mischer_chip.i in their BSS; the
+; engine: a block from Mxalloc mode 0, so the program itself may lie in
+; TT-RAM, T76).
 ; mischer_daten.i includes build/musik_dsp.dsp (tools/musik_dsp.sh).
 ;
 ; **The player writes the Amiga hardware**; the build bends those operands
@@ -60,7 +63,9 @@ MS_LIED		equ	16	; l  long: pointer to its first area                |
 MS_SAETZE	equ	20	; l  first of the four channel records         4e, 0 = without
 MS_STILLE	equ	24	; l  the player's silence (6 bytes)             ---
 MS_WAHL		equ	28	; w  0 silent, MISCHER_DSP, MISCHER_CPU
-MS_GROESSE	equ	30
+MS_RING		equ	30	; l  the DMA ring, MUSIK_RING_B bytes in ST-RAM;
+				;    0 = silent
+MS_GROESSE	equ	34
 
 MISCHER_DSP	equ	1		; DSP, if free; else the processor
 MISCHER_CPU	equ	2		; always the processor
@@ -171,6 +176,8 @@ Mischer_install:
 	dbf	d0,.satz
 	tst.w	mx_satz+MS_WAHL
 	beq	.raus			; silent: no sound, no DSP, no tick
+	tst.l	mx_satz+MS_RING
+	beq	.raus			; no ring (no ST-RAM): silent too
 	bsr	Mischer_snd
 	move.b	d0,mx_snd
 	btst	#2,d0			; 16-bit sound
@@ -259,8 +266,11 @@ Mischer_install:
 	addq.l	#6,sp
 	tst.b	md_dsp
 	bne.s	.bereit
-	pea	Musik_ring+MUSIK_RING_B	; Setbuffer(0, start, end)
-	pea	Musik_ring
+	move.l	mx_satz+MS_RING,d0	; Setbuffer(0, start, end)
+	move.l	d0,d1
+	add.l	#MUSIK_RING_B,d1
+	move.l	d1,-(sp)
+	move.l	d0,-(sp)
 	clr.w	-(sp)
 	move.w	#xb_Setbuffer,-(sp)
 	Mx_xbios
@@ -386,7 +396,7 @@ mk_spielstand:
 	bsr.s	.zaehler
 	cmp.l	d0,d1
 	bne.s	.lesen
-	sub.l	#Musik_ring,d0
+	sub.l	mx_satz+MS_RING,d0
 	bmi.s	.null
 	cmp.l	#MUSIK_RING_B,d0
 	blo.s	.gut
@@ -420,7 +430,7 @@ mk_takt:
 ; mk_stueck -- one piece: tick, then four channels into the ring.
 mk_stueck:
 	bsr	mk_takt
-	lea	Musik_ring,a2
+	move.l	mx_satz+MS_RING,a2
 	add.l	mk_schreib,a2
 	lea	$A0(a6),a3		; channel 0: set left
 	lea	Musik_kanaele,a4

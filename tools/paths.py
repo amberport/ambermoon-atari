@@ -37,7 +37,8 @@ AMBER_DATEN may also name a zip, disk images or the Amberfiles folder
 itself (tools/game_files.py finds the game files in it).
 
 In Python: ``import paths`` (the tools run from tools/), then
-``paths.value(KEY)``, ``paths.source(KEY)``, ``paths.amberfiles()``,
+``paths.value(KEY)``, ``paths.source(KEY)``, ``paths.amberfiles()`` (through
+game_files.py for a zip or disk images), ``paths.daten()``,
 ``paths.urcode()``.  In the shell: ``eval "$(python3 tools/paths.py --sh)"``
 sets DATEN, URCODE, YMSNDH, TOS, OBJDUMP, FALCON_IP, DOWNLOAD and with _SOURCE behind
 each name where it came from (the variable's name, build.cfg or default),
@@ -155,8 +156,32 @@ def urcode():
     return value("AMBER_URCODE")
 
 
+def daten():
+    """The directory above Amberfiles/, found as the build finds it.
+
+    AMBER_DATEN may name a zip, disk images or the Amberfiles folder itself
+    (since 2026-11-12 the user's build.cfg names a zip); then
+    tools/game_files.py unpacks it into build/game_files/ of this checkout,
+    once per content, as the build does."""
+    v, s = lookup("AMBER_DATEN")
+    if os.path.isfile(os.path.join(v, "Amberfiles", "AM2_CPU")):
+        return v
+    import game_files
+    try:
+        path = v
+        if not os.path.exists(path) and s == "default":
+            path = game_files.in_gamedata(gamedata())
+            if path is None:
+                raise game_files.Error("no game files in %s" % gamedata())
+        out = os.path.join(ROOT, "build", "game_files")
+        os.makedirs(out, exist_ok=True)
+        return game_files.resolve(os.path.abspath(path), out)[0]
+    except (game_files.Error, OSError) as e:
+        sys.exit("AMBER_DATEN: %s" % e)
+
+
 def amberfiles():
-    return os.path.join(value("AMBER_DATEN"), "Amberfiles")
+    return os.path.join(daten(), "Amberfiles")
 
 
 def main():

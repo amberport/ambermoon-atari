@@ -316,9 +316,12 @@ def buttons(old):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--amberfiles", default=paths.amberfiles())
+    p.add_argument("--amberfiles", default=None,
+                   help="default: from tools/paths.py, looked up only when not given")
     p.add_argument("--out", default="build/thalion")
     a = p.parse_args()
+    if a.amberfiles is None:
+        a.amberfiles = paths.amberfiles()
     source = a.amberfiles
     target = os.path.join(a.out, "Amberfiles")
     # build_falcon.sh and build_st.sh source build_common.sh again under

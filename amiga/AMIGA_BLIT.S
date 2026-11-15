@@ -26,23 +26,20 @@
 ; Linien- und Fuellmodus sowie ein Blit ohne USED werden nicht ausgefuehrt,
 ; sondern in Bl_fremd gezaehlt.
 ;
-; **Schnelle Wege** (Tempo, docs/11 7.6): Amiga_blit sucht zuerst ein Muster,
-; fuer das es eine enge Schleife gibt, sonst nimmt es Amiga_blit_genau.
-; Gezaehlt in Bl_schnell.  Linien- und Fuellmodus laufen immer genau.
-;   Bl_schnell_spalte  eine Wortspalte, $CA oder $E2, auf- oder absteigend
-;                      (Zoom im Intro)
-;   Bl_schnell_stern   $CA wie Bl_schnell_ca, zwei Worte breit, ALWM 0,
-;                      ASH = BSH (Thalions Sterne im Fantasy-Intro)
-;   Bl_schnell_ca      $CA aufsteigend, ABCD, C = D (Schriftzug)
-;   Bl_schnell_d8      $D8 aufsteigend, ABCD, unverschoben (Extro)
-;   Bl_schnell_fc      $FC aufsteigend, A, B und D (D = A | B), verschoben
-;   Bl_schnell_fe      $FE aufsteigend, ABCD, C = D (D = A | B | C),
-;                      verschoben (beide im Intro, Raumszene)
-;   Bl_schnell_f0      $F0 aufsteigend, nur A und D, A unverschoben (Kopie)
-;   Bl_schnell_00      $00 aufsteigend, nur D (Loeschen)  Mit BLIT_PRUEF laeuft jeder schnelle Blit
-; zusaetzlich genau, und Bl_abweichung zaehlt, wo das Ergebnis anders ist.
-; Mit BLIT_NUR_GENAU (Diagnose: vorher gegen nachher) gibt es keine.
-; BLIT_STATISTIK (mit AMIGA_MESSEN) zaehlt die Blits nach Art (Bs_zaehlen).
+; **Fast ways** (speed, docs/11 7.6): in Amiga memory Amiga_blit first
+; looks for a pattern with a tight loop, else it takes Amiga_blit_genau.
+; Counted in Bl_schnell.  Line and fill mode always run exact.
+;   Bl_schnell_f0      $F0 ascending, only A and D, A unshifted (copy;
+;                      the extro's text mask, $4FC)
+;   Bl_schnell_00      $00 ascending, only D (clear; intro)
+; The ways for $CA, $D8, $FC, $FE, one word column and the fantasy intro's
+; stars went on 2026-11-05: in Amiga memory nothing reached them any more
+; (Hatari counts of intro and extro, docs/05b "For later"); a blit into
+; the screens takes the target ways (Bl_umlenken, Bl_ziel_*).  With
+; BLIT_PRUEF every fast blit also runs exact, and Bl_abweichung counts where
+; the result differs.  BLIT_NUR_GENAU (diagnosis: before against after)
+; has none.  BLIT_STATISTIK (with AMIGA_MESSEN) counts the blits by kind
+; (Bs_zaehlen).
 ;   Veraendert d0-d7/a0-a5.
 ; ***************************************************************************
 Amiga_blit:
@@ -68,35 +65,12 @@ Amiga_blit_amiga:
 	move.w	AR_BLTCON0(a4),d2
 	btst	#8,d2			; ohne USED: genau (zaehlt fremd)
 	beq	Amiga_blit_genau
-	moveq	#63,d0			; eine Wortspalte?
-	and.w	AR_BLTSIZE(a4),d0
-	cmp.w	#1,d0
-	bne.b	.breit
-	cmp.b	#$CA,d2
-	beq.b	.spalte
-	cmp.b	#$E2,d2
-	bne.b	.breit
-.spalte:
-	move.w	d2,d0
-	and.w	#$0B00,d0
-	cmp.w	#$0B00,d0		; USEA, USEC, USED (B darf fest sein)
-	bne.b	.breit
-	lea	Bl_schnell_spalte,a0
-	bra	.los
-.breit:	btst	#1,AR_BLTCON1+1(a4)	; absteigend: nur genau
+	btst	#1,AR_BLTCON1+1(a4)	; absteigend: nur genau
 	bne	Amiga_blit_genau
 	move.w	d2,d0
 	and.w	#$0F00,d0		; d0 = Kanaele
-	cmp.b	#$CA,d2
-	beq	.ca
-	cmp.b	#$D8,d2
-	beq	.d8
 	cmp.b	#$F0,d2
 	beq	.f0
-	cmp.b	#$FC,d2
-	beq	.fc
-	cmp.b	#$FE,d2
-	beq	.fe
 	tst.b	d2
 	bne	Amiga_blit_genau
 	cmp.w	#$0100,d0		; $00: nur D
@@ -109,53 +83,6 @@ Amiga_blit_amiga:
 	and.w	#$F000,d1
 	bne	Amiga_blit_genau
 	lea	Bl_schnell_f0,a0
-	bra	.los
-.fc:	cmp.w	#$0D00,d0		; $FC: A, B und D
-	bne	Amiga_blit_genau
-	lea	Bl_schnell_fc,a0
-	bra	.los
-.fe:	cmp.w	#$0F00,d0		; $FE: alle vier, C = D
-	bne	Amiga_blit_genau
-	move.l	AR_BLTCPT(a4),d0
-	cmp.l	AR_BLTDPT(a4),d0
-	bne	Amiga_blit_genau
-	move.w	AR_BLTCMOD(a4),d0
-	cmp.w	AR_BLTDMOD(a4),d0
-	bne	Amiga_blit_genau
-	lea	Bl_schnell_fe,a0
-	bra	.los
-.d8:	cmp.w	#$0F00,d0		; $D8: alle vier, nichts verschoben
-	bne	Amiga_blit_genau
-	move.w	d2,d1
-	and.w	#$F000,d1
-	bne	Amiga_blit_genau
-	move.w	AR_BLTCON1(a4),d1
-	and.w	#$F000,d1
-	bne	Amiga_blit_genau
-	lea	Bl_schnell_d8,a0
-	bra	.los
-.ca:	cmp.w	#$0F00,d0		; $CA: alle vier
-	bne	Amiga_blit_genau
-	move.l	AR_BLTCPT(a4),d0	; C und D dieselbe Stelle
-	cmp.l	AR_BLTDPT(a4),d0
-	bne	Amiga_blit_genau
-	move.w	AR_BLTCMOD(a4),d0
-	cmp.w	AR_BLTDMOD(a4),d0
-	bne	Amiga_blit_genau
-	moveq	#63,d0			; zwei Worte, ALWM 0, ASH = BSH: ein Stern
-	and.w	AR_BLTSIZE(a4),d0
-	cmp.w	#2,d0
-	bne.b	.ca_allg
-	tst.w	AR_BLTALWM(a4)
-	bne.b	.ca_allg
-	move.w	AR_BLTCON1(a4),d0
-	eor.w	d2,d0
-	and.w	#$F000,d0
-	bne.b	.ca_allg
-	lea	Bl_schnell_stern,a0
-	bra	.los
-.ca_allg:
-	lea	Bl_schnell_ca,a0
 .los:
 	IFD	BLIT_PRUEF
 	move.l	a0,Pr_weg
@@ -358,17 +285,17 @@ Amiga_blit_genau:
 	rts
 
 ; ***************************************************************************
-; Bl_schnell_ca -- Minterm $CA (A ? B : C), aufsteigend, alle vier Kanaele,
-; C und D dieselbe Stelle mit demselben Modulo (Amiga_blit prueft das).
-; So blittet Thalion maskierte Bilder: die Sterne im Fantasy-Intro
-; (blit_star, blit_star2).  Dasselbe Ergebnis wie Amiga_blit_genau:
-;   - A und B laufen wie dort durch ein Rohr (voriges Wort oben), auch ueber
-;     das Zeilenende; A bekommt Erst- und Letztwortmaske.
-;   - Ist das verschobene A-Wort 0, ist D = C, und D steht schon dort: Das
-;     Wort wird weder gelesen noch geschrieben.  B laeuft trotzdem weiter.
-; Register in der Schleife: d0/d1 Rohr A/B, d2 Zeilen, d3/d4 A/B verschoben,
-; d5 BSH, d6 ASH, d7 Worte der Mitte; a0/a1/a2 A/B/C=D, a4/a5/a6 Modulos.
-;   Veraendert d0-d7/a0-a5.
+; CA_WORT, CA_VORBEREITEN, CA_SCHLEIFE -- minterm $CA (A ? B : C),
+; ascending, all four channels, C and D the same place with the same modulo;
+; used by Bl_ziel_ca (the fast way in Amiga memory went on 2026-11-05).  The
+; same result as Amiga_blit_genau:
+;   - A and B run through a pipe as there (the previous word on top), also
+;     across the line end; A gets the first and last word masks.
+;   - Is the shifted A word 0, D = C, and D is already there: the word is
+;     neither read nor written.  B goes on all the same.
+; Registers in the loop: d0/d1 pipe A/B, d2 lines, d3/d4 A/B shifted,
+; d5 BSH, d6 ASH, d7 words of the middle; a0/a1/a2 A/B/C=D, a4/a5/a6
+; modulos.
 ; ***************************************************************************
 ; CA_WORT: ein Wort, A schon in d0 (low), bei Bedarf maskiert; \1 = Schritt
 ; von C = D (2: Amiga, ZIEL_WORT: the target)
@@ -469,28 +396,6 @@ CA_SCHLEIFE	macro
 	bne	.zeile\@
 	endm
 
-Bl_schnell_ca:
-	move.l	a6,-(sp)
-	lea	Amiga_register,a4
-	CA_VORBEREITEN
-	move.l	AR_BLTCPT(a4),d0
-	and.w	#-2,d0
-	move.l	d0,a2
-	move.w	AR_BLTCMOD(a4),d0
-	and.w	#-2,d0
-	move.w	d0,a6
-	move.w	AR_BLTAMOD(a4),d0
-	and.w	#-2,d0
-	move.w	d0,a4			; Amiga_register erst am Ende wieder
-	CA_SCHLEIFE	2
-	lea	Amiga_register,a4
-	move.l	a0,AR_BLTAPT(a4)
-	move.l	a1,AR_BLTBPT(a4)
-	move.l	a2,AR_BLTCPT(a4)
-	move.l	a2,AR_BLTDPT(a4)
-	move.l	(sp)+,a6
-	rts
-
 ; BL_GROESSE -- aus BLTSIZE (a4 = Amiga_register): \1 = Zeilen (0 = 1024),
 ; \2 = Worte je Zeile (0 = 64).
 BL_GROESSE	macro
@@ -511,79 +416,6 @@ BL_GERADE	macro
 	and.w	#-2,\3
 	move.l	\3,\2
 	endm
-
-; ***************************************************************************
-; Bl_schnell_stern -- Minterm $CA wie Bl_schnell_ca, aber zwei Worte breit,
-; Letztwortmaske 0 und ASH = BSH (Amiga_blit prueft das).  So blittet
-; Thalion die Sterne im Fantasy-Intro (blit_star, blit_star2): je Zeile ein
-; Maskenwort (A) und ein Bildwort (B), beide um dieselben Bits verschoben
-; und in zwei Worte des Ziels gestanzt.  Dasselbe Ergebnis wie der genaue
-; Weg, denn:
-;   - A: das zweite Wort wird von der Letztwortmaske 0, also schiebt jede
-;     Zeile 0 nach (die erste auch, das Rohr beginnt leer).  Die Maske ist
-;     das erste A-Wort mit der Erstwortmaske, als Langwort um ASH verschoben.
-;   - B: Wo diese Maske 1 ist, stehen nur Bits des ersten B-Worts (gleich
-;     weit verschoben).  Das zweite B-Wort und das Rohr aus der Zeile davor
-;     fallen unter die Maske 0.
-;   - Maske 0: D = C, die Zeile wird nicht angefasst.
-; Je Zeile ein Langwort lesen und schreiben statt zweimal CA_WORT.
-; Register in der Schleife: d0 Maske, d1 Bild, d2 Zeilen, d5 AFWM, d6 ASH,
-; d7 Schritt C = D; a0/a1/a2 A/B/C=D, a3/a5 Schritt A/B (4 + Modulo).
-;   Veraendert d0-d7/a0-a5.
-; ***************************************************************************
-Bl_schnell_stern:
-	lea	Amiga_register,a4
-	addq.w	#1,Bl_anzahl
-	addq.w	#1,Bl_schnell
-	move.w	AR_BLTSIZE(a4),d2
-	lsr.w	#6,d2			; Zeilen
-	bne.b	.h
-	move.w	#1024,d2
-.h:	subq.w	#1,d2			; fuer dbf
-	move.w	AR_BLTAFWM(a4),d5
-	moveq	#0,d6			; ASH
-	move.w	AR_BLTCON0(a4),d6
-	rol.w	#4,d6
-	and.w	#15,d6
-	BL_GERADE AR_BLTAPT,a0,d0
-	BL_GERADE AR_BLTBPT,a1,d0
-	BL_GERADE AR_BLTCPT,a2,d0
-	move.w	AR_BLTAMOD(a4),d0	; Schritte: zwei Worte und Modulo
-	and.w	#-2,d0
-	addq.w	#4,d0
-	move.w	d0,a3
-	move.w	AR_BLTBMOD(a4),d0
-	and.w	#-2,d0
-	addq.w	#4,d0
-	move.w	d0,a5
-	move.w	AR_BLTCMOD(a4),d7
-	and.w	#-2,d7
-	addq.w	#4,d7
-
-.zeile:	move.w	(a0),d0			; Maske (A)
-	and.w	d5,d0
-	beq.b	.leer			; D = C
-	swap	d0
-	clr.w	d0
-	lsr.l	d6,d0
-	move.w	(a1),d1			; Bild (B); unten bleibt Altes stehen,
-	swap	d1			; das die Maske loescht
-	lsr.l	d6,d1
-	and.l	d0,d1
-	not.l	d0
-	and.l	(a2),d0
-	or.l	d1,d0
-	move.l	d0,(a2)
-.leer:	adda.w	a3,a0
-	adda.w	a5,a1
-	adda.w	d7,a2
-	dbf	d2,.zeile
-
-	move.l	a0,AR_BLTAPT(a4)
-	move.l	a1,AR_BLTBPT(a4)
-	move.l	a2,AR_BLTCPT(a4)
-	move.l	a2,AR_BLTDPT(a4)
-	rts
 
 ; ***************************************************************************
 ; Bl_schnell_00 -- Minterm $00, aufsteigend, nur D: D wird 0.  Danach steht
@@ -659,13 +491,13 @@ Bl_schnell_f0:
 	rts
 
 ; ***************************************************************************
-; Bl_schnell_d8 -- Minterm $D8 (C ? B : A), aufsteigend, ABCD, ASH = BSH = 0
-; (Extro, Rolltext).  D = A ^ ((A ^ B) & C); A mit Erst- und
-; Letztwortmaske.  Alle vier Zeiger stehen danach hinter dem Blit.
-; Register: d0 Zeilen, d1 Worte der Mitte, d2 AMOD, d4/d5 Masken,
-; a4/a5/a6 Modulos B/C/D.
-; Bl_ziel_d8 -- dasselbe mit D im Zielschirm (Bl_umlenken, AMIGA_ZIEL.S):
-; D ab Bl_ziel_d, je Wort ZIEL_WORT weiter, je Zeile Bl_ziel_dmod.
+; Bl_ziel_d8 -- minterm $D8 (C ? B : A), ascending, ABCD, ASH = BSH = 0,
+; D in the target screen (Bl_umlenken, AMIGA_ZIEL.S): the extro's scroll
+; text ($4AA).  D = A ^ ((A ^ B) & C); A with the first and last word
+; masks.  D from Bl_ziel_d, ZIEL_WORT a word, Bl_ziel_dmod a line.
+; Registers: d0 lines, d1 words of the middle, d2 AMOD, d4/d5 masks,
+; a4/a5/a6 modulos B/C/D.  (The same way in Amiga memory, Bl_schnell_d8,
+; went on 2026-11-05.)
 ; BLTDPT steht danach, wo es auf dem Amiga stuende (Bl_ziel_d_ende); die
 ; Zeilen im Zwischenspeicher gelten nicht mehr.
 ;   Veraendert d0-d7/a0-a5.
@@ -709,18 +541,6 @@ D8_SCHLEIFE	macro
 	adda.w	a6,a3
 	dbf	d0,.zeile\@
 	endm
-
-Bl_schnell_d8:
-	move.l	a6,-(sp)
-	bsr	D8_vorbereiten
-	D8_SCHLEIFE	2
-	lea	Amiga_register,a4
-	move.l	a0,AR_BLTAPT(a4)
-	move.l	a1,AR_BLTBPT(a4)
-	move.l	a2,AR_BLTCPT(a4)
-	move.l	a3,AR_BLTDPT(a4)
-	move.l	(sp)+,a6
-	rts
 
 	IFD	ZIEL_SCHIRME
 Bl_ziel_d8:
@@ -957,342 +777,6 @@ Bl_ziel_ende:
 	ENDC
 	rts
 	ENDC
-
-; ***************************************************************************
-; Bl_schnell_fc, Bl_schnell_fe -- Minterm $FC (D = A | B, ohne C) und $FE
-; (D = A | B | C, C und D dieselbe Stelle mit demselben Modulo), aufsteigend,
-; mit Verschiebung.  So legt das Intro in der Raumszene Bilder ueber den
-; Grund.  Wie Bl_schnell_ca: A und B laufen durch ein Rohr, A bekommt Erst-
-; und Letztwortmaske.  Alle benutzten Zeiger stehen danach hinter dem Blit.
-; Register in der Schleife: d0/d1 Rohr A/B, d2 Zeilen, d3/d4 A/B verschoben,
-; d5 BSH, d6 ASH, d7 Worte der Mitte; a0/a1/a2 A/B/D (= C), a4/a5/a6
-; Modulos.
-;   Veraendert d0-d7/a0-a5.
-; ***************************************************************************
-; ODER_WORT: ein Wort, A schon in d0 (low), bei Bedarf maskiert; \1 = 0
-; ($FC) oder 1 ($FE: C dazu).  Ein leeres Argument bringt vasm um.
-ODER_WORT	macro
-	move.l	d0,d3
-	lsr.l	d6,d3			; A
-	swap	d1
-	move.w	(a1)+,d1
-	move.l	d1,d4
-	lsr.l	d5,d4			; B
-	or.w	d4,d3
-	IF	\1
-	or.w	(a2),d3			; C
-	ENDC
-	move.w	d3,(a2)+		; D
-	endm
-
-; ODER_BLIT: der ganze Blit; \1 wie bei ODER_WORT, \2 der Zeiger von D
-; (BLTDPT, beim $FE gleich BLTCPT), \3 sein Modulo
-ODER_BLIT	macro
-	move.l	a6,-(sp)
-	addq.w	#1,Bl_anzahl
-	addq.w	#1,Bl_schnell
-	BL_GROESSE	d2,d1
-	move.w	AR_BLTAFWM(a4),d3
-	move.w	AR_BLTALWM(a4),d4
-	subq.w	#2,d1			; Worte zwischen dem ersten und letzten
-	bpl.b	.masken\@
-	and.w	d4,d3			; nur ein Wort: beide Masken
-.masken\@:
-	move.w	d3,Bl_afwm
-	move.w	d4,Bl_alwm
-	move.w	d1,Bl_rest		; -1: nur das erste Wort
-	moveq	#0,d6			; ASH
-	move.w	AR_BLTCON0(a4),d6
-	rol.w	#4,d6
-	and.w	#15,d6
-	moveq	#0,d5			; BSH
-	move.w	AR_BLTCON1(a4),d5
-	rol.w	#4,d5
-	and.w	#15,d5
-	BL_GERADE	AR_BLTAPT,a0,d0
-	BL_GERADE	AR_BLTBPT,a1,d0
-	BL_GERADE	\2,a2,d0
-	move.w	\3(a4),d0
-	and.w	#-2,d0
-	move.w	d0,a6
-	move.w	AR_BLTBMOD(a4),d0
-	and.w	#-2,d0
-	move.w	d0,a5
-	move.w	AR_BLTAMOD(a4),d0
-	and.w	#-2,d0
-	move.w	d0,a4			; Amiga_register erst am Ende wieder
-	moveq	#0,d0
-	moveq	#0,d1
-.zeile\@:
-	swap	d0			; erstes Wort
-	move.w	(a0)+,d0
-	and.w	Bl_afwm,d0
-	ODER_WORT	\1
-	move.w	Bl_rest,d7
-	bmi.b	.zende\@
-	subq.w	#1,d7
-	bmi.b	.letztes\@
-.mitte\@:
-	swap	d0
-	move.w	(a0)+,d0
-	ODER_WORT	\1
-	dbf	d7,.mitte\@
-.letztes\@:
-	swap	d0
-	move.w	(a0)+,d0
-	and.w	Bl_alwm,d0
-	ODER_WORT	\1
-.zende\@:
-	adda.w	a4,a0
-	adda.w	a5,a1
-	adda.w	a6,a2
-	subq.w	#1,d2
-	bne	.zeile\@
-	lea	Amiga_register,a4
-	move.l	a0,AR_BLTAPT(a4)
-	move.l	a1,AR_BLTBPT(a4)
-	move.l	a2,AR_BLTDPT(a4)
-	endm
-
-Bl_schnell_fc:
-	ODER_BLIT	0,AR_BLTDPT,AR_BLTDMOD
-	move.l	(sp)+,a6
-	rts
-
-Bl_schnell_fe:
-	ODER_BLIT	1,AR_BLTCPT,AR_BLTCMOD
-	move.l	a2,AR_BLTCPT(a4)
-	move.l	(sp)+,a6
-	rts
-
-; ***************************************************************************
-; Bl_schnell_spalte -- eine Wortspalte (BLTSIZE-Breite 1), Minterm $CA oder
-; $E2, auf- oder absteigend, mit Verschiebung; USEA, USEC, USED, B aus dem
-; Speicher oder fest (BLTBDAT).  So zoomt das Intro.  Wie der genaue Weg,
-; nur ohne Aufruf je Wort und ohne Wortzaehler:
-;   - A und B laufen durch das Rohr (voriges Wort oben, absteigend unten),
-;     auch ueber das Zeilenende; A bekommt beide Masken.
-;   - Festes B: Bl_fest_b mit Modulo -2, wie im genauen Weg.
-; Register: d0/d1 Rohr A/B, d2 C -> D, d3/d4 A/B, d5 BSH, d6 ASH, d7 Maske;
-; a4/a5/a6 Modulos A/B/C, Bl_dmod, Bl_zeilen.  Mit C = D (so zoomt das
-; Intro) entfallen a3 und Bl_dmod, und die Zeilen zaehlt das obere Wort
-; von d5: kein Speicherzugriff je Zeile ausser A, B, C und D.
-;   Veraendert d0-d7/a0-a5.
-; ***************************************************************************
-; SP_AUF/SP_AB: eine Zeile, \1 = der Minterm (d3 = A, d4 = B, d2 = C -> D)
-SP_AUF	macro
-.z\@:	swap	d0
-	move.w	(a0)+,d0
-	and.w	d7,d0
-	move.l	d0,d3
-	lsr.l	d6,d3			; A
-	swap	d1
-	move.w	(a1)+,d1
-	move.l	d1,d4
-	lsr.l	d5,d4			; B
-	move.w	(a2)+,d2		; C
-	\1
-	move.w	d2,(a3)+		; D
-	adda.w	a4,a0
-	adda.w	a5,a1
-	adda.w	a6,a2
-	add.w	Bl_dmod,a3
-	subq.w	#1,Bl_zeilen
-	bne.b	.z\@
-	endm
-
-SP_AB	macro
-.z\@:	move.w	-(a0),d0
-	and.w	d7,d0
-	swap	d0
-	move.l	d0,d3
-	lsl.l	d6,d3
-	swap	d3			; A
-	move.w	-(a1),d1
-	swap	d1
-	move.l	d1,d4
-	lsl.l	d5,d4
-	swap	d4			; B
-	move.w	-(a2),d2		; C
-	\1
-	move.w	d2,-(a3)		; D
-	suba.w	a4,a0
-	suba.w	a5,a1
-	suba.w	a6,a2
-	sub.w	Bl_dmod,a3
-	subq.w	#1,Bl_zeilen
-	bne.b	.z\@
-	endm
-
-; SP_AUF_CD/SP_AB_CD: dasselbe mit C = D (Zeiger a2, Modulo a6), der
-; Zeilenzaehler im oberen Wort von d5 (lsr/lsl nehmen nur die Bits 0-5)
-SP_AUF_CD	macro
-.z\@:	swap	d0
-	move.w	(a0)+,d0
-	and.w	d7,d0
-	move.l	d0,d3
-	lsr.l	d6,d3			; A
-	swap	d1
-	move.w	(a1)+,d1
-	move.l	d1,d4
-	lsr.l	d5,d4			; B
-	move.w	(a2),d2			; C
-	\1
-	move.w	d2,(a2)+		; D
-	adda.w	a4,a0
-	adda.w	a5,a1
-	adda.w	a6,a2
-	sub.l	#$10000,d5
-	bcc.b	.z\@
-	endm
-
-SP_AB_CD	macro
-.z\@:	move.w	-(a0),d0
-	and.w	d7,d0
-	swap	d0
-	move.l	d0,d3
-	lsl.l	d6,d3
-	swap	d3			; A
-	move.w	-(a1),d1
-	swap	d1
-	move.l	d1,d4
-	lsl.l	d5,d4
-	swap	d4			; B
-	move.w	-(a2),d2		; C
-	\1
-	move.w	d2,(a2)			; D
-	suba.w	a4,a0
-	suba.w	a5,a1
-	suba.w	a6,a2
-	sub.l	#$10000,d5
-	bcc.b	.z\@
-	endm
-
-SP_CA	macro				; A ? B : C
-	and.w	d3,d4
-	not.w	d3
-	and.w	d3,d2
-	or.w	d4,d2
-	endm
-
-SP_E2	macro				; B ? A : C
-	and.w	d4,d3
-	not.w	d4
-	and.w	d4,d2
-	or.w	d3,d2
-	endm
-
-Bl_schnell_spalte:
-	move.l	a6,-(sp)
-	addq.w	#1,Bl_anzahl
-	addq.w	#1,Bl_schnell
-	BL_GROESSE	d0,d1
-	move.w	d0,Bl_zeilen
-	btst	#1,AR_BLTCON1+1(a4)
-	sne	Bl_absteigend
-	BL_GERADE	AR_BLTAPT,a0,d2
-	BL_GERADE	AR_BLTCPT,a2,d2
-	BL_GERADE	AR_BLTDPT,a3,d2
-	move.w	AR_BLTAMOD(a4),d2
-	and.w	#-2,d2
-	move.w	d2,a5			; erst A (unten nach a4)
-	move.w	AR_BLTCMOD(a4),d2
-	and.w	#-2,d2
-	move.w	d2,a6
-	move.w	AR_BLTDMOD(a4),d2
-	and.w	#-2,d2
-	move.w	d2,Bl_dmod
-	btst	#10,AR_BLTCON0(a4)	; USEB
-	beq.b	.bfest
-	BL_GERADE	AR_BLTBPT,a1,d2
-	move.w	AR_BLTBMOD(a4),d2
-	and.w	#-2,d2
-	bra.b	.b
-.bfest:	lea	Bl_fest_b,a1		; wie Bl_fest mit einem Wort
-	move.w	AR_BLTBDAT(a4),(a1)
-	moveq	#-2,d2
-.b:	move.w	AR_BLTAFWM(a4),d7	; ein Wort: beide Masken
-	and.w	AR_BLTALWM(a4),d7
-	moveq	#0,d6			; ASH
-	move.w	AR_BLTCON0(a4),d6
-	rol.w	#4,d6
-	and.w	#15,d6
-	moveq	#0,d5			; BSH
-	move.w	AR_BLTCON1(a4),d5
-	rol.w	#4,d5
-	and.w	#15,d5
-	move.b	AR_BLTCON0+1(a4),d3	; Minterm
-	exg	d2,a5			; a5 = BMOD, d2 = AMOD
-	move.w	d2,a4			; Amiga_register erst am Ende wieder
-	moveq	#0,d0
-	moveq	#0,d1
-	cmpa.l	a2,a3			; C = D (der Zoom): alles in Registern
-	bne	.allg
-	cmpa.w	Bl_dmod,a6
-	bne	.allg
-	move.w	Bl_zeilen,d2
-	subq.w	#1,d2
-	swap	d5
-	move.w	d2,d5
-	swap	d5
-	tst.b	Bl_absteigend
-	bne	.cd_ab
-	cmp.b	#$CA,d3
-	bne	.cd_auf_e2
-	SP_AUF_CD	SP_CA
-	bra	.cd_ende
-.cd_auf_e2:
-	SP_AUF_CD	SP_E2
-	bra	.cd_ende
-.cd_ab:	addq.l	#2,a0			; wie im genauen Weg: ein Wort hoeher
-	addq.l	#2,a1
-	addq.l	#2,a2
-	cmp.b	#$CA,d3
-	bne	.cd_ab_e2
-	SP_AB_CD	SP_CA
-	bra	.cd_ab_ende
-.cd_ab_e2:
-	SP_AB_CD	SP_E2
-.cd_ab_ende:
-	subq.l	#2,a0
-	subq.l	#2,a1
-	subq.l	#2,a2
-.cd_ende:
-	move.l	a2,a3
-	bra	.zeiger
-.allg:	tst.b	Bl_absteigend
-	bne	.ab
-	cmp.b	#$CA,d3
-	bne	.auf_e2
-	SP_AUF	SP_CA
-	bra	.zeiger
-.auf_e2:
-	SP_AUF	SP_E2
-	bra	.zeiger
-.ab:	addq.l	#2,a0			; wie im genauen Weg: ein Wort hoeher
-	addq.l	#2,a1
-	addq.l	#2,a2
-	addq.l	#2,a3
-	cmp.b	#$CA,d3
-	bne	.ab_e2
-	SP_AB	SP_CA
-	bra	.ab_ende
-.ab_e2:	SP_AB	SP_E2
-.ab_ende:
-	subq.l	#2,a0
-	subq.l	#2,a1
-	subq.l	#2,a2
-	subq.l	#2,a3
-.zeiger:
-	lea	Amiga_register,a4
-	move.l	a0,AR_BLTAPT(a4)
-	btst	#10,AR_BLTCON0(a4)
-	beq.b	.zb
-	move.l	a1,AR_BLTBPT(a4)
-.zb:	move.l	a2,AR_BLTCPT(a4)
-	move.l	a3,AR_BLTDPT(a4)
-	move.l	(sp)+,a6
-	rts
 
 	IFD	BLIT_PRUEF
 ; ***************************************************************************

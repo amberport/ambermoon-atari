@@ -75,6 +75,7 @@ AUSNAHMEN = {
     "St_eintrag":       {"a0"},   # der Eintrag
     "St_kachel":        {"a3"},   # das umgesetzte Symbol (P3)
     "St_abschrift_zeiger": {"d0"},  # Adresse: Abschrift oder MEM_ADR (E12)
+    "St_cache_take":    {"d0", "a3"},  # 0: a3 = the result, -1: not cached (T118)
     "Tile_frames":      {"d0"},
     # Beschneiden gegen die CA: Zeile, Hoehe und Quelle kommen beschnitten
     # zurueck (LIBRARY.S, wie in AM2_CPU die Blockroutinen selbst).

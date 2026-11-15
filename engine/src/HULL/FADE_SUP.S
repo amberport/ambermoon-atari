@@ -100,7 +100,7 @@ sf_gesammelt:
 	; Abblenden.  The ST keeps the gradients flat: its Bereiche_sammeln
 	; gives d0 = 0 (ST_LIB.S), so only the palettes count there.
 	move.l	Letzte_RL,a0
-	bsr	Bereiche_sammeln	; d0 = zu blendende Plaetze
+	jsr	Bereiche_sammeln	; d0 = zu blendende Plaetze
 	tst.w	d7
 	bne.b	sf_paletten
 	tst.w	d0
@@ -196,7 +196,7 @@ sf_platz_weiter:
 	addq.w	#1,d3
 	cmp.w	#PLAETZE,d3
 	bcs.b	sf_platz
-	bsr	Bereiche_schritt	; die Verlaeufe im selben Bild (ST: none)
+	jsr	Bereiche_schritt	; die Verlaeufe im selben Bild (ST: none)
 	bsr	My_vsync
 	addq.w	#1,d6
 	cmp.w	#FADE_STUFEN,d6

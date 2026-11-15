@@ -58,6 +58,29 @@ D3_CPU	= D3_CPU_AUTO
 ; die Kantenroutine in put_dpoly fragt den Merker selbst noch einmal ab.
 Blitter_or_CPU:	dc.b	$FF
 	even
+	IFGT	PLANES-Data_depth
+; sms_tab -- the four bits of a number as plane masks, in the order the
+; registers have after PLANE_SWAP: two longwords per number 0..15, (bit 0 :
+; bit 2) and (bit 1 : bit 3), each word $FFFF or 0.  For the gradient rows of
+; Show_MOVEP_screen (sms_grad0).
+sms_tab:
+	dc.w	$0000,$0000,$0000,$0000	; 0
+	dc.w	$FFFF,$0000,$0000,$0000	; 1
+	dc.w	$0000,$0000,$FFFF,$0000	; 2
+	dc.w	$FFFF,$0000,$FFFF,$0000	; 3
+	dc.w	$0000,$FFFF,$0000,$0000	; 4
+	dc.w	$FFFF,$FFFF,$0000,$0000	; 5
+	dc.w	$0000,$FFFF,$FFFF,$0000	; 6
+	dc.w	$FFFF,$FFFF,$FFFF,$0000	; 7
+	dc.w	$0000,$0000,$0000,$FFFF	; 8
+	dc.w	$FFFF,$0000,$0000,$FFFF	; 9
+	dc.w	$0000,$0000,$FFFF,$FFFF	; 10
+	dc.w	$FFFF,$0000,$FFFF,$FFFF	; 11
+	dc.w	$0000,$FFFF,$0000,$FFFF	; 12
+	dc.w	$FFFF,$FFFF,$0000,$FFFF	; 13
+	dc.w	$0000,$FFFF,$FFFF,$FFFF	; 14
+	dc.w	$FFFF,$FFFF,$FFFF,$FFFF	; 15
+	ENDC
 
 	SECTION	Fast_BSS,bss
 CPU_68020_plus:	ds.b	1		; 0 = 68000-Weg (D3_einrichten)
@@ -131,6 +154,37 @@ cpk_keins:
 	rts
 
 ; ***************************************************************************
+; Code_changed -- after code was written at run time (wc_bind, Geo_bind in
+; D3_WALLS.S), push the data cache and clear the instruction cache, so the
+; new bytes are what runs.  On the 68040/060 the data cache may hold them
+; back (copyback, above all in TT-RAM); on the 68030 the data cache writes
+; through, only the instruction cache is cleared; the 68000/010 has no cache,
+; and neither does a machine without the cookie _CPU (TOS 1.0-1.04, no
+; cookie jar: Cpu_kennung gives -1).  cpusha and movec as dc.w (engine.s
+; must pass the 68000 cross-check).  The one routine for this job (main and
+; ST, 2026-11-10); from the cloud session's CT60 test (2026-11-09), T76.
+; Supervisor mode only.  All registers are preserved.
+; ***************************************************************************
+Code_changed:
+	move.l	d0,-(sp)
+	bsr	Cpu_kennung
+	tst.l	d0
+	bmi.b	cch_out			; no cookie: an old ST, no cache
+	cmp.l	#40,d0
+	bcs.b	cch_030
+	dc.w	$F4F8			; cpusha bc (68040, 68060)
+	bra.b	cch_out
+cch_030:
+	cmp.l	#20,d0
+	bcs.b	cch_out			; 68000/68010: no cache
+	dc.w	$4E7A,$0002		; movec cacr,d0
+	or.w	#$0808,d0		; CD, CI
+	dc.w	$4E7B,$0002		; movec d0,cacr
+cch_out:
+	move.l	(sp)+,d0
+	rts
+
+; ***************************************************************************
 ; Cache030_ein / Cache030_zurueck -- Befehls- und Datencache des 68030.
 ;
 ; Bisher galt, was der Desktop eingestellt hatte (Optionen, Cache).  Ist er
@@ -142,8 +196,8 @@ cpk_keins:
 ;
 ; Nur auf dem 68030 (Cookie _CPU = 30): der 68040/060 hat ein anderes CACR.
 ; Die Ein-/Ausgabe ab $FF0000 haelt der Falcon selbst aus dem Cache
-; (Annahme: TOS laeuft mit eingeschaltetem Cache genauso).  Unser Code und
-; Thalions schreiben keinen Code zur Laufzeit.
+; (Annahme: TOS laeuft mit eingeschaltetem Cache genauso).  Code written at
+; run time (D3_WALLS.S) is followed by Code_changed (above).
 ;
 ; movec steht als dc.w da: engine.s muss durch die 68000-Gegenprobe, und
 ; auf dem ST laeuft diese Stelle nie.
@@ -160,7 +214,11 @@ Cache030_ein:
 	move.l	(sp)+,d0
 	rts
 
+
 Cache030_zurueck:
+	IFD	D3MESS
+	bsr	D3m_stop		; the timer must not outlive the program
+	ENDC
 	tst.b	cache_gesetzt
 	beq.b	c3z_aus
 	move.l	d0,-(sp)
@@ -178,11 +236,13 @@ c3z_aus:
 ;        in 16er-Gruppen, d7.w = Zeilen, a0 = Puffer (d6*8 Byte je Zeile)
 ;   Alle Register bleiben (wie im Original, AM2_CPU 0:$21B06).
 ;
-; Je 16 Punkte liegen im Puffer acht Byte: 0..3 die Ebenen 0..3 der linken
-; acht Punkte, 4..7 die der rechten.  Ebene p unseres Schirms ist also das
-; Wort (Byte p, Byte p+4).  Das ist Thalions Format fuer movep: Die linke
-; Haelfte geht mit einem movep.l in die oberen Bytes der Ebenenwoerter 0..3,
-; die rechte in die unteren (auf dem ST wie auf dem Falcon).
+; Each 16 points are eight bytes in the buffer: 0..3 planes 0..3 of the left
+; eight points, 4..7 those of the right.  Plane p of our screen is the word
+; (byte p, byte p+4).  That is Thalion's format for movep: one movep.l puts
+; the left half into the high bytes of plane words 0..3, one the right half
+; into the low bytes.  The Falcon builds the four words in registers instead
+; (PLANE_WORDS, T76): the 68060 has no movep, and on the 68030 it is as
+; fast.  The ST keeps movep (St_movep_schirm, ST_LIB.S).
 ;
 ; **Ebene 4 bleibt stehen**, wie im Original: dort liegen die Sterne
 ; (Draw_stars), und Clear_1plane_block raeumt sie vor dem naechsten Bild.
@@ -208,10 +268,62 @@ c3z_aus:
 ; ($FFFF, wo die Bank das Bit hat, sonst 0), d4 Gruppen, d6 Breite (oberes
 ; Wort: Grenze der Bank), d7 Zeilen, a4 Bildzeile.  In einer Verlaufszeile
 ; liegen die Masken in sme_satz (a5), d2/d5 sind dort frei.
+;
+; **A gradient row in bank 0 (sms_grad0, T80).**  In Thalion's lists the 3D
+; window lies under the second R_palette, bank 0, and in the 3D towns every
+; row of it is a gradient row (C3_RL: the sky above the horizon, its last
+; colour below).  The general way (sme_gruppe) reads the plane words back
+; from the screen and builds the mask with memory operands; on the user's
+; Falcon the towns took 1.75 VBL a frame here against 0.58 in the cellar
+; (T74).  With the row's bank 0 the planes 5..7 are 0 outside the mask, so
+; this loop needs no "point not 0" word: it builds the mask from the plane
+; words still in the registers, writes a group without the gradient colour
+; like sms_null, and under the mask puts the place.  The same picture as
+; sme_gruppe, which stays for a gradient row in another bank.
+;   Registers there: d0/d3 the plane words (W0:W2, W1:W3), d1 the mask in
+;   both words, d4 free, d2/d5 the colour's masks, d6/d7 the place's of
+;   planes 0..3, a6 those of planes 5 and 6, a5 that of plane 7, a3 the end
+;   of the row in the buffer.
 ; ***************************************************************************
+; PLANE_WORDS -- what two movep.l of a group would write, without movep (the
+; 68060 has none and traps on each one; on the 68030 the word way is as fast,
+; user's ZEIGERTAKT 2026-11-10).  IN: d0 = L0 L1 L2 L3, d3 = R0 R1 R2 R3
+; (bytes, high to low), a2 = the group on the screen.  Writes the plane words
+; (L0,R0), (L1,R1), (L2,R2), (L3,R3) to 0, 2, 4, 6(a2).  OUT: d0 = W2:W0,
+; d3 = W3:W1; d1 changed.  The byte swap: t = ((R>>8) ^ L) & $00FF00FF,
+; L ^= t gives W0:W2, R ^= t<<8 gives W1:W3.  From the cloud session's CT60
+; test (2026-11-09), T76.
+; PLANE_SWAP is its register part alone: OUT d0 = W0:W2, d3 = W1:W3.
+PLANE_SWAP	macro
+	move.l	d3,d1
+	lsr.l	#8,d1
+	eor.l	d0,d1
+	and.l	#$00FF00FF,d1
+	eor.l	d1,d0			; W0:W2
+	lsl.l	#8,d1
+	eor.l	d1,d3			; W1:W3
+	endm
+
+PLANE_WORDS	macro
+	PLANE_SWAP
+	move.w	d0,4(a2)
+	move.w	d3,6(a2)
+	swap	d0
+	swap	d3
+	move.w	d0,(a2)
+	move.w	d3,2(a2)
+	endm
+
+
 Show_MOVEP_screen:
+	IFD	D3MESS
+	bsr	D3m_frame		; test build T73 (D3_MESS.S)
+	ENDC
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.l	Work_screen,a1
+	; A floor or ceiling that still waits (pass 2 drew nothing; D3_FLOOR.S,
+	; D9).  Behind the first two instructions: FRAME_CLOCK.S binds by them.
+	jsr	Floor_flush		; all registers stay
 	move.w	d1,a4			; a4 = Bildzeile
 	move.w	d1,d2
 	mulu.w	#SCRROW,d2
@@ -279,25 +391,17 @@ sms_flach:
 	beq.b	sms_null		; Bank ohne Bits 5..7
 	ENDC
 sms_gruppe:
-	move.l	(a0)+,d0		; links: Ebenen 0..3
-	movep.l	d0,0(a2)
 	IFGT	PLANES-Data_depth
-	move.l	(a0)+,d3		; rechts: Ebenen 0..3
-	movep.l	d3,1(a2)
-	; Punkt ungleich 0: ODER der vier Bytes je Haelfte, dazu Ebene 4
+	; Left and right halves become the four plane words, W(p) =
+	; (L(p)<<8)|R(p).  Their OR is the "point not 0" word: high byte the
+	; left eight points, low byte the right eight.
+	move.l	(a0)+,d0		; L0 L1 L2 L3
+	move.l	(a0)+,d3		; R0 R1 R2 R3
+	PLANE_WORDS
+	or.l	d3,d0
 	move.l	d0,d1
 	swap	d1
-	or.w	d1,d0			; d0.w = (L0|L2, L1|L3)
-	move.l	d3,d1
-	swap	d1
-	or.w	d1,d3			; d3.w = (R0|R2, R1|R3)
-	move.w	d0,d1
-	lsl.w	#8,d1
-	or.w	d1,d0			; oberes Byte: links
-	move.w	d3,d1
-	lsr.w	#8,d1
-	or.w	d3,d1			; unteres Byte: rechts
-	move.b	d1,d0
+	or.w	d1,d0			; d0.w = (L0|..|L3, R0|..|R3)
 	or.w	8(a2),d0		; Ebene 4 bleibt, zaehlt aber mit
 	move.w	d0,d1
 	and.w	d2,d1
@@ -309,6 +413,9 @@ sms_gruppe:
 	and.w	d0,d1
 	move.w	d1,14(a2)
 	ELSE
+	; four planes only (the ST build, which never comes here: St_movep_schirm)
+	move.l	(a0)+,d0
+	movep.l	d0,0(a2)
 	move.l	(a0)+,d0
 	movep.l	d0,1(a2)
 	ENDC
@@ -318,9 +425,8 @@ sms_gruppe:
 	bra	sms_weiter
 sms_null:
 	move.l	(a0)+,d0
-	movep.l	d0,0(a2)
-	move.l	(a0)+,d0
-	movep.l	d0,1(a2)
+	move.l	(a0)+,d3
+	PLANE_WORDS
 	move.w	d2,10(a2)		; d2 = 0
 	move.l	d2,12(a2)
 	lea	TROW(a2),a2
@@ -331,6 +437,10 @@ sms_null:
 sms_verlauf:
 	cmp.w	#16,d0
 	bcc	sms_flach		; ab 16 nicht im Puffer
+	move.w	a3,d3
+	or.w	d2,d3
+	or.w	d5,d3
+	beq	sms_grad0		; the row's bank is 0: the short way
 	lea	sme_satz,a5
 	move.w	d2,SME_BANK(a5)
 	move.w	d5,SME_BANK+2(a5)
@@ -363,9 +473,8 @@ smv_bank:
 	addq.w	#1,a4
 sme_gruppe:
 	move.l	(a0)+,d0
-	movep.l	d0,0(a2)
-	move.l	(a0)+,d0
-	movep.l	d0,1(a2)
+	move.l	(a0)+,d3		; d3 is set again below
+	PLANE_WORDS
 	; Maske der Verlaufsfarbe: alle vier Ebenen wie die Farbe
 	move.w	(a2),d1		; eor nimmt nur ein Datenregister als Quelle
 	move.w	SME_FARBE(a5),d2
@@ -436,6 +545,90 @@ sme_bank:
 	move.w	SME_BANK(a5),d2		; Bankmasken zurueck
 	move.w	SME_BANK+2(a5),d5
 	move.w	SME_BANK+4(a5),a3
+	bra	sms_weiter
+
+	; ---- gradient row in bank 0: d0 = colour 1..15, d1 = place,
+	; d2 = d5 = a3 = 0 ----
+sms_grad0:
+	movem.l	d6-d7,-(sp)		; width and rows: the loop takes both
+	lea	sms_tab,a5
+	lsl.w	#3,d0
+	move.l	0(a5,d0.w),d2		; the colour, C0:C2
+	move.l	4(a5,d0.w),d5		; C1:C3
+	move.w	d1,d0
+	and.w	#15,d0
+	lsl.w	#3,d0
+	move.l	0(a5,d0.w),d6		; bits 0..3 of the place, P0:P2
+	move.l	4(a5,d0.w),d7		; P1:P3
+	lsr.w	#5,d1			; its bits 5..7 (d1 <= 255)
+	lsl.w	#3,d1
+	move.w	0(a5,d1.w),d3		; bit 5
+	swap	d3
+	move.w	4(a5,d1.w),d3		; bit 6
+	move.l	d3,a6			; planes 5 and 6 as one longword
+	move.w	2(a5,d1.w),a5		; bit 7
+	addq.w	#1,d4
+	lsl.w	#3,d4
+	lea	0(a0,d4.w),a3		; the end of the row in the buffer
+	addq.w	#1,a4
+sms_grad0_group:
+	move.l	(a0)+,d0		; L0 L1 L2 L3
+	move.l	(a0)+,d3		; R0 R1 R2 R3
+	PLANE_SWAP			; d0 = W0:W2, d3 = W1:W3
+	; 0 bits where a point's four planes are those of the colour
+	move.l	d0,d1
+	eor.l	d2,d1
+	move.l	d3,d4
+	eor.l	d5,d4
+	or.l	d4,d1
+	move.l	d1,d4
+	swap	d4
+	or.l	d4,d1
+	not.l	d1			; the mask, in both words
+	bne.b	sms_grad0_place
+	move.w	d0,4(a2)
+	move.w	d3,6(a2)
+	swap	d0
+	swap	d3
+	move.w	d0,(a2)
+	move.w	d3,2(a2)
+	clr.w	10(a2)			; bank 0, as in sms_null
+	clr.l	12(a2)
+	lea	TROW(a2),a2
+	cmp.l	a3,a0
+	bne.b	sms_grad0_group
+	bra.b	sms_grad0_end
+sms_grad0_place:
+	; under the mask the place, W ^= (W ^ P) & mask
+	move.l	d6,d4
+	eor.l	d0,d4
+	and.l	d1,d4
+	eor.l	d4,d0
+	move.l	d7,d4
+	eor.l	d3,d4
+	and.l	d1,d4
+	eor.l	d4,d3
+	move.w	d0,4(a2)
+	move.w	d3,6(a2)
+	swap	d0
+	swap	d3
+	move.w	d0,(a2)
+	move.w	d3,2(a2)
+	; planes 5..7: the place's bits under the mask, 0 beside it
+	move.l	a6,d0
+	and.l	d1,d0
+	move.l	d0,10(a2)
+	move.w	a5,d0
+	and.w	d1,d0
+	move.w	d0,14(a2)
+	lea	TROW(a2),a2
+	cmp.l	a3,a0
+	bne.w	sms_grad0_group
+sms_grad0_end:
+	moveq	#0,d2			; the bank masks again: bank 0
+	moveq	#0,d5
+	sub.l	a3,a3
+	movem.l	(sp)+,d6-d7
 sms_weiter:
 	ENDC
 	lea	SCRROW(a1),a1
@@ -524,3 +717,5 @@ c1p_weiter:
 c1p_aus:
 	movem.l	(sp)+,d0-d7/a0-a2
 	rts
+
+	include	"src/HULL/D3_MESS.S"	; test build T73 only

@@ -211,6 +211,9 @@ zm_zl_gerade:
 	clr.w	zm_grenze		; die erste Zeile fragt
 	IFD	ZIEL_ST
 	jsr	St_zeilen_pruefen	; einmal, dann je Zeile schnell
+	IFND	COMBAT_ZOOM_OLD
+	bsr	Zoom_rows_prepare		; the row conversion for this call
+	ENDC
 	ENDC
 
 zm_zeile:
@@ -264,6 +267,10 @@ zm_bank_gilt:
 	tst.b	zm_silh
 	bne.b	zs_punkt
 	IFD	ZIEL_ST
+	IFND	COMBAT_ZOOM_OLD
+	tst.b	zr_on
+	bne	zr_row			; ST: converted source rows
+	ENDC
 	bra	zst_punkt
 	ENDC
 
@@ -483,6 +490,12 @@ zst_weiter:
 	bra.b	zst_punkt
 zst_zeilenende:
 	bsr	zst_schreiben
+	IFD	COMBAT_ZOOM_CHECK
+	tst.b	zck_old
+	beq.b	zst_ze_aus
+	bsr	Zoom_check_compare
+zst_ze_aus:
+	ENDC
 	bra	zm_naechste
 
 ; zst_schreiben -- ST: die Gruppe nach a1: wo die Maske d7 gesetzt ist, die
@@ -516,4 +529,576 @@ zst_schreiben:
 	moveq	#0,d7
 zsts_aus:
 	rts
+
+; ***************************************************************************
+; ST: the zoom through converted source rows (Falcon Tempo, 2026-11-13, with
+; the ST session's profile: zst_punkt 17-21 % of a combat frame on the STE).
+;
+; zst_punkt pays per target point five btst on the five source planes, the
+; look-up in ST_TAB and four bit tests, about 200-300 cycles.  Here a source
+; row is converted once into one word per point, its colour times 32 (eight
+; points at a time: a table gives per plane byte the eight points, the five
+; planes are added with doubling).  That word is the offset of the colour's
+; slot in zr_slots, 32 bytes of code written for the row's set (a6, ST_GEN)
+; when it changes: the slot ORs the target bit d2 into the planes its ST
+; register has (register 0: into the mask d7), steps d2, and fetches and
+; jumps to the next point itself.  Per target point then: two words and a
+; jump, the ORs, about 48 + 4 a plane cycles (T79's pieces through a table
+; of longs: 66 + 4 a plane).  The mask of a group is d7 or the four planes,
+; formed when it is written (zr_write, which writes a group without
+; transparent points without masking).  The slots are copied from the
+; templates zr_t*, which are position independent but for their absolute
+; jmp to zr_full (vasm makes a plain jmp pc-relative, hence the .l; once
+; in 16 points).  A Python
+; model of the bits agreed with zst_punkt on 20000 random rows (2026-11-14).
+;
+; A converted row holds for the source row it came from, within one call
+; only (Zoom_rows_prepare forgets it): Thalion's source data cannot change during
+; a draw, between calls they can (finding 271).  An enlarged object takes
+; each source row for several target rows and converts it once.  Where the
+; converted points are more than four times the target columns (a strongly
+; shrunk object), or wider than the buffer, the call keeps zst_punkt.
+;
+; The row cache (T118, ST's wish of 2026-11-13): the whole shape is converted
+; once into ST's central cache (St_cache_take, ST_LIB.S), every row in full
+; width, and found again in the next frames while the source is the same;
+; zr_row then takes its row from there.  Where the cache refuses (too big,
+; NO_BLOCKCACHE), the call converts row by row as above.  Until 2026-11-15
+; this was the switch ZOOM_CACHE; since St_cache_take is on main, the only
+; way.
+;
+; Switches: COMBAT_ZOOM_OLD builds without this (zst_punkt only).
+; COMBAT_ZOOM_CHECK draws every row both ways and counts in zck_rows the
+; rows compared, in zck_diff those that differ (read in the debugger); the
+; screen keeps zst_punkt's result.
+; ***************************************************************************
+	IFND	COMBAT_ZOOM_OLD
+
+ZR_MAXBYTES	= 41			; source bytes a row converts at most
+ZR_SLOT		= 32			; bytes of code a colour's slot
+ZR_END		= 32*ZR_SLOT		; the row end's slot, behind colour 31
+
+	SECTION	Fast_BSS,bss
+zr_table:	ds.l	4*256		; plane byte -> its 8 points, 32 where set
+zr_buf:		ds.w	ZR_MAXBYTES*8+1	; colour*32 per point, ZR_END behind the last
+zr_cols:	ds.w	320+1		; per target column from the right: offset in zr_buf
+zr_slots:	ds.b	ZR_END+ZR_SLOT	; code, Zoom_rows_slots: colour n at n*ZR_SLOT,
+					; the row end at ZR_END
+zr_src:		ds.l	1		; source row in zr_buf, -1: none
+zr_set:		ds.l	1		; set zr_slots was written for, -1: none
+zr_gen:		ds.w	1		; and that set's ST_GEN
+zr_first:	ds.w	1		; first source byte converted
+zr_count:	ds.w	1		; source bytes converted per plane - 1
+zr_stride:	ds.w	1		; bytes per source plane
+zr_on:		ds.b	1		; <> 0: this call takes zr_row
+zr_cached:	ds.b	1		; <> 0: the rows come from zr_res
+	even
+zr_res:		ds.l	1		; the cache's result: all rows of the shape
+zr_rowbytes:	ds.w	1		; bytes a row there: the points, ZR_END
+zr_ready:	ds.b	1		; <> 0: zr_table is built
+	IFD	COMBAT_ZOOM_CHECK
+	even
+zck_before:	ds.b	SCRROW		; the screen row before the new path
+zck_new:	ds.b	SCRROW		; and after it
+zck_row:	ds.l	1		; that screen row
+zck_rows:	ds.l	1		; rows compared
+zck_diff:	ds.l	1		; rows that differ
+zck_old:	ds.b	1		; <> 0: zst_punkt draws the row again
 	ENDC
+	even
+
+	SECTION	Program,code
+
+; zr_row -- one target row, instead of zst_punkt.  In: a0 source row,
+; a1 = zm_ziel, d2 = zm_bit, d3..d7 = 0, a6 the row's set; a4 (zm_ytab) and
+; a5 (bytes per plane) are zm_naechste's and come back unchanged.
+; In the point loop: d0 offset in zr_buf, d1 colour*32, d2 target bit,
+; d3..d6 the planes, d7 the mask of register-0 points, a1 target group,
+; a2 the converted row, a3 zr_cols, a4 zr_slots.
+zr_row:
+	move.l	a4,-(sp)		; zm_naechste's (no movem: the register
+	move.l	a5,-(sp)		; check reads this part as Thalion's entry)
+	IFD	COMBAT_ZOOM_CHECK
+	bsr	Zoom_check_save
+	ENDC
+	tst.b	zr_cached
+	beq.b	zrr_own
+	move.l	a0,d0			; the source row's number
+	sub.l	zm_quelle,d0
+	divu.w	zm_zeilenlaenge,d0
+	mulu.w	zr_rowbytes,d0
+	move.l	zr_res,a2
+	adda.l	d0,a2			; its converted row
+	bra.b	zrr_src_ok
+zrr_own:
+	lea	zr_buf,a2
+	cmp.l	zr_src,a0
+	beq.b	zrr_src_ok
+	bsr	Zoom_rows_convert
+zrr_src_ok:
+	cmp.l	zr_set,a6
+	bne.b	zrr_new_set
+	move.w	ST_GEN(a6),d0
+	cmp.w	zr_gen,d0
+	beq.b	zrr_set_ok
+zrr_new_set:
+	bsr	Zoom_rows_slots
+zrr_set_ok:
+	lea	zr_cols,a3
+	lea	zr_slots,a4
+zr_point:
+	move.w	(a3)+,d0		; offset in the row
+	move.w	0(a2,d0.w),d1		; its colour*32, ZR_END at the end
+	jmp	0(a4,d1.w)		; its slot
+
+zr_full:				; a group is complete
+	bsr	zr_write
+	moveq	#1,d2
+	lea	-TROW(a1),a1
+	bra.b	zr_point
+zr_end:
+	bsr	zr_write
+	move.l	(sp)+,a5
+	move.l	(sp)+,a4
+	IFD	COMBAT_ZOOM_CHECK
+	bra	zck_old_run
+	ENDC
+	bra	zm_naechste
+
+; zr_write -- the group d3..d6 to a1; its mask d7 or the planes.  A group
+; without transparent points is written without masking.  Then d3..d7 = 0.
+; Takes d0/d1.
+zr_write:
+	or.w	d3,d7
+	or.w	d4,d7
+	or.w	d5,d7
+	or.w	d6,d7
+	beq.b	zrw_out			; all transparent: d3..d6 are 0 too
+	cmp.w	#-1,d7
+	beq.b	zrw_opaque
+	move.w	d7,d1
+	not.w	d1			; d1 = what stays
+	move.w	(a1),d0
+	and.w	d1,d0
+	or.w	d3,d0
+	move.w	d0,(a1)
+	move.w	2(a1),d0
+	and.w	d1,d0
+	or.w	d4,d0
+	move.w	d0,2(a1)
+	move.w	4(a1),d0
+	and.w	d1,d0
+	or.w	d5,d0
+	move.w	d0,4(a1)
+	move.w	6(a1),d0
+	and.w	d1,d0
+	or.w	d6,d0
+	move.w	d0,6(a1)
+	bra.b	zrw_clear
+zrw_opaque:
+	move.w	d3,(a1)
+	move.w	d4,2(a1)
+	move.w	d5,4(a1)
+	move.w	d6,6(a1)
+zrw_clear:
+	moveq	#0,d3
+	moveq	#0,d4
+	moveq	#0,d5
+	moveq	#0,d6
+	moveq	#0,d7
+zrw_out:
+	rts
+
+; The templates of the slots.  ZR_TMPL name,register: register -1 for
+; colour 0 (transparent), else its four planes in bits 0..3; register 0 sets
+; only the mask.  Each ends in an absolute jmp to zr_full; everything before
+; it is position independent (checked in the disassembly).
+ZR_TMPL	macro
+zr_t\1:
+	IFEQ	\2
+	or.w	d2,d7
+	ENDC
+	IFGT	\2
+	IFNE	(\2)&1
+	or.w	d2,d3
+	ENDC
+	IFNE	(\2)&2
+	or.w	d2,d4
+	ENDC
+	IFNE	(\2)&4
+	or.w	d2,d5
+	ENDC
+	IFNE	(\2)&8
+	or.w	d2,d6
+	ENDC
+	ENDC
+	add.w	d2,d2			; one column to the left
+	bcs.b	zr_tf\1
+	move.w	(a3)+,d0		; the next point, as zr_point
+	move.w	0(a2,d0.w),d1
+	jmp	0(a4,d1.w)
+zr_tf\1:
+	jmp	(zr_full).l
+zr_te\1:
+	IFGT	zr_te\1-zr_t\1-ZR_SLOT
+	fail	"zr_t\1 longer than a slot"
+	ENDC
+	endm
+
+	ZR_TMPL	c,-1
+	ZR_TMPL	0,0
+	ZR_TMPL	1,1
+	ZR_TMPL	2,2
+	ZR_TMPL	3,3
+	ZR_TMPL	4,4
+	ZR_TMPL	5,5
+	ZR_TMPL	6,6
+	ZR_TMPL	7,7
+	ZR_TMPL	8,8
+	ZR_TMPL	9,9
+	ZR_TMPL	10,10
+	ZR_TMPL	11,11
+	ZR_TMPL	12,12
+	ZR_TMPL	13,13
+	ZR_TMPL	14,14
+	ZR_TMPL	15,15
+zr_tend:
+	jmp	(zr_end).l		; the row end's slot
+zr_tend_e:
+
+zr_tmpls:				; per register: its template, its words - 1
+ZR_TENTRY	macro
+	dc.l	zr_t\1
+	dc.w	(zr_te\1-zr_t\1)/2-1
+	dc.w	0
+	endm
+	ZR_TENTRY	0
+	ZR_TENTRY	1
+	ZR_TENTRY	2
+	ZR_TENTRY	3
+	ZR_TENTRY	4
+	ZR_TENTRY	5
+	ZR_TENTRY	6
+	ZR_TENTRY	7
+	ZR_TENTRY	8
+	ZR_TENTRY	9
+	ZR_TENTRY	10
+	ZR_TENTRY	11
+	ZR_TENTRY	12
+	ZR_TENTRY	13
+	ZR_TENTRY	14
+	ZR_TENTRY	15
+
+	IFD	COMBAT_ZOOM_CHECK
+; zck_old_run -- after zr_row: its row into zck_new, the row as before, and
+; zst_punkt draws it again (zst_zeilenende compares).
+zck_old_run:
+	move.l	zck_row,a2
+	lea	zck_new,a3
+	lea	zck_before,a1
+	move.w	#SCRROW/4-1,d0
+zcko_copy:
+	move.l	(a2),(a3)+
+	move.l	(a1)+,(a2)+
+	dbf	d0,zcko_copy
+	move.l	zm_ziel,a1
+	move.w	zm_bit,d2
+	lea	zm_spalten,a3
+	moveq	#0,d3
+	moveq	#0,d4
+	moveq	#0,d5
+	moveq	#0,d6
+	moveq	#0,d7
+	st	zck_old
+	bra	zst_punkt
+
+	ENDC
+
+; Zoom_rows_prepare -- once per call, after the column table zm_spalten: decides
+; zr_on, builds zr_cols and the source range.  a5 = bytes per source plane.
+; Keeps all registers.
+Zoom_rows_prepare:
+	movem.l	d0-d7/a0-a3,-(sp)
+	sf	zr_on
+	sf	zr_cached
+	tst.b	zm_silh
+	bne	zrp_out			; the silhouette stays zst's
+	tst.b	zr_ready
+	bne.b	zrp_table_ok
+	bsr	zr_build_table
+zrp_table_ok:
+	; the range of source points the columns take
+	lea	zm_spalten,a0
+	move.w	#$7FFF,d6		; lowest point
+	moveq	#-1,d7			; highest point
+zrp_range:
+	move.w	(a0)+,d0
+	bmi.b	zrp_range_end
+	move.w	(a0)+,d1
+	lsl.w	#3,d0
+	addq.w	#7,d0
+	sub.w	d1,d0			; point = byte*8 + 7 - bit
+	cmp.w	d6,d0
+	bge.b	zrp_r1
+	move.w	d0,d6
+zrp_r1:	cmp.w	d7,d0
+	ble.b	zrp_range
+	move.w	d0,d7
+	bra.b	zrp_range
+zrp_range_end:
+	tst.w	d7
+	bmi	zrp_out			; no column
+	lsr.w	#3,d6			; first byte
+	lsr.w	#3,d7
+	sub.w	d6,d7			; bytes - 1
+	cmp.w	#ZR_MAXBYTES-1,d7
+	bhi	zrp_out			; wider than zr_buf
+	move.w	d7,d0
+	addq.w	#1,d0
+	lsl.w	#3,d0			; points converted per row
+	move.w	zm_breite,d1
+	lsl.w	#2,d1
+	cmp.w	d1,d0
+	bhi	zrp_out			; strongly shrunk: zst_punkt is cheaper
+	move.w	d6,zr_first
+	move.w	d7,zr_count
+	move.w	a5,zr_stride
+	; the whole shape in full width into the cache (ST_LIB.S)
+	move.l	zm_quelle,d0
+	btst	#0,d0
+	bne.b	zrp_own			; odd: the cache wants it even
+	move.w	zm_qhoehe,d4
+	beq.b	zrp_own
+	move.w	d4,d0
+	mulu.w	zm_zeilenlaenge,d0	; source bytes
+	cmp.l	#$7FFE,d0
+	bhi.b	zrp_own
+	move.w	a5,d1
+	lsl.w	#4,d1
+	addq.w	#2,d1			; a row: a word a point, ZR_END
+	move.w	d1,zr_rowbytes
+	mulu.w	d4,d1			; result bytes
+	cmp.l	#$7FFE,d1
+	bhi.b	zrp_own
+	clr.w	zr_first		; the converter takes the full width
+	move.w	a5,d2
+	subq.w	#1,d2
+	move.w	d2,zr_count
+	swap	d2
+	move.w	d4,d2			; key: bytes a plane - 1, rows
+	move.l	zm_quelle,a0
+	move.w	#CC_TAG_ZOOM,d3
+	lea	Zoom_rows_fill,a1
+	jsr	St_cache_take
+	tst.l	d0
+	bne.b	zrp_refused
+	move.l	a3,zr_res
+	st	zr_cached
+	moveq	#0,d6			; first point converted: 0
+	move.w	a5,d7
+	subq.w	#1,d7			; bytes a plane - 1
+	bra.b	zrp_own
+zrp_refused:				; not cached: the range as above
+	move.w	d6,zr_first		; (d6/d7 untouched)
+	move.w	d7,zr_count
+zrp_own:
+	; per target column the offset of its point in the converted row
+	lsl.w	#3,d6			; first point converted
+	lea	zm_spalten,a0
+	lea	zr_cols,a1
+zrp_cols:
+	move.w	(a0)+,d0
+	bmi.b	zrp_cols_end
+	move.w	(a0)+,d1
+	lsl.w	#3,d0
+	addq.w	#7,d0
+	sub.w	d1,d0
+	sub.w	d6,d0
+	add.w	d0,d0			; a word a point
+	move.w	d0,(a1)+
+	bra.b	zrp_cols
+zrp_cols_end:
+	addq.w	#1,d7
+	lsl.w	#4,d7			; behind the last point: ZR_END
+	move.w	d7,(a1)
+	moveq	#-1,d0
+	move.l	d0,zr_src
+	move.l	d0,zr_set
+	st	zr_on
+zrp_out:
+	movem.l	(sp)+,d0-d7/a0-a3
+	rts
+
+; zr_build_table -- once: zr_table[b] = 8 words, the leftmost point first,
+; 32 where its bit in b is set.  Takes d0-d2/a0.
+zr_build_table:
+	lea	zr_table,a0
+	moveq	#0,d0
+zrb_byte:
+	moveq	#7,d1
+zrb_bit:
+	moveq	#0,d2
+	btst	d1,d0
+	beq.b	zrb_clear
+	moveq	#32,d2
+zrb_clear:
+	move.w	d2,(a0)+
+	dbf	d1,zrb_bit
+	addq.w	#1,d0
+	cmp.w	#256,d0
+	bne.b	zrb_byte
+	st	zr_ready
+	rts
+
+; Zoom_rows_slots -- zr_slots for the set a6: colour 0 transparent, colour n
+; the template of register ST_TAB[n], the row end at ZR_END.  Keeps all
+; registers.
+Zoom_rows_slots:
+	move.l	a6,zr_set
+	move.w	ST_GEN(a6),zr_gen
+	movem.l	d0-d2/a0-a3,-(sp)
+	lea	zr_slots,a2
+	lea	zr_tc(pc),a0
+	moveq	#(zr_tec-zr_tc)/2-1,d1
+	bsr.b	zrs_copy
+	lea	zr_tmpls(pc),a3
+	moveq	#1,d2
+zrs_colour:
+	moveq	#15,d0
+	and.b	ST_TAB(a6,d2.w),d0	; the four planes, as zst_punkt takes them
+	lsl.w	#3,d0
+	move.l	0(a3,d0.w),a0
+	move.w	4(a3,d0.w),d1
+	bsr.b	zrs_copy
+	addq.w	#1,d2
+	cmp.w	#32,d2
+	bne.b	zrs_colour
+	lea	zr_tend(pc),a0		; a2 is at ZR_END now
+	moveq	#(zr_tend_e-zr_tend)/2-1,d1
+	bsr.b	zrs_copy
+	movem.l	(sp)+,d0-d2/a0-a3
+	rts
+
+; zrs_copy -- the template a0, d1+1 words, into the slot a2; a2 to the
+; next slot.  Takes d1/a0/a1.
+zrs_copy:
+	move.l	a2,a1
+zrsc_word:
+	move.w	(a0)+,(a1)+
+	dbf	d1,zrsc_word
+	lea	ZR_SLOT(a2),a2
+	rts
+
+; Zoom_rows_convert -- the source row a0 into zr_buf, from source byte zr_first
+; on, zr_count+1 bytes per plane; ZR_END behind.  Keeps all registers.
+Zoom_rows_convert:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	a0,zr_src
+	lea	zr_buf,a1
+	bsr	zr_convert
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+; zr_convert -- the source row a0 into a1 (as above).  Takes d0-d3/d7,
+; a0-a6; keeps d4-d6.
+zr_convert:
+ZR_PLANE	macro			; one plane more: double, add its points
+	moveq	#0,d0
+	move.b	(\1)+,d0
+	lsl.w	#4,d0
+	add.l	d1,d1
+	add.l	d2,d2
+	add.l	d3,d3
+	add.l	d4,d4
+	add.l	0(a6,d0.w),d1
+	add.l	4(a6,d0.w),d2
+	add.l	8(a6,d0.w),d3
+	add.l	12(a6,d0.w),d4
+	endm
+	move.l	d4,-(sp)
+	adda.w	zr_first,a0
+	move.w	zr_stride,d7
+	lea	0(a0,d7.w),a2
+	lea	0(a2,d7.w),a3
+	lea	0(a3,d7.w),a4
+	lea	0(a4,d7.w),a5
+	lea	zr_table,a6
+	move.w	zr_count,d7
+zrv_byte:
+	moveq	#0,d0			; plane 4, weight 16
+	move.b	(a5)+,d0
+	lsl.w	#4,d0
+	move.l	0(a6,d0.w),d1
+	move.l	4(a6,d0.w),d2
+	move.l	8(a6,d0.w),d3
+	move.l	12(a6,d0.w),d4
+	ZR_PLANE	a4
+	ZR_PLANE	a3
+	ZR_PLANE	a2
+	ZR_PLANE	a0
+	movem.l	d1-d4,(a1)
+	lea	16(a1),a1
+	dbf	d7,zrv_byte
+	move.w	#ZR_END,(a1)
+	move.l	(sp)+,d4
+	rts
+
+; Zoom_rows_fill -- St_cache_take's converter: all zm_qhoehe rows of the
+; shape at zm_quelle into a3, zr_rowbytes a row, in the range zr_first,
+; zr_count (Zoom_rows_prepare sets the full width).  Keeps all registers.
+Zoom_rows_fill:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	zm_quelle,d5
+	move.l	a3,d4
+	move.w	zm_qhoehe,d6
+	subq.w	#1,d6
+zrf_row:
+	move.l	d5,a0
+	move.l	d4,a1
+	bsr	zr_convert
+	moveq	#0,d0
+	move.w	zm_zeilenlaenge,d0
+	add.l	d0,d5
+	move.w	zr_rowbytes,d0
+	add.l	d0,d4
+	dbf	d6,zrf_row
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+	IFD	COMBAT_ZOOM_CHECK
+; Zoom_check_save -- the screen row of this target row into zck_before.  Keeps all.
+Zoom_check_save:
+	movem.l	d0/a0-a1,-(sp)
+	move.l	Work_screen,a0
+	move.w	zm_zeilennr,d0
+	mulu.w	#SCRROW,d0
+	add.l	d0,a0
+	move.l	a0,zck_row
+	lea	zck_before,a1
+	move.w	#SCRROW/4-1,d0
+zcks_copy:
+	move.l	(a0)+,(a1)+
+	dbf	d0,zcks_copy
+	movem.l	(sp)+,d0/a0-a1
+	rts
+
+; Zoom_check_compare -- zst_punkt's row against zck_new.  Keeps all registers.
+Zoom_check_compare:
+	movem.l	d0/a2-a3,-(sp)
+	sf	zck_old
+	addq.l	#1,zck_rows
+	move.l	zck_row,a2
+	lea	zck_new,a3
+	move.w	#SCRROW/4-1,d0
+zckc_loop:
+	cmpm.l	(a2)+,(a3)+
+	dbne	d0,zckc_loop
+	beq.b	zckc_same
+	addq.l	#1,zck_diff
+zckc_same:
+	movem.l	(sp)+,d0/a2-a3
+	rts
+	ENDC
+
+	ENDC	; COMBAT_ZOOM_OLD
+	ENDC	; ZIEL_ST

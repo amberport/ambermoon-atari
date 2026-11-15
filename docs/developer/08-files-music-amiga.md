@@ -43,7 +43,10 @@ test at a later place, `tools/set_save_game.py` moves a copy of a
 save game to another map, and with `--saves` it writes a copy of `SAVES`
 whose last save game is that one, so "continue" loads it. The copy stays
 in the form of its source, plain or JH-encrypted. It changes only copies
-of the save game files, never the game code.
+of the save game files, never the game code. To change the characters
+themselves (values, spells, backpack), the save game editor
+`tools/save_editor/` writes a page into `build/save_editor/`
+(chapter 11).
 
 File names in our strings are written with a double backslash,
 `"AMBFILES\\"`, `"SAVE.00\\PARTYCHR.AMB"`: the build assembles with
@@ -94,6 +97,13 @@ tested on the hardware; only piece 18, which `MUSIK_YM.INF` does not
 play, ends earlier. Without the file the YM stays silent. 14 of Thalion's 32 songs
 have a YM version. Details, contracts and measurements:
 `docs/13-Musik.md`.
+
+`MUSIK_YM.INF` (`ym_inf_lesen` in `MUSIK_YM.S`, once at start): one
+line per piece, Thalion's number (1-32), then the YM subtune of
+`ambermon.snd` (1-18, 0 silent); `;` comments. A number not listed is
+silent, of two lines the last counts. Without the file the template
+`tools/musik_ym.inf`, assembled in as `ym_inf_vorgabe`, applies. For
+players: `docs/testers/install-and-music.md`.
 
 ## Fantasy intro, intro, extro
 

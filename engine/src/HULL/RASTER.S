@@ -640,9 +640,16 @@ ze_raus:
 ; Je Block und Zeile: Maske = UND ueber die acht Ebenen von (Wort EOR
 ; bn_muster), das sind die Punkte der alten Farbe; geschrieben wird nur,
 ; wo sie trifft.  Zeilen ausserhalb zb_von..zb_bis kosten nichts.
+;
+; Speed (2026-11-12, Hatari profile of a text scroll, docs/05b T78): the
+; bank and the two bit patterns of a row depend only on the raster list and
+; the row.  Bereich_tabelle keeps the old colour of each row in Zb_alt, and
+; Farbbits holds the bit pattern of every colour, so a row costs two table
+; reads instead of Farbbank_spanne and two pattern loops (they were 30 % of
+; the scroll).
 ; ***************************************************************************
 Bereich_nacharbeiten:
-	movem.l	d0-d7/a0-a4,-(sp)
+	movem.l	d0-d7/a0-a5,-(sp)
 	bsr	Bereich_aktuell
 	cmp.w	d0,d2
 	bge.b	bn_ox
@@ -677,36 +684,47 @@ bn_x2:	cmp.w	d0,d2
 	add.l	d0,a1			; a1 = erste Zeile, erster Block
 	move.w	d1,d7			; Bildzeile
 	sub.w	d1,d3			; Zeilen - 1
-	lea	Zb_tab,a2
-	add.w	d1,a2
-	add.w	d1,a2
 bn_zeile:
-	move.w	(a2)+,d5		; Farbe<<8 | Platz
+	; ---- the row's old colour (Zb_alt) and its place (Zb_tab) as bit
+	; patterns in Farbbits: a3 = old, a5 = new ----
+	lea	Zb_alt,a0
+	moveq	#0,d0
+	move.b	0(a0,d7.w),d0		; Bank + Verlaufsfarbe, 0 = kein Verlauf
 	beq.b	bn_zeile_weiter
-	bsr	bn_farben		; d0 = Bank+Farbe, d1 = Platz
-	bsr	bn_tabellen		; alt d0 -> neu d1
+	move.w	d7,d5
+	add.w	d5,d5
+	lea	Zb_tab,a0
+	moveq	#0,d1
+	move.b	1(a0,d5.w),d1		; Platz (das untere Byte)
+	lsl.w	#4,d0			; PLANES Worte je Farbe
+	lsl.w	#4,d1
+	lea	Farbbits,a3
+	lea	Farbbits,a5
+	add.w	d0,a3
+	add.w	d1,a5
 	move.l	a1,a4
 	move.w	d2,d4
 bn_block:
 	move.l	a4,a0
-	lea	bn_muster,a3
+	move.l	a3,a2
 	moveq	#-1,d0
 	moveq	#PLANES-1,d6
 bn_maske:
 	move.w	(a0)+,d5
-	move.w	(a3)+,d1
-	eor.w	d1,d5
+	move.w	(a2)+,d1
+	eor.w	d1,d5			; Bits, die von der alten Farbe abweichen
+	not.w	d5
 	and.w	d5,d0
 	dbeq	d6,bn_maske		; keine Spur der Farbe mehr: fertig
 	tst.w	d0
 	beq.b	bn_block_weiter
 	move.l	a4,a0
-	lea	bn_setzen,a3
+	move.l	a5,a2
 	move.w	d0,d5
 	not.w	d5
 	moveq	#PLANES-1,d6
 bn_setz:
-	move.w	(a3)+,d1
+	move.w	(a2)+,d1
 	and.w	d0,d1
 	and.w	d5,(a0)
 	or.w	d1,(a0)+
@@ -719,19 +737,20 @@ bn_zeile_weiter:
 	addq.w	#1,d7
 	dbf	d3,bn_zeile
 bn_raus:
-	movem.l	(sp)+,d0-d7/a0-a4
+	movem.l	(sp)+,d0-d7/a0-a5
 	rts
 
 ; d5 = Eintrag aus Zb_tab, d7 = Bildzeile -> d0 = Bank der Zeile +
 ; Verlaufsfarbe, d1 = Platz.  Alle uebrigen Register bleiben.
+; The bank comes from Zb_alt (Bereich_tabelle), no more Farbbank_spanne.
 bn_farben:
-	move.w	d7,d0
-	bsr	Farbbank_spanne		; d0 = Bank, d1 zerstoert
-	move.w	d5,d1
-	lsr.w	#8,d1
-	add.w	d1,d0
-	move.w	d5,d1
-	and.w	#$ff,d1
+	move.l	a0,-(sp)
+	lea	Zb_alt,a0
+	moveq	#0,d0
+	move.b	0(a0,d7.w),d0
+	move.l	(sp)+,a0
+	moveq	#0,d1
+	move.b	d5,d1
 	rts
 
 ; d0 = alte Farbe, d1 = neue -> bn_muster, bn_setzen.
@@ -918,7 +937,7 @@ plr_raus:
 ; 0 = kein Verlauf.  zb_liste merkt, fuer welche Liste sie gilt.
 ; ***************************************************************************
 Bereich_tabelle:
-	movem.l	d0-d7/a0-a1,-(sp)
+	movem.l	d0-d7/a0-a2,-(sp)
 	move.l	a0,zb_liste
 	lea	Zb_tab,a1
 	move.w	#SCRH-1,d0
@@ -996,7 +1015,63 @@ bt_g_leer:
 	bcs.b	bt_grenzen
 	move.w	d1,zb_von
 	move.w	d2,zb_bis
-	movem.l	(sp)+,d0-d7/a0-a1
+	; ---- Zb_alt: the old colour of each row, bank + Verlaufsfarbe, for
+	; Bereich_nacharbeiten (0 = no gradient).  The bank as Farbbank_spanne
+	; gives it for this list (bt_bank) ----
+	lea	Zb_tab,a1
+	lea	Zb_alt,a0
+	moveq	#0,d3			; Zeile
+bt_alt:
+	move.w	(a1)+,d4
+	beq.b	bt_alt_leer
+	lsr.w	#8,d4			; Verlaufsfarbe
+	move.w	d3,d0
+	move.l	32(sp),a2		; die Liste (a0 beim Aufruf)
+	bsr.b	bt_bank
+	add.w	d4,d0
+	move.b	d0,(a0)+
+	bra.b	bt_alt_weiter
+bt_alt_leer:
+	clr.b	(a0)+
+bt_alt_weiter:
+	addq.w	#1,d3
+	cmp.w	#SCRH,d3
+	bcs.b	bt_alt
+	movem.l	(sp)+,d0-d7/a0-a2
+	rts
+
+; bt_bank -- the colour bank of row d0 under list a2: the same walk as
+; fbk_liste in LIBRARY.S (the place of the last R_palette at or above the
+; row, Platzbank; bank 0 before the first and from place PLAETZE on).
+;   IN : d0.w = row, a2 = list.  OUT: d0.w = bank.  Destroys d1, d2, a2.
+bt_bank:
+	moveq	#-1,d2			; Platz, noch keiner
+btb_lauf:
+	move.b	(a2),d1
+	cmp.b	#RL_END,d1
+	beq.b	btb_ende
+	cmp.b	#RL_PAL,d1
+	bne.b	btb_range
+	moveq	#0,d1
+	move.b	1(a2),d1		; ab dieser Zeile
+	cmp.w	d0,d1
+	bhi.b	btb_ende		; nach Zeilen geordnet
+	addq.w	#1,d2
+	addq.l	#6,a2
+	bra.b	btb_lauf
+btb_range:
+	addq.l	#8,a2
+	bra.b	btb_lauf
+btb_ende:
+	moveq	#0,d0
+	tst.w	d2
+	bmi.b	btb_raus
+	cmp.w	#PLAETZE,d2
+	bcc.b	btb_raus
+	add.w	d2,d2
+	lea	Platzbank,a2
+	move.w	0(a2,d2.w),d0
+btb_raus:
 	rts
 
 ; Zeilen d6..d1-1 mit dem Nachlauf d5 fuellen (nichts bei d5 = 0).
@@ -1248,6 +1323,25 @@ ban_lauf:
 	rts
 	ENDC	; ZIEL_ST
 
+	IFND	ZIEL_ST
+; Farbbits -- the bit pattern of every screen colour, PLANES words each:
+; word p = $FFFF where bit p of the colour is 1, else 0.  Built by the
+; assembler; Bereich_nacharbeiten reads the old and the new colour of a row
+; from here instead of building bn_muster/bn_setzen each time.
+	SECTION	Fast_DATA,data
+	even
+Farbbits:
+fbits_c	set	0
+	REPT	256
+fbits_p	set	0
+	REPT	PLANES
+	dc.w	((fbits_c>>fbits_p)&1)*$FFFF
+fbits_p	set	fbits_p+1
+	ENDR
+fbits_c	set	fbits_c+1
+	ENDR
+	ENDC
+
 	SECTION	Fast_BSS,bss
 	even
 	IFND	ZIEL_ST
@@ -1255,6 +1349,8 @@ Zb_tab:		ds.w	SCRH		; je Zeile Verlaufsfarbe<<8 | Platz
 zb_liste:	ds.l	1		; Liste, fuer die Zb_tab gilt
 zb_von:		ds.w	1		; erste Zeile mit Verlauf (SCRH: keine)
 zb_bis:		ds.w	1		; letzte (-1: keine)
+Zb_alt:		ds.b	SCRH		; je Zeile Bank + Verlaufsfarbe, 0 = keiner
+	even
 bn_muster:	ds.w	PLANES		; je Ebene $FFFF, wo die alte Farbe 0 hat
 bn_setzen:	ds.w	PLANES		; je Ebene $FFFF, wo die neue Farbe 1 hat
 br_zlaenge:	ds.l	1		; Bereich_rueck: eine Zielzeile in Byte

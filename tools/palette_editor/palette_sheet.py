@@ -17,8 +17,10 @@ from the game, and lets the user steer the grouping (user, 2026-11-08):
 
 The rest is grouped by the method.  The page computes all of it itself
 (st_group.js, inlined), so every click shows the result at once: the colour
-strips, the registers, the pictures, the whole world of a 2D palette, every
-3D texture of a 3D palette.  It writes the lines of tools/st_palettes.txt
+strips, the registers, the pictures (the 2D and 3D layouts with Thalion's
+nine control buttons), the whole world of a 2D palette (the cut at full size
+beside the overview), every 3D texture of a 3D palette and a mock-up per
+sky and floor pair of its maps.  It writes the lines of tools/st_palettes.txt
 (ST's file, format in its head) and offers the whole file to download.
 
 **The page computes what the build will put into STPAL.DAT**: before it is
@@ -65,6 +67,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import ambmap                                           # noqa: E402
+import ambtool                                          # noqa: E402
 import farbreduktion                                    # noqa: E402
 import st_palettes as stp                               # noqa: E402
 
@@ -186,6 +189,187 @@ def world_data(d, world):
             "maps": [[nr, cx, cy] for nr, _, cx, cy in maps],
             "detail": list(DETAIL), "tiles": packed(b"".join(tiles)),
             "under": packed(under), "over": packed(over), "overview": packed(overview)}
+
+
+# The inventory screen (Thalion's INVENTOR.S): the 9 body slots
+# (Body_pos_list) and the 12 backpack slots on view (Backpack_pos_list), the
+# top left of each icon.  Display_object clears a slot with colour 27 (16 x
+# 24 in the backpack, room for the quantity; 16 x 16 on the body), then
+# draws the icon masked, colour 0 open, without colour offset.
+BODY_SLOTS = [(20, 72), (52, 72), (84, 72), (20, 124), (84, 97), (84, 124),
+              (20, 176), (52, 176), (84, 176)]
+BACKPACK_SLOTS = [(x, y) for y in (76, 105, 134, 163) for x in (109, 131, 153)]
+SLOT_COLOUR = 27
+ICON = 16
+SHEET_COLUMNS, SHEET_CELL = 16, 20
+
+
+def item_icons():
+    """Object_icons: 16 x 16, five planes, lines interleaved -> colour
+    numbers per icon."""
+    [raw] = farbreduktion.lade("Object_icons")
+    size = ICON // 8 * 5 * ICON
+    return [ambtool.planar_to_indices(raw[o:o + size], ICON, 5, ICON)[0]
+            for o in range(0, len(raw) - size + 1, size)]
+
+
+def colour_cover(icons, n):
+    """n icons that together show as many of the icons' colours as they can
+    (greedy; ties: the icon with more points of colours not yet shown)."""
+    shown, out = {0}, []
+    for _ in range(n):
+        best = max((i for i in range(len(icons)) if i not in out), key=lambda i: (
+            len(set(icons[i]) - shown),
+            sum(1 for c in icons[i] if c not in shown), -i))
+        out.append(best)
+        shown |= set(icons[best])
+    return out
+
+
+def put_icon(pic, w, icon, x, y):
+    for j in range(ICON):
+        for i in range(ICON):
+            c = icon[j * ICON + i]
+            if c:
+                pic[(y + j) * w + x + i] = c
+
+
+def item_examples(d):
+    """For "main": the inventory layout with items in its slots, and every
+    item icon on the slot colour, as the game shows them."""
+    icons = item_icons()
+    pic = stp.layout_picture(d, stp.LAYOUT_INV)
+    slots = [(x, y, ICON) for x, y in BODY_SLOTS] + \
+            [(x, y, 24) for x, y in BACKPACK_SLOTS]
+    pick = colour_cover(icons, len(slots))
+    for (x, y, h), i in zip(slots, pick):
+        for j in range(h):
+            pic[(y + j) * 320 + x:(y + j) * 320 + x + ICON] = [SLOT_COLOUR] * ICON
+        put_icon(pic, 320, icons[i], x, y)
+    shown = set().union(*(icons[i] for i in pick)) - {0}
+    rows = -(-len(icons) // SHEET_COLUMNS)
+    w, h = SHEET_COLUMNS * SHEET_CELL, rows * SHEET_CELL
+    sheet = [SLOT_COLOUR] * (w * h)
+    for k, icon in enumerate(icons):
+        put_icon(sheet, w, icon, k % SHEET_COLUMNS * SHEET_CELL + 2,
+                 k // SHEET_COLUMNS * SHEET_CELL + 2)
+    used = set().union(*icons) - {0}
+    return [("inventory layout with %d item icons in its slots, chosen to show "
+             "the most colours (%d of the %d the icons use)"
+             % (len(slots), len(shown), len(used)), pic, 320, 200),
+            ("all %d item icons (Object_icons) on the slot colour %d"
+             % (len(icons), SLOT_COLOUR), sheet, w, h)]
+
+
+# The control buttons below the map (Thalion's HULL/CONTROLS.S): nine at
+# Icon_pos, each drawn by Display_up_button as the frame Button_up (32 x 17,
+# three planes, unmasked) and, two lines lower, its symbol from
+# Button_graphics (Control_icons, 32 x 13, three planes, masked), both with
+# colour offset 24.  The symbols of a 2D and a 3D map are M2_CIL
+# (MAP/2D_MAP.S) and M3_CIL (MAP/3D_MAP.S), numbered as in GAME_OFF.S.
+ICON_POS = [(x, y) for y in (143, 160, 177) for x in (208, 240, 272)]
+BUTTON_W, BUTTON_H, CICON_H, CICON_SIZE = 32, 17, 13, 13 * 12
+HOURGLASS = 72
+CILS = {"2D": [9, 10, 11, 12, HOURGLASS, 13, 14, 15, 16],
+        "3D": [1, 2, 3, 4, HOURGLASS, 5, 6, 7, 8]}
+BUTTONS_SIZE = 78 * CICON_SIZE
+
+
+def button_graphics():
+    """Control_icons: the game file Button_graphics of 1.2x, or for 1.0x
+    the same bytes from AM2_CPU, as tools/thalion_prepare.py makes them."""
+    path = os.path.join(farbreduktion.AMBERFILES, "Button_graphics")
+    if os.path.exists(path):
+        raw = farbreduktion.lade("Button_graphics")
+        raw = raw[0] if isinstance(raw, list) else raw
+    else:
+        import thalion_prepare
+        raw = thalion_prepare.buttons(thalion_prepare.OldCpu(
+            os.path.join(farbreduktion.AMBERFILES, "AM2_CPU")))
+    if len(raw) < BUTTONS_SIZE:
+        raise SystemExit("palette_sheet: Button_graphics has %d bytes, not %d"
+                         % (len(raw), BUTTONS_SIZE))
+    return raw
+
+
+def put_planar(pic, raw, x, y, h, masked):
+    """A 32 point wide block of three planes, lines interleaved, at x, y with
+    colour offset 24; 0 stays 0 (layout_picture), and is open if masked."""
+    px, _ = ambtool.planar_to_indices(raw, BUTTON_W, 3, h)
+    for j in range(h):
+        for i in range(BUTTON_W):
+            c = px[j * BUTTON_W + i]
+            if c or not masked:
+                pic[(y + j) * 320 + x + i] = c + 24 if c else 0
+
+
+def put_buttons(pic, kind, frame, icons):
+    for (x, y), n in zip(ICON_POS, CILS[kind]):
+        put_planar(pic, frame, x, y, BUTTON_H, False)
+        o = (n - 1) * CICON_SIZE
+        put_planar(pic, icons[o:o + CICON_SIZE], x, y + 2, CICON_H, True)
+
+
+def walls_on(m):
+    return sum(1 for b in m["wall"] if b >= stp.FIRST_WALL)
+
+
+def sky_floor_views(game, d, e):
+    """Every sky and floor colour pair of the palette's 3D maps (lab data
+    bytes 4 and 5, Sky_colour_nr and Floor_colour_nr), one mock-up each,
+    from the pair's map with the most wall squares; two per row, 320 wide.
+    The layout picture shows one map only (the old crypt, map 283, has
+    floor 13, while the map with the most walls of pal 6 has floor 4:
+    finding 402).  (caption, colour numbers, width, height) or None."""
+    pairs = collections.defaultdict(list)
+    for n in e.names:
+        kind, _, num = n.partition(" ")
+        if kind != "pal":
+            continue
+        for nr, m in sorted(d.karten.items()):
+            if m["palette"] == int(num) and m["type"] != ambmap.TYPE_2D:
+                lab = game.d3.contents(nr, m)[0]
+                pairs[(lab["sky"], lab["floor"])].append(nr)
+    if len(pairs) < 2:
+        return None
+    v, gap = stp.VIEW3D, 8
+    w, rows = 320, -(-len(pairs) // 2)
+    h = rows * (v + gap) - gap
+    pic = [0] * (w * h)
+    text = []
+    for k, ((sky, floor), maps) in enumerate(sorted(pairs.items())):
+        nr = max(maps, key=lambda n: (walls_on(d.karten[n]), -n))
+        view = game.d3.view_picture(nr, d.karten[nr])
+        x, y = (k % 2) * (w - v), (k // 2) * (v + gap)
+        for yy in range(v):
+            pic[(y + yy) * w + x:(y + yy) * w + x + v] = view[yy * v:(yy + 1) * v]
+        text.append("sky %d, floor %d: map %d%s" % (
+            sky, floor, nr, " (also %s)" % ", ".join(map(str, [n for n in maps if n != nr]))
+            if len(maps) > 1 else ""))
+    return ("every sky and floor of its %d 3D maps, one mock-up each, two per row: "
+            % sum(map(len, pairs.values())) + "; ".join(text), pic, w, h)
+
+
+def examples(game, d, e):
+    """stp.examples with the control buttons in the 2D and 3D layouts and,
+    for a 3D palette, a mock-up per sky and floor pair; for "main" the
+    items with the inventory layout instead of the empty layout."""
+    out, frame, icons = [], None, None
+    for c, pic, w, h in stp.examples(game, d, e):
+        kind = c[:2]
+        if c[2:7] == " map " and kind in CILS:
+            if frame is None:
+                frame, icons = stp.am2cpu_bytes("Button_up"), button_graphics()
+            put_buttons(pic, kind, frame, icons)
+            c += ", with the control buttons (M%s_CIL)" % kind[0]
+        out.append((c, pic, w, h))
+        if kind == "3D":
+            views = sky_floor_views(game, d, e)
+            if views:
+                out.append(views)
+    if "main" in e.names:
+        out = [x for x in out if x[0] != "inventory layout"] + item_examples(d)
+    return out
 
 
 def viewers(game, d, e):
@@ -359,7 +543,7 @@ def write_page(game, corr, names=(), out=OUT_DIR):
             "usage": "; ".join(uses[:12]) + (" ..." if len(uses) > 12 else ""),
             "counted": bool(sum(e.counts.values())),
             "examples": [{"caption": c, "w": w, "h": h, "px": packed(pic)}
-                         for c, pic, w, h in stp.examples(game, d, e)],
+                         for c, pic, w, h in examples(game, d, e)],
             "viewers": [dict(b, caption=c) for c, b in viewers(game, d, e)]})
         fn = "%s_view.js" % sl
         with open(os.path.join(out, fn), "w") as f:
@@ -433,6 +617,12 @@ button{font:13px sans-serif;padding:4px 8px}
 .vbox{overflow:auto;max-width:100%;max-height:70vh;border:1px solid #444}
 .vbox canvas{display:block;image-rendering:pixelated;cursor:crosshair}
 canvas.detail{display:block;image-rendering:pixelated;width:1280px;max-width:100%;margin-top:4px}
+.vrow{display:flex;gap:12px;align-items:flex-start}
+.vrow .vbox{flex:1 1 0;min-width:0}
+.vside{flex:1 1 0;min-width:0}
+.vside p{margin:0}
+.vside canvas.detail{width:100%;max-width:1280px;margin-top:2px}
+@media (max-width:900px){.vrow{flex-direction:column}.vrow .vbox,.vside{flex:none;width:100%}}
 </style>
 <script>const PV = {d: {}, add(id, v) { this.d[id] = v; }};</script>
 @SCRIPTS@
@@ -784,8 +974,10 @@ async function viewer(slug, view) {
   let cx = W >> 1, cy = H >> 1;
   const ovc = el("canvas", {title: "click: the cut at full size"});
   box.append(ovc);
+  // the cut beside the overview, so that a click on a colour shows in both
   const info = el("p", {class: "use"}), det = el("canvas", {class: "detail"});
-  el0.append(info, det);
+  box.remove();
+  el0.append(el("div", {class: "vrow"}, box, el("div", {class: "vside"}, info, det)));
   draw = cs => {
     last = cs;
     mark();
@@ -872,7 +1064,19 @@ document.getElementById("pick").onchange = e => {
   const when = new Date(file.lastModified), pad = n => String(n).padStart(2, "0");
   const stamp = when.getFullYear() + "-" + pad(when.getMonth() + 1) + "-" + pad(when.getDate()) +
                 " " + pad(when.getHours()) + ":" + pad(when.getMinutes());
-  file.text().then(t => { applyFile(file.name + ", opened", stamp, t); refreshAll(); });
+  file.arrayBuffer().then(buf => {
+    const b = new Uint8Array(buf), st = document.getElementById("state");
+    if (b.includes(0)) {          // STPAL.DAT ("STP1") or any other binary file
+      const dat = b.length >= 4 && String.fromCharCode(...b.slice(0, 4)) === "STP1";
+      st.className = "warn";
+      st.textContent = file.name + " not opened: " +
+        (dat ? "this is STPAL.DAT, the build's result (register values only, no method, own or ramp lines). "
+             : "a binary file, not a text file. ") +
+        "Open st_palettes.txt, the file the build makes STPAL.DAT from (tools/st_palettes.txt in the repository).";
+      return;
+    }
+    applyFile(file.name + ", opened", stamp, new TextDecoder().decode(b)); refreshAll();
+  });
   e.target.value = "";
 };
 document.getElementById("asfile").onclick = () => {

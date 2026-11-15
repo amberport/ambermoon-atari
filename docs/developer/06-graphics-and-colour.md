@@ -10,10 +10,13 @@
 | Palette | 32 Amiga colour words `$0RGB` per palette, several per frame through the copper | 8 banks of 32 Videl registers |
 
 The Videl knows 1, 2, 4 or 8 planes, not 5, so the screen has 8.
-320×200, the mode bits inherited from the desktop: the program runs on RGB
-and VGA monitors. One exception: on RGB `Open_screen` always sets
-`MD_PAL` (50 Hz), because Thalion counts VBLs for 50 Hz (`Realtime`,
-`VBLs_per_step`, `Delay`); VGA keeps its mode (tested on the Falcon 2026-10-27).
+320×200 on RGB and VGA monitors. Of the desktop's mode only the time
+base is inherited (`MD_VGA`, finding 152); the rest follows from it (T77):
+on RGB `Open_screen` sets `MD_PAL` (50 Hz), because Thalion counts VBLs
+for 50 Hz (`Realtime`, `VBLs_per_step`, `Delay`; T65); on VGA
+`MD_VERTFLAG`, 320×240, and `Vga_200_lines` (`FALCON.S`) narrows the
+Videl's display window by 20 lines at the top and at the bottom, so our
+200 lines stand in the middle on a black border.
 
 ## Widened while drawing
 

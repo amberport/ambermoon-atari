@@ -89,9 +89,12 @@ def dc_b(b):
 
 def main():
     a = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    a.add_argument("--amberfiles", default=paths.amberfiles())
+    a.add_argument("--amberfiles", default=None,
+                   help="default: from tools/paths.py, looked up only when not given")
     a.add_argument("--out", default="build")
     a = a.parse_args()
+    if a.amberfiles is None:
+        a.amberfiles = paths.amberfiles()
     v1, v2 = game_files_version(a.amberfiles)
     c = commit()
     ours = "Ambermoon Atari %s%s" % (our_version(), " (%s)" % c if c else "")

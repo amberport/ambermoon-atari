@@ -54,6 +54,18 @@ MEM_ZAHL = 12			; .b wie oft festgehalten (Claim_pointer)
 MEM_ART  = 13			; .b 1: Dateiblock (Load_file, Load_subfile)
 MEM_SZ   = 16
 
+; **Two zero bytes behind every block** (ST's wish, 2026-11-14, user: "los,
+; wunsch 1 und 2"; T45).  Some map texts of 1.01 de and 1.07 en lack their
+; end zero (1.07 en: MAPTEXT1 156 and 157 as the last text of their block,
+; four more in the middle of theirs; 1.20 and 1.21: none).  Thalion's
+; Display_text (WORDS.S) prints up to the next zero, so the last text of a
+; block ran on into whatever lay behind it ("...OUT OF THE SAND. ND.  P").
+; Speicher_holen and Shrink_memory put the zero right behind the block;
+; MEM_LEN stays the length asked for, so nothing that writes a block back
+; (save games) writes more.  A text in the middle of its block still runs
+; on into the next text, as the data say.
+MEM_NULL = 2
+
 ; ***************************************************************************
 ; Allocate_CHIP, Allocate_FAST, Allocate_memory -- request memory, get a
 ; handle.
@@ -62,10 +74,18 @@ MEM_SZ   = 16
 ;        (below).
 ;   All other registers are preserved.
 ;
-; Allocate_CHIP, Allocate_FAST und Allocate_memory sind hier dasselbe.  Auf
-; dem Amiga trennte das Chip- von Fast-RAM: was der Grafikchip lesen muss,
-; gehoert ins Chip-RAM.  Auf dem Falcon gilt dasselbe mit anderen Namen --
-; VIDEL liest nur ST-RAM --, deshalb Mxalloc mit Modus 0.
+; **The Amiga's split, with the Atari's names** (CT60, 2026-11-10).  On the
+; Amiga what the chips read belongs in Chip RAM, the rest goes to Fast RAM.
+; On the Atari the chips (Videl, sound DMA, the ST's blitter) read only
+; ST-RAM, and TT-RAM (a CT60's Alt-RAM) is much faster for the processor.
+; So Allocate_CHIP asks Mxalloc mode 0 (ST-RAM only), Allocate_FAST and
+; Allocate_memory mode 3 (TT-RAM first, else ST-RAM), and so do our own
+; loads (Speicher_anfordern) and File_allocate.  Without TT-RAM, mode 3 gives
+; ST-RAM: on a plain Falcon or ST nothing changes.  Thalion asks for CHIP
+; only for the blitter's way (3D_MAP.S "CHIP !!", COMBAT.S, WINDOWS.S ...),
+; our library draws with the processor; the screens the Videl shows come
+; only from Bildpuffer_anlegen (MAIN.S, mode 0 itself).  The cloud session's
+; CT60 test (switch CT60_FAST, 2026-11-09) made 3D visibly smoother.
 ;
 ; **Ohne Speicher kehren Thalions Namen nicht zurueck**, wie im Original:
 ; dort springt der Speicherverwalter nach Out_of_memory (0:$240D8 "jmp
@@ -87,8 +107,12 @@ MEM_SZ   = 16
 ; koennen.  Speicher_holen ist die Anforderung selbst.
 ; ***************************************************************************
 Allocate_CHIP:
+	move.w	#0,mem_modus		; ST-RAM only
+	bra.b	am_holen
 Allocate_FAST:
 Allocate_memory:
+	move.w	#3,mem_modus		; TT-RAM first
+am_holen:
 	bsr.b	Speicher_holen
 	tst.l	d0
 	beq.b	am_fehlt
@@ -103,6 +127,7 @@ am_voll:
 	jmp	Speicher_voll
 
 Speicher_anfordern:
+	move.w	#3,mem_modus		; TT-RAM first: loads, save games
 	bsr.b	Speicher_holen
 	tst.l	d0
 	bne.b	san_out
@@ -143,12 +168,12 @@ am_such:
 	moveq	#0,d0			; kein Platz mehr
 	bra.b	am_out
 am_frei:
-	; 256 Byte Zugabe wie beim Bildschirmspeicher: manches, was hier
-	; angefordert wird, wird spaeter Videobasis, und die will auf einer
-	; 256-Byte-Grenze stehen.
-	move.w	#0,-(sp)		; Modus 0 = ST-RAM
+	; 256 bytes extra as for the screen memory, so the block starts on a
+	; 256-byte boundary (once thought to become a video base; the screens
+	; now come only from Bildpuffer_anlegen, the alignment stays).
+	move.w	mem_modus,-(sp)		; 0 ST-RAM, 3 TT-RAM first (above)
 	move.l	d2,-(sp)
-	add.l	#256,(sp)
+	add.l	#256+MEM_NULL,(sp)	; alignment, then the zero (MEM_NULL)
 	move.w	#Mxalloc,-(sp)
 	Gemdos
 	lea	8(sp),sp
@@ -163,6 +188,9 @@ am_hat:
 	and.l	#-256,d0
 	move.l	d0,MEM_ADR(a0)
 	move.l	d2,MEM_LEN(a0)
+	move.l	d0,a1			; the zero behind the block (MEM_NULL);
+	clr.b	0(a1,d2.l)		;  bytes, the length may be odd
+	clr.b	1(a1,d2.l)
 	clr.w	MEM_ZAHL(a0)		; Zaehler und Art
 	moveq	#0,d0			; oberes Wort raeumen -- trap #1 laesst
 	move.w	d1,d0			;  dort den Rest der Adresse stehen
@@ -450,10 +478,10 @@ Kill_memory:
 
 ; File_allocate -- memory for a file entry; no file cache here.
 ;   IN : d0.l = length, d1 = file type, d2 = entry
-;   OUT: d0 = handle.  Without memory it does not return (Allocate_CHIP).
+;   OUT: d0 = handle.  Without memory it does not return (Allocate_FAST).
 ;   All other registers are preserved.
 File_allocate:
-	bra	Allocate_CHIP
+	bra	Allocate_FAST		; Thalion's zoom table (3D_MAP.S): processor
 
 ; Reallocate_memory -- is the entry still in the file cache?  Never here.
 ;   IN : d0 = entry, d1 = file type
@@ -529,17 +557,25 @@ gml_nix:
 ; **Die rohe Adresse liegt bis zu 255 Byte vor der ausgerichteten**
 ; (Allocate_memory fordert 256 Byte Zugabe an und rundet auf), deshalb geht
 ; dieser Abstand in die Laenge ein, die Mshrink bekommt.
+;
+; The zero behind the block (MEM_NULL) moves to the new end, and the two
+; bytes stay with the block (Load_file shrinks a block unpacked in place to
+; its unpacked size, Packkopf_aufloesen drops the four-byte head).
 ; ***************************************************************************
 Shrink_memory:
-	movem.l	d0-d2/a0,-(sp)
+	movem.l	d0-d2/a0-a1,-(sp)
 	bsr	Mem_eintrag		; a0 = Eintrag, Z wenn das Handle nichts taugt
 	beq.b	sm_out
 	cmp.l	MEM_LEN(a0),d1
 	bcc.b	sm_out			; nicht kleiner: nichts zu tun
 	move.l	d1,MEM_LEN(a0)
+	move.l	MEM_ADR(a0),a1		; the zero at the new end (MEM_NULL)
+	clr.b	0(a1,d1.l)
+	clr.b	1(a1,d1.l)
 	move.l	MEM_ADR(a0),d2
 	sub.l	MEM_ROH(a0),d2		; Ausrichtungsabstand
 	add.l	d1,d2			; neue Laenge ab der rohen Adresse
+	addq.l	#MEM_NULL,d2		; and the zero behind it
 	move.l	d2,-(sp)
 	move.l	MEM_ROH(a0),-(sp)
 	clr.w	-(sp)
@@ -547,7 +583,7 @@ Shrink_memory:
 	Gemdos
 	lea	12(sp),sp
 sm_out:
-	movem.l	(sp)+,d0-d2/a0
+	movem.l	(sp)+,d0-d2/a0-a1
 	rts
 
 ; ***************************************************************************
@@ -571,6 +607,7 @@ Notweg:	ds.b	1			; gesetzt: Out_of_memory steht offen
 ; ST_LIB.S.  The ST's tile cache (St_kachel) compares it; the Falcon only
 ; counts.
 Data_change_count:	ds.w	1
+mem_modus:	ds.w	1		; Mxalloc mode of the next block (0, 3)
 	IFD	SPEICHERTEST
 Speichertest_zaehler:	ds.w	1	; zaehlt die Anforderungen herunter
 Speichertest_scharf:	ds.b	1	; gesetzt: schon einmal gestellt

@@ -121,6 +121,7 @@ Musik_mischen:
 	; reads a record only after a channel played from it.
 	move.l	#Musik_daten+MUSIK_SAETZE,MS_SAETZE(a1)
 	move.l	#Musik_daten+MUSIK_STILLE,MS_STILLE(a1)
+	move.l	#Musik_ring,MS_RING(a1)	; in the BSS: the program is in ST-RAM
 	lea	Inf_datei,a0
 	bsr	Settings_read
 	tst.l	d0

@@ -434,9 +434,12 @@ def lines_dw(words, width=8):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--amberfiles", default=paths.amberfiles())
+    p.add_argument("--amberfiles", default=None,
+                   help="default: from tools/paths.py, looked up only when not given")
     p.add_argument("--out", default="build/am2cpu_daten.i")
     a = p.parse_args()
+    if a.amberfiles is None:
+        a.amberfiles = paths.amberfiles()
 
     # Thalion's 1.0x is read as a virtual 1.21 (am2cpu_old.py); then the
     # 1.20 places in hunk 0 are moved to this AM2_CPU (am2cpu_places.py).

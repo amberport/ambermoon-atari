@@ -137,8 +137,13 @@ def screen_png(path, px, pal, width=320, height=200, scale=2):
     flat += [0] * (768 - len(flat))
     im.putpalette(flat)
     im.putdata(px)
-    im.convert("RGB").resize((width * scale, height * scale),
-                             Image.NEAREST).save(path)
+    # Not resize(..., NEAREST): it fails ("returned NULL") with Ubuntu's
+    # python3-pil 12.1.1-2ubuntu1.5; the affine transform gives the same
+    # pixels at any scale.
+    im.convert("RGB").transform((width * scale, height * scale),
+                                Image.AFFINE,
+                                (1 / scale, 0, 0, 0, 1 / scale, 0),
+                                Image.NEAREST).save(path)
 
 
 def identify_map(chunks, map_entries):

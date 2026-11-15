@@ -75,9 +75,10 @@ PL_SZ      = 12
 
 ; Die Liste fuer Timer B (st_regs_bauen, St_raster_vbl, St_raster_int):
 ;   .w Zahl der Grenzen, 16 Worte fuer den ersten Bereich, dann je Grenze
-;   .w Zaehler (Bildzeilen bis eine Zeile vor der Grenze) und 16 Worte.
+;   .w counter (lines up to STR_FRUEH lines before the boundary) and 16 words.
 STR_SATZ = 2+32
 STR_GR	= 2+32+(PLAETZE-1)*STR_SATZ
+STR_FRUEH = 2			; Timer B fires this many lines early (T118)
 
 ST_PALETTE = $FFFF8240		; die 16 Farbregister
 
@@ -1160,6 +1161,10 @@ spz_live:
 	move.l	d7,d4
 	swap	d4			; Versatzbits
 	move.w	bl_anzahl,d3
+	IFND	NO_BLOCKCACHE
+	bsr	St_block_cache		; Z: drawn from the block cache
+	beq	spz_out
+	ENDC
 	move.w	a2,d2			; Bildzeile
 	move.l	a0,a3
 spz_zeile:
@@ -1176,6 +1181,704 @@ spz_zeile:
 	dbf	d7,spz_zeile
 spz_out:
 	movem.l	(sp)+,d0-d7/a0-a4
+	rts
+
+; ***************************************************************************
+; St_block_cache -- a larger block of Thalion's (Amiga format) from the
+; block cache.  From Pub_zeilen's live path, with its inputs:
+;   IN : a0 = source at the first visible block, a1 = target, a2.w = screen
+;        line, d3.w = visible blocks, d4.w = offset bits, d5.w = planes,
+;        d6.w = width of the source in blocks, d7 = offset bits<<16 +
+;        lines-1
+;   OUT: Z set: drawn.  Z clear: nothing drawn, the caller converts.
+;        All registers stay.
+;
+; **Tempo (combat, 2026-11-13):** Thalion draws the tactic field's
+; background (`Draw_tactic_window`, COMBAT/TACTIC.S: 96 x 67, three planes)
+; in every frame of a combat round, always the same.  Only a single symbol
+; came from St_kachel; this block went through St_zeile_amiga row by row,
+; 554 k cycles a frame, 58 % of the input phase (profile of the user's
+; savestate, 5.95 VBL a frame).  Our layer only (goal 1: the hardware layer
+; may cache at run time); Thalion's code and data stay as they are.
+;
+; A slot holds the key (source address, planes, width, offset bits, lines,
+; blocks), the set and its build (ST_GEN) of every line, **a full copy of
+; the source** and the converted lines.  It holds only for the same content
+; (finding 271): Get_block stores backgrounds again and again at the same
+; address, and Thalion writes memory without a library call too, so the
+; source is compared in full, not by a checksum or Data_change_count.  A
+; block too big for a slot goes the old way.
+;
+; **One central cache** (user, 2026-11-13: "einen zentralen Cache ...
+; groß genug dimensionieren"), for St_block_cache here and for
+; Quelle_aufweiten, the masked blocks.  T116 had two caches of fixed
+; slots (4 x 15 KB, 8 x 3.7 KB); the combat background (320 x 96, five
+; planes, 19200 source bytes) fitted neither and went through
+; St_zeile_amiga in every frame of a monster zoom, 2.0 M cycles, 42 % of a
+; 30-VBL frame (profile of the user's savestate, T118ST, 2026-11-13).  Now
+; one pool of CC_POOL bytes holds each block in exactly the room it needs
+; (sets, source copy, converted lines), filled as a ring; a directory of
+; CC_N entries holds the keys.  A new block takes the room behind the last
+; one (from the start again at the end) and pushes out whatever lay there;
+; a block found again stays where it is.  So what comes every frame
+; (tactic field, combat background, the two symbols) stays, and one-off
+; blocks only pass through.
+;
+; Switch NO_BLOCKCACHE: the way back, for both; BLOCKCHECK: on a hit
+; convert as well and count differences (bchk_hits, bchk_diffs, read in the
+; debugger).
+; ***************************************************************************
+; the directory entry of a block
+CE_ADR		= 0			; .l source (0: entry empty)
+CE_D7		= 4			; .l offset bits<<16 + lines-1
+CE_PLANES	= 8			; .w d5
+CE_WIDTH	= 10			; .w d6
+CE_BLOCKS	= 12			; .w d3
+CE_SETS		= 14			; .l its room in the pool: per line .l set, .w its ST_GEN
+CE_SRC		= 18			; .l then the copy of the source
+CE_RES		= 22			; .l then the converted lines
+CE_END		= 26			; .l behind its room
+CE_SIZE		= 30
+CC_N		= 128			; directory entries, a power of two (cc_hand);
+				; 128 since the user's word, 2026-11-14 (64 held 46
+				; entries in forward7, 362 KB)
+CC_POOL		= 768*1024		; bytes in the pool (T118: 128 KB pushed the combat
+				; background out: six animation frames of the lizards'
+				; zoom, 11 KB each, plus the background, 35 KB; 512 KB,
+				; user 2026-11-14, for the zoom's word rows, about
+				; 22 KB a shape, eleven shapes at once in forward5;
+				; 768 KB, user 2026-11-14 evening)
+CC_SRC_MAX	= 32000			; source bytes of a block at most (.w, sbc_len)
+CC_RES_MAX	= 32000			; result bytes of St_cache_take at most (.w)
+CC_TAG_MIN	= $100			; St_cache_take's tags: never the planes of a block
+CC_TAG_ZOOM	= $100			; the ST monster zoom (COMBAT_SUP.S)
+	IFNE	SCRROW-160
+	FAIL	"ST_LIB.S: sbc_copy assumes 20 blocks a line"
+	ENDC
+
+St_block_cache:
+	movem.l	d0-d7/a0-a5,-(sp)
+	bsr	sbc_slot
+	bne.b	sbc_no
+	; ---- draw: the converted lines to the target, unrolled (no dbf per
+	; block); d3 <= 20 blocks, a line of the screen ----
+	move.l	9*4(sp),a1		; the target, as saved
+	move.w	d3,d1
+	add.w	d1,d1
+	add.w	d1,d1			; 2 moves of 2 bytes a block
+	lea	sbc_cp_end,a4
+	sub.w	d1,a4			; the entry for d3 blocks
+	move.w	d7,d0			; lines-1
+	move.w	sbc_skip,d2		; behind each line (a part of a bigger block)
+sbc_dzeile:
+	move.l	a1,a2
+	jmp	(a4)
+	REPT	2*SCRROW/8
+	move.l	(a3)+,(a2)+
+	ENDR
+sbc_cp_end:
+	adda.w	d2,a3
+	lea	SCRROW(a1),a1
+	dbf	d0,sbc_dzeile
+	moveq	#0,d0			; Z: drawn
+	movem.l	(sp)+,d0-d7/a0-a5	; movem keeps the flags
+	rts
+sbc_no:
+	moveq	#1,d0			; not Z: the caller converts
+	movem.l	(sp)+,d0-d7/a0-a5
+	rts
+
+; ***************************************************************************
+; sbc_slot -- find a block in the central cache, or build it there.  Only
+; after St_zeilen_pruefen.
+;   IN : a0 = source, a2.w = first screen line, d3.w = blocks a line in the
+;        result, d4.w = offset bits, d5.w = planes, d6.w = width of the
+;        source in blocks, d7 = offset bits<<16 + lines-1
+;   OUT: Z set: a3 = the converted lines, d3*8 bytes a line, then
+;        sbc_skip bytes to the next line (0, unless the block came as a
+;        part of a bigger one, sbc_part).
+;        Z clear: the block is too big for the cache.
+;   Destroys d0-d2, a1, a3, a4.
+; ***************************************************************************
+sbc_slot:
+	; ---- does the block fit? ----
+	cmp.w	#ST_ZEILEN,d7
+	bcc	sbc_s_no		; lines-1 >= 200, unsigned: also negative
+	cmp.w	#SCRROW/8,d3
+	bhi	sbc_s_no		; wider than a line of the screen
+	moveq	#0,d1
+	move.w	d7,d1
+	addq.w	#1,d1			; lines
+	moveq	#0,d0
+	move.w	d3,d0
+	lsl.w	#3,d0			; converted bytes a line
+	mulu.w	d1,d0
+	move.l	d0,sbc_res		; at most 20*8*200 = 32000
+	moveq	#0,d2
+	move.w	d5,d2
+	mulu.w	d6,d2			; source words a line
+	mulu.w	d1,d2
+	moveq	#0,d0
+	move.w	d6,d0
+	sub.w	d3,d0			; the invisible words of the last line
+	sub.l	d0,d2
+	add.l	d2,d2			; source bytes from a0 on
+	cmp.l	#CC_SRC_MAX,d2
+	bhi	sbc_s_no
+	move.w	d2,sbc_len
+	; ---- the set and its build of every line, now: from st_zsatz, the
+	; build read again only where the set changes ----
+	move.w	d4,-(sp)
+	lea	sbc_now,a3
+	sub.l	a4,a4			; the set of the line before: none
+	move.w	d7,d1			; lines-1
+	move.w	a2,d0
+	bmi.b	sbc_set_k		; lines outside 0..199: clamp each
+	move.w	d0,d2
+	add.w	d1,d2
+	cmp.w	#ST_ZEILEN,d2
+	bcc.b	sbc_set_k
+	add.w	d0,d0
+	add.w	d0,d0
+	lea	st_zsatz,a1
+	add.w	d0,a1
+sbc_set_f:
+	move.l	(a1)+,d2
+	cmp.l	a4,d2
+	beq.b	sbc_set_fg
+	move.l	d2,a4
+	move.w	ST_GEN(a4),d4
+sbc_set_fg:
+	move.l	d2,(a3)+
+	move.w	d4,(a3)+
+	dbf	d1,sbc_set_f
+	bra.b	sbc_set_aus
+sbc_set_k:
+	move.l	a0,-(sp)
+sbc_set_kl:
+	bsr	St_zeilensatz_schnell	; a0 = set of line d0, clamped
+	move.l	a0,(a3)+
+	move.w	ST_GEN(a0),(a3)+
+	addq.w	#1,d0
+	dbf	d1,sbc_set_kl
+	move.l	(sp)+,a0
+sbc_set_aus:
+	move.w	(sp)+,d4
+	; ---- find the block by its key ----
+	lea	st_cdir,a4
+	moveq	#CC_N-1,d0
+sbc_find:
+	cmpa.l	CE_ADR(a4),a0
+	beq.b	sbc_key
+sbc_next:
+	lea	CE_SIZE(a4),a4
+	dbf	d0,sbc_find
+	bsr	sbc_part		; a part of a bigger block?
+	beq.b	sbc_part_ok
+	bra	sbc_alloc
+sbc_part_ok:
+	rts				; Z: a3, sbc_skip
+sbc_refill:				; same key, other sets or source
+	bsr	sbc_part
+	beq.b	sbc_part_ok
+	bra	sbc_fill		; build it anew in the same room
+sbc_key:
+	cmp.l	CE_D7(a4),d7
+	bne.b	sbc_next
+	cmp.w	CE_PLANES(a4),d5
+	bne.b	sbc_next
+	cmp.w	CE_WIDTH(a4),d6
+	bne.b	sbc_next
+	cmp.w	CE_BLOCKS(a4),d3
+	bne.b	sbc_next
+	; ---- same sets, same builds? ----
+	lea	sbc_now,a3
+	move.l	CE_SETS(a4),a1
+	move.w	d7,d1
+	mulu.w	#3,d1
+	addq.w	#2,d1			; 3 words a line, minus one
+sbc_cmps:
+	cmpm.w	(a3)+,(a1)+
+	dbne	d1,sbc_cmps
+	bne	sbc_refill		; same key, same room: build it anew there
+	; ---- the same source, in full (finding 271) ----
+	move.l	a0,a1
+	move.l	CE_SRC(a4),a3
+	move.w	sbc_len,d1
+	lsr.w	#2,d1
+	subq.w	#1,d1
+	bmi.b	sbc_cmpw
+sbc_cmpl:
+	cmpm.l	(a1)+,(a3)+
+	dbne	d1,sbc_cmpl
+	bne	sbc_refill
+sbc_cmpw:
+	btst	#1,sbc_len+1
+	beq.b	sbc_hit
+	cmpm.w	(a1)+,(a3)+
+	bne	sbc_refill
+sbc_hit:
+	IFD	BLOCKCHECK
+	addq.l	#1,bchk_hits
+	movem.l	a0/a2,-(sp)
+	lea	bchk_buf,a1
+	bsr	sbc_convert
+	movem.l	(sp)+,a0/a2
+	lea	bchk_buf,a1
+	move.l	CE_RES(a4),a3
+	move.l	sbc_res,d1
+	lsr.l	#2,d1
+	subq.l	#1,d1
+sbc_chk:
+	cmpm.l	(a1)+,(a3)+
+	beq.b	sbc_chk1
+	addq.l	#1,bchk_diffs
+sbc_chk1:
+	dbf	d1,sbc_chk
+	ENDC
+	bra	sbc_s_ja
+	; ---- a new block: its room behind the last one in the pool ----
+sbc_alloc:
+	move.w	d7,d0
+	addq.w	#1,d0
+	mulu.w	#6,d0			; the sets
+	moveq	#0,d1
+	move.w	sbc_len,d1
+	add.l	d1,d0			; the source
+	add.l	sbc_res,d0		; the converted lines: d0 = its room
+	bsr	cc_alloc		; a4, its room from CE_SETS
+	move.l	CE_SETS(a4),d1
+	move.w	d7,d0
+	addq.w	#1,d0
+	mulu.w	#6,d0
+	add.l	d1,d0
+	move.l	d0,CE_SRC(a4)
+	moveq	#0,d1
+	move.w	sbc_len,d1
+	add.l	d1,d0
+	move.l	d0,CE_RES(a4)
+	; ---- build: key, sets, source, converted lines ----
+sbc_fill:
+	move.l	a0,CE_ADR(a4)
+	move.l	d7,CE_D7(a4)
+	move.w	d5,CE_PLANES(a4)
+	move.w	d6,CE_WIDTH(a4)
+	move.w	d3,CE_BLOCKS(a4)
+	lea	sbc_now,a3
+	move.l	CE_SETS(a4),a1
+	move.w	d7,d1
+	mulu.w	#3,d1
+	addq.w	#2,d1
+sbc_cpys:
+	move.w	(a3)+,(a1)+
+	dbf	d1,sbc_cpys
+	move.l	a0,a3
+	move.l	CE_SRC(a4),a1
+	move.w	sbc_len,d1
+	lsr.w	#2,d1
+	subq.w	#1,d1
+	bmi.b	sbc_cpyw
+sbc_cpyl:
+	move.l	(a3)+,(a1)+
+	dbf	d1,sbc_cpyl
+sbc_cpyw:
+	btst	#1,sbc_len+1
+	beq.b	sbc_cpyd
+	move.w	(a3)+,(a1)+
+sbc_cpyd:
+	movem.l	a0/a2,-(sp)
+	move.l	CE_RES(a4),a1
+	bsr	sbc_convert
+	movem.l	(sp)+,a0/a2
+sbc_s_ja:
+	move.l	CE_RES(a4),a3
+	clr.w	sbc_skip		; gapless
+	moveq	#0,d0			; Z: a3 holds the lines
+	rts
+sbc_s_no:
+	moveq	#1,d0			; not Z
+	rts
+
+; ***************************************************************************
+; sbc_part -- after a miss: is the block a part of a bigger cached one?
+; Thalion puts the combat background back only where the monsters stood,
+; as rectangles out of the same picture (Put_unmasked_block with the source
+; inside it); while a monster grows, the rectangle changes from frame to
+; frame, and each new one was converted in full (0.9 M cycles on average,
+; user's Hatari savestate, lizards zooming in, 2026-11-14), though the whole
+; background lay converted in the cache.  St_zeile_amiga converts every
+; block of 16 points on its own, so a part of the converted lines is the
+; part converted.
+;   A cached block (not a St_cache_take result: those have tags as planes)
+;   holds this one when it has the same planes, source width and offset
+;   bits, this source lies inside its source on whole blocks of plane 0,
+;   and its lines and blocks reach far enough.  Then the sets of the lines
+;   and the source words of the part are compared (finding 271), and only
+;   those.
+;   IN : as sbc_slot, with sbc_now built.
+;   OUT: Z: a3 = the part's first converted line, sbc_skip = bytes behind
+;        each line.  Not Z: none.  Destroys d0-d2, a1, a3; keeps a4.
+; ***************************************************************************
+sbc_part:
+	movem.l	d4/a2/a4-a5,-(sp)
+	tst.w	d3
+	beq	sbp_none
+	lea	st_cdir,a4
+	moveq	#CC_N-1,d4
+sbp_entry:
+	tst.l	CE_ADR(a4)
+	beq	sbp_next
+	cmp.w	CE_PLANES(a4),d5
+	bne	sbp_next
+	cmp.w	CE_WIDTH(a4),d6
+	bne	sbp_next
+	move.l	CE_D7(a4),d0
+	eor.l	d7,d0
+	swap	d0
+	tst.w	d0
+	bne	sbp_next		; other offset bits
+	move.l	a0,d1
+	sub.l	CE_ADR(a4),d1
+	bcs	sbp_next		; before its source
+	move.l	CE_RES(a4),d0
+	sub.l	CE_SRC(a4),d0		; its source bytes
+	cmp.l	d0,d1
+	bcc	sbp_next		; behind it
+	move.l	CE_SRC(a4),a5
+	add.l	d1,a5			; the part in its copy of the source
+	move.w	d5,d0
+	mulu.w	d6,d0
+	add.w	d0,d0			; source bytes a line (all planes)
+	divu.w	d0,d1			; d1.w = first line in it, high: byte in the line
+	move.l	d1,d0
+	swap	d0
+	btst	#0,d0
+	bne	sbp_next
+	lsr.w	#1,d0			; first block in it
+	cmp.w	d6,d0
+	bcc	sbp_next		; not in plane 0
+	add.w	d3,d0
+	cmp.w	CE_BLOCKS(a4),d0
+	bhi	sbp_next		; wider than its converted lines
+	sub.w	d3,d0
+	move.w	d1,d2
+	add.w	d7,d2
+	cmp.w	CE_D7+2(a4),d2
+	bhi	sbp_next		; longer than it
+	; ---- the sets of the part's lines ----
+	move.l	CE_SETS(a4),a1
+	move.w	d1,d2
+	mulu.w	#6,d2
+	add.l	d2,a1
+	lea	sbc_now,a3
+	move.w	d7,d2
+	mulu.w	#3,d2
+	addq.w	#2,d2			; 3 words a line, minus one
+sbp_sets:
+	cmpm.w	(a3)+,(a1)+
+	dbne	d2,sbp_sets
+	bne	sbp_next
+	; ---- where the part's lines are ----
+	mulu.w	CE_BLOCKS(a4),d1
+	add.w	d0,d1
+	lsl.l	#3,d1
+	add.l	CE_RES(a4),d1
+	move.l	d1,a2
+	; ---- the part's source words, plane row by plane row ----
+	move.l	a0,a1
+	move.l	a5,a3
+	move.w	d6,d0
+	sub.w	d3,d0
+	add.w	d0,d0
+	move.w	d0,a5			; behind the d3 words of a plane row
+	move.w	d7,d2
+	addq.w	#1,d2
+	mulu.w	d5,d2
+	subq.w	#1,d2			; plane rows - 1
+sbp_row:
+	move.w	d3,d1
+	subq.w	#1,d1
+sbp_word:
+	cmpm.w	(a1)+,(a3)+
+	dbne	d1,sbp_word
+	bne	sbp_next
+	adda.w	a5,a1
+	adda.w	a5,a3
+	dbf	d2,sbp_row
+	; ---- found ----
+	move.w	CE_BLOCKS(a4),d0
+	sub.w	d3,d0
+	lsl.w	#3,d0
+	move.w	d0,sbc_skip
+	IFD	BLOCKCHECK
+	addq.l	#1,bchk_hits
+	addq.l	#1,bchk_parts
+	movem.l	a0/a2,-(sp)
+	lea	bchk_buf,a1
+	bsr	sbc_convert
+	movem.l	(sp)+,a0/a2
+	lea	bchk_buf,a1
+	move.l	a2,a3
+	move.w	d7,d2
+sbp_chk_line:
+	move.w	d3,d1
+	add.w	d1,d1
+	subq.w	#1,d1			; 2 longs a block
+sbp_chk:
+	cmpm.l	(a1)+,(a3)+
+	beq.b	sbp_chk1
+	addq.l	#1,bchk_diffs
+sbp_chk1:
+	dbf	d1,sbp_chk
+	adda.w	sbc_skip,a3
+	dbf	d2,sbp_chk_line
+	ENDC
+	move.l	a2,a3
+	moveq	#0,d0			; Z
+	movem.l	(sp)+,d4/a2/a4-a5	; movem keeps the flags
+	rts
+sbp_next:
+	lea	CE_SIZE(a4),a4
+	dbf	d4,sbp_entry
+sbp_none:
+	moveq	#1,d0			; not Z
+	movem.l	(sp)+,d4/a2/a4-a5
+	rts
+
+; ***************************************************************************
+; cc_alloc -- room of d0.l bytes behind the last block in the pool (from the
+; start again at the end), and a directory entry for it.  Whatever lay in
+; that room is pushed out; a free entry is taken, or, the directory being
+; full, the hand takes one in turn.
+;   OUT: a4 = the entry, CE_SETS(a4) = its room, CE_END(a4) = behind it,
+;        CE_ADR(a4) = 0 until the caller fills it.  Destroys d0-d2, a1.
+; ***************************************************************************
+cc_alloc:
+	move.l	cc_next,d1
+	bne.b	cca_0
+	move.l	#st_cpool,d1		; the first block
+cca_0:	move.l	d1,d2
+	add.l	d0,d2			; behind it
+	cmp.l	#st_cpool+CC_POOL,d2
+	bls.b	cca_1
+	move.l	#st_cpool,d1		; the end of the pool: from the start
+	move.l	d1,d2
+	add.l	d0,d2
+cca_1:	move.l	d2,cc_next
+	; ---- push out what lies in [d1, d2); a free entry to a4 ----
+	lea	st_cdir,a1
+	sub.l	a4,a4
+	moveq	#CC_N-1,d0
+cca_ev:
+	tst.l	CE_ADR(a1)
+	beq.b	cca_ev_frei
+	cmp.l	CE_END(a1),d1
+	bcc.b	cca_ev_next		; it ends before d1
+	cmp.l	CE_SETS(a1),d2
+	bls.b	cca_ev_next		; it starts behind d2
+	clr.l	CE_ADR(a1)		; overlaps: out
+cca_ev_frei:
+	cmpa.w	#0,a4
+	bne.b	cca_ev_next
+	move.l	a1,a4
+cca_ev_next:
+	lea	CE_SIZE(a1),a1
+	dbf	d0,cca_ev
+	cmpa.w	#0,a4
+	bne.b	cca_room
+	; the directory is full: the hand takes an entry in turn
+	move.w	cc_hand,d0
+	addq.w	#1,d0
+	and.w	#CC_N-1,d0
+	move.w	d0,cc_hand
+	mulu.w	#CE_SIZE,d0
+	lea	st_cdir,a4
+	add.l	d0,a4
+cca_room:
+	move.l	d1,CE_SETS(a4)
+	move.l	d2,CE_END(a4)
+	clr.l	CE_ADR(a4)		; found only once filled
+	rts
+
+; ***************************************************************************
+; St_cache_take -- the central cache for another user in our layer (T118:
+; offered to the ST monster zoom in COMBAT_SUP.S, which converts the same
+; source rows again in every frame).  A result computed from a source is
+; kept in the pool and found again while the key and the source are the
+; same; the source is compared in full on every call (finding 271), so
+; whatever wrote it in between, the result holds.
+;   IN : a0 = source (even), d0.w = its bytes (even, 2..CC_SRC_MAX),
+;        d1.w = result bytes (even, 2..CC_RES_MAX), d2.l = the caller's key
+;        (all that decides the result besides the source), d3.w = the
+;        caller's tag (CC_TAG_*, >= $100: never the planes of a block),
+;        a1 = the caller's converter.
+;   OUT: d0.l = 0, Z: a3 = the result, d1 bytes.  It holds until the next
+;        call of the cache (St_cache_take, St_block_cache, Quelle_aufweiten),
+;        so take it and draw before calling Put_unmasked_block & co.
+;        d0.l = -1, N: not cached (too big, bad call, NO_BLOCKCACHE); the
+;        caller goes its own way.  All other registers stay.
+;   The converter is called on a miss with a3 = the room for the result and
+;   d1-d7/a0-a2/a4-a6 as the caller passed them (d0 undefined); it writes
+;   the d1 bytes and may destroy all registers.
+;   BLOCKCHECK: on a hit the converter runs into bchk_buf as well, and the
+;   longs that differ are counted with the blocks' (bchk_hits, bchk_diffs).
+; ***************************************************************************
+St_cache_take:
+	movem.l	d1-d7/a0-a2/a4-a6,-(sp)
+	IFD	NO_BLOCKCACHE
+	bra	sct_no
+	ELSE
+	; ---- a fitting call? ----
+	cmp.w	#CC_TAG_MIN,d3
+	bcs	sct_no
+	move.w	d0,d4
+	or.w	d1,d4
+	btst	#0,d4
+	bne	sct_no			; odd
+	move.w	d0,d4
+	subq.w	#2,d4
+	cmp.w	#CC_SRC_MAX-2,d4
+	bhi	sct_no			; 0, or too big (unsigned)
+	move.w	d1,d4
+	subq.w	#2,d4
+	cmp.w	#CC_RES_MAX-2,d4
+	bhi	sct_no
+	; ---- find it by its key ----
+	lea	st_cdir,a4
+	moveq	#CC_N-1,d4
+sct_find:
+	cmpa.l	CE_ADR(a4),a0
+	beq.b	sct_key
+sct_next:
+	lea	CE_SIZE(a4),a4
+	dbf	d4,sct_find
+	bra.b	sct_alloc
+sct_key:
+	cmp.w	CE_PLANES(a4),d3
+	bne.b	sct_next
+	cmp.l	CE_D7(a4),d2
+	bne.b	sct_next
+	cmp.w	CE_WIDTH(a4),d0
+	bne.b	sct_next
+	cmp.w	CE_BLOCKS(a4),d1
+	bne.b	sct_next
+	; ---- the same source, in full (finding 271) ----
+	move.l	a0,a5
+	move.l	CE_SRC(a4),a3
+	move.w	d0,d4
+	lsr.w	#2,d4
+	subq.w	#1,d4
+	bmi.b	sct_cmpw
+sct_cmpl:
+	cmpm.l	(a5)+,(a3)+
+	dbne	d4,sct_cmpl
+	bne.b	sct_fill		; same key, same room: build it anew there
+sct_cmpw:
+	btst	#1,d0
+	beq.b	sct_hit
+	cmpm.w	(a5)+,(a3)+
+	bne.b	sct_fill
+sct_hit:
+	IFD	BLOCKCHECK
+	addq.l	#1,bchk_hits
+	lea	bchk_buf,a3
+	bsr	sct_call
+	lea	bchk_buf,a5
+	move.l	CE_RES(a4),a3
+	move.w	2(sp),d4		; d1 as passed: the result bytes
+	lsr.w	#1,d4
+	subq.w	#1,d4
+sct_chk:
+	cmpm.w	(a5)+,(a3)+
+	beq.b	sct_chk1
+	addq.l	#1,bchk_diffs
+sct_chk1:
+	dbf	d4,sct_chk
+	ENDC
+	bra.b	sct_ja
+	; ---- a new result: its room behind the last block ----
+sct_alloc:
+	moveq	#0,d4
+	move.w	d0,d4
+	moveq	#0,d5
+	move.w	d1,d5
+	move.l	d4,d0
+	add.l	d5,d0			; source copy and result
+	bsr	cc_alloc		; destroys d0-d2, a1
+	move.l	CE_SETS(a4),d0		; no sets: the copy comes first
+	move.l	d0,CE_SRC(a4)
+	add.l	d4,d0
+	move.l	d0,CE_RES(a4)
+	movem.l	(sp),d1-d2		; as passed
+	move.w	d4,d0
+	; ---- build: key, source copy, result ----
+sct_fill:
+	move.l	a0,CE_ADR(a4)
+	move.l	d2,CE_D7(a4)
+	move.w	d3,CE_PLANES(a4)
+	move.w	d0,CE_WIDTH(a4)
+	move.w	d1,CE_BLOCKS(a4)
+	move.l	a0,a5
+	move.l	CE_SRC(a4),a3
+	move.w	d0,d4
+	lsr.w	#2,d4
+	subq.w	#1,d4
+	bmi.b	sct_cpyw
+sct_cpyl:
+	move.l	(a5)+,(a3)+
+	dbf	d4,sct_cpyl
+sct_cpyw:
+	btst	#1,d0
+	beq.b	sct_cpyd
+	move.w	(a5)+,(a3)+
+sct_cpyd:
+	move.l	CE_RES(a4),a3
+	bsr	sct_call
+sct_ja:
+	move.l	CE_RES(a4),a3
+	moveq	#0,d0			; Z: a3 holds the result
+	bra.b	sct_aus
+	ENDC	; NO_BLOCKCACHE
+sct_no:
+	moveq	#-1,d0			; N: not cached
+sct_aus:
+	movem.l	(sp)+,d1-d7/a0-a2/a4-a6
+	tst.l	d0
+	rts
+
+	IFND	NO_BLOCKCACHE
+; sct_call -- the caller's converter into a3, with the caller's registers.
+; Keeps a4.
+sct_call:
+	move.l	a4,-(sp)
+	move.l	a3,-(sp)
+	movem.l	3*4(sp),d1-d7/a0-a2/a4-a6 ; as passed (a3, a4, return above)
+	move.l	(sp)+,a3
+	jsr	(a1)
+	move.l	(sp)+,a4
+	rts
+	ENDC
+
+; sbc_convert -- the lines of a block into a buffer, gapless (d3*8 bytes a
+; line), with the sets in sbc_now.  IN: a0 = source, a1 = buffer, d3..d7 as
+; sbc_slot.  Destroys d0-d2, a0-a3.
+sbc_convert:
+	move.l	a0,a3
+	lea	sbc_now,a0
+	move.w	d5,d2
+	mulu.w	d6,d2
+	add.w	d2,d2			; next source line: d5 plane lines
+	move.w	d3,d1
+	lsl.w	#3,d1			; next buffer line
+	move.w	d7,d0
+sbc_czeile:
+	move.l	(a0),a2
+	addq.l	#6,a0
+	lea	ST_TAB2(a2),a2
+	bsr	St_zeile_amiga
+	add.w	d2,a3
+	add.w	d1,a1
+	dbf	d0,sbc_czeile
 	rts
 
 ; ***************************************************************************
@@ -1522,7 +2225,7 @@ ska_maske:
 ;        uebrigen Register bleiben.
 ; ***************************************************************************
 Quelle_aufweiten:
-	movem.l	d0-d7/a1-a4,-(sp)
+	movem.l	d0-d7/a1-a5,-(sp)
 	move.w	d6,d0
 	mulu.w	d7,d0
 	mulu.w	#TROW,d0
@@ -1534,12 +2237,37 @@ Quelle_aufweiten:
 	and.w	d4,d0
 	move.w	d0,d4
 	move.w	d6,d3			; alle Bloecke
-	move.l	a0,a3
-	lea	pmo_puffer,a1
-	move.w	d1,d2
 	subq.w	#1,d7
 	bmi.b	sqa_fertig
 	bsr	St_zeilen_pruefen
+	IFND	NO_BLOCKCACHE
+	; ---- Tempo (combat, 2026-11-13): from the central block cache (see
+	; St_block_cache), copied to pmo_puffer, so the contract stays ----
+	move.w	d1,a2			; first line
+	swap	d7
+	move.w	d4,d7
+	swap	d7			; offset bits<<16 + lines-1
+	bsr	sbc_slot
+	bne.b	sqa_live
+	lea	pmo_puffer,a1
+	move.w	sbc_skip,a2		; behind each line (a part, sbc_part)
+	move.w	d7,d1			; lines-1
+sqa_kzeile:
+	move.w	d3,d0
+	add.w	d0,d0			; 2 longs a block
+	subq.w	#1,d0
+sqa_kopie:
+	move.l	(a3)+,(a1)+
+	dbf	d0,sqa_kopie
+	adda.w	a2,a3
+	dbf	d1,sqa_kzeile
+	bra.b	sqa_fertig
+sqa_live:
+	move.w	a2,d1
+	ENDC
+	move.l	a0,a3
+	lea	pmo_puffer,a1
+	move.w	d1,d2
 sqa_zeile:
 	move.w	d2,d0
 	bsr	St_zeilensatz_schnell
@@ -1560,7 +2288,7 @@ sqa_fertig:
 sqa_zuviel:
 	sub.l	a0,a0
 sqa_out:
-	movem.l	(sp)+,d0-d7/a1-a4
+	movem.l	(sp)+,d0-d7/a1-a5
 	rts
 
 ; ***************************************************************************
@@ -2666,8 +3394,8 @@ Bank0_setzen:
 ; entsteht im freien der beiden Puffer und gilt ab dem Umsetzen von
 ; str_aktiv (ein Langwort): die VBL liest nie eine halbe.
 ;
-; Gezaehlt wird bis eine Zeile vor der Grenze; den Rest wartet
-; St_raster_int ab (dort steht, warum).  Am Falcon an VGA zaehlt Timer B
+; Counted up to two lines before the boundary (T118); St_raster_int waits
+; out the rest (why: there).  Am Falcon an VGA zaehlt Timer B
 ; vermutlich jede Zeile doppelt (St_zfaktor, ST.S) -- angenommen, nicht
 ; gemessen.
 ; ***************************************************************************
@@ -2702,13 +3430,13 @@ srb_v:	cmpm.l	(a0)+,(a6)+
 	dbne	d0,srb_v
 	beq.b	srb_weiter
 	move.l	a1,a4			; ab hier gelten die neuen Werte
-	; Zaehler: von der Zeile hinter der letzten Grenze (anfangs Zeile 0)
-	; bis zwei vor dieser, also Grenze - letzte - 1 Zeilen; die Zeile
-	; davor wartet St_raster_int ab.
+	; Counter: from the line behind the last boundary (at first line 0)
+	; up to three before this one, so boundary - last - 2 lines; the two
+	; lines before it St_raster_int waits out (T118).
 	move.w	PL_ZEILE(a2),d1
 	move.w	d1,d0
 	sub.w	d6,d0
-	subq.w	#1,d0
+	subq.w	#STR_FRUEH,d0
 	mulu.w	St_zfaktor,d0
 	cmp.w	#1,d0
 	bge.b	srb_z1
@@ -2723,6 +3451,7 @@ srb_z2:	move.w	d0,(a3)
 srb_weiter:
 	dbf	d4,srb_grenze
 	move.w	St_zfaktor,d0
+	mulu.w	#STR_FRUEH,d0
 	move.b	d0,str_warte
 	move.l	a5,str_aktiv		; ab jetzt gilt die neue Liste
 	; Ohne VBL-Haken (Raster_install fand keinen Platz) wenigstens den
@@ -2951,6 +3680,7 @@ St_raster_vbl:
 	bset	#0,MFP+MFP_IERA
 	bset	#0,MFP+MFP_IMRA
 	move.b	#8,MFP+MFP_TBCR		; Ereigniszaehlmodus: Bildzeilen
+	move.b	str_warte,MFP+MFP_TBDR	; running: only the reload (T118)
 	bra.b	srv_out
 srv_keine:
 	bclr	#0,MFP+MFP_IERA
@@ -2961,13 +3691,25 @@ srv_out:
 ; ***************************************************************************
 ; St_raster_int -- Timer B: die 16 Register des naechsten Bereichs.
 ;
-; **Erst laden, dann auf den Rand warten.**  16 Register zu schreiben
-; dauert mit allem Drumherum rund 300 Takte, der Rand zwischen zwei Zeilen
-; ist rund 190 Takte lang.  Darum loest Timer B eine Zeile zu frueh aus:
-; der Interrupt laedt die Werte in Register, stellt den Zaehler auf eine
-; Zeile und wartet, bis die Zeile vor der Grenze zu Ende ist (Bit 0 in
-; IPRA).  Dann geht alles mit einem movem hinaus, rund 80 Takte.  Das
-; Warten kostet eine Zeile je Grenze, gut 500 Takte.
+; **Load first, then wait for the border.**  Writing 16 registers takes
+; about 300 cycles with everything around it, the border between two lines
+; is about 190 cycles long.  So Timer B fires early: the interrupt loads
+; the values into registers and waits until the line before the boundary
+; has ended (bit 0 in IPRA).  Then everything goes out with one movem,
+; about 80 cycles.
+;
+; **Since T118 the counter restarts by itself** (user, 2026-11-13: a whole
+; line flickered at the tactic field and the portrait edge).  Before, the
+; interrupt stopped Timer B and loaded one line; came it in late (another
+; MFP interrupt on IPL 6 running, the YM player's Timer A or D, TOS's
+; Timer C, the keyboard), the restart missed the line end, and the
+; palette changed a whole line late.  Now the reload value str_warte is in
+; TBDR before Timer B fires (St_raster_vbl and here), so the MFP reloads
+; the counter at the very event, however late the interrupt comes.  And
+; it fires two lines early (STR_FRUEH): the interrupt may come up to about
+; 700 cycles late instead of about 180.  The waiting costs two lines a
+; boundary, about 1000 cycles.  Measured with the TEMPORARY switch
+; TIMERB_CHECK (loop turns before the write, per boundary).
 ;
 ; Wartet die Schleife zu lange (keine Bildzeile mehr), gibt sie nach rund
 ; 15 Zeilen auf und setzt trotzdem.
@@ -2977,23 +3719,39 @@ St_raster_int:
 	move.l	str_zeiger,a0
 	addq.l	#2,a0			; hinter den Zaehler
 	movem.l	(a0)+,d1-d7/a2		; die 16 Werte
-	clr.b	MFP+MFP_TBCR
-	move.b	str_warte,MFP+MFP_TBDR	; eine Zeile (VGA am Falcon: zwei)
-	move.b	#$FE,MFP+MFP_IPRA
-	move.b	#8,MFP+MFP_TBCR
+	; The counter already runs on str_warte (reloaded at the event that
+	; called us); the acknowledge cleared the pending bit.
 	move.w	#300,d0
 sri_warte:
 	btst	#0,MFP+MFP_IPRA
 	dbne	d0,sri_warte
 	lea	ST_PALETTE.w,a1
 	movem.l	d1-d7/a2,(a1)		; im Rand vor der ersten Zeile
+	IFD	TIMERB_CHECK		; TEMPORARY diagnostic: how long it waited
+	move.w	#300,d1
+	sub.w	d0,d1			; loop turns; late = more than a line
+	cmp.w	#63,d1
+	bls.s	tbc_c
+	moveq	#63,d1
+tbc_c:	move.w	str_rest,d0		; which boundary: 1 = the last
+	cmp.w	#3,d0
+	bls.s	tbc_r
+	moveq	#3,d0
+tbc_r:	subq.w	#1,d0
+	lsl.w	#8,d0			; 64 longs a boundary
+	lsl.w	#2,d1
+	add.w	d1,d0
+	lea	tbc_hist,a1
+	addq.l	#1,(a1,d0.w)
+	ENDC
 	clr.b	MFP+MFP_TBCR
 	move.b	#$FE,MFP+MFP_IPRA
 	subq.w	#1,str_rest
 	beq.b	sri_ende		; letzte Grenze: Timer bleibt aus
 	move.l	a0,str_zeiger
-	move.b	1(a0),MFP+MFP_TBDR
+	move.b	1(a0),MFP+MFP_TBDR	; stopped: loads the counter too
 	move.b	#8,MFP+MFP_TBCR
+	move.b	str_warte,MFP+MFP_TBDR	; running: only the reload
 sri_ende:
 	move.b	#$FE,MFP+MFP_ISRA	; Timer B quittieren
 	movem.l	(sp)+,d0-d7/a0-a2
@@ -3747,10 +4505,14 @@ st_pl:		ds.b	PLAETZE*PL_SZ
 ST_PL_BLOCK = 8+PLAETZE*PL_SZ
 st_pl_alt:	ds.b	ST_PL_BLOCK	; was zuletzt gebaut wurde
 str_puffer:	ds.b	2*STR_GR	; zwei Listen fuer Timer B
+	IFD	TIMERB_CHECK
+	even
+tbc_hist:	ds.l	3*64		; TEMPORARY: wait turns per boundary
+	ENDC
 str_aktiv:	ds.l	1		; die geltende (0: noch keine)
 str_zeiger:	ds.l	1		; St_raster_int: naechste Grenze
 str_rest:	ds.w	1		; Grenzen in diesem Bild
-str_warte:	ds.b	1		; Zeilen, die der Interrupt abwartet
+str_warte:	ds.b	1		; lines the interrupt waits out (TBDR reload)
 	even
 ; Nachreichen (St_nr_stand, Erkenntnis 241)
 st_nr_zustand:	ds.w	1		; 0 aus, 1 mitschreiben, 2 fertig, 3 voll
@@ -3787,6 +4549,21 @@ sgb_punkte:	ds.b	16
 sgb_rep:	ds.b	16		; Rep for d5 < 5 (finding 400)
 st_kachel:	ds.b	KA_GR*ST_KACHEL_N ; 384 KB, St_kachel (P3, P5)
 	even
+	even
+st_cpool:	ds.b	CC_POOL		; the central block cache (sbc_slot)
+st_cdir:	ds.b	CE_SIZE*CC_N	; its directory
+cc_next:	ds.l	1		; where the next block goes, 0: the start
+sbc_res:	ds.l	1		; converted bytes of this block
+cc_hand:	ds.w	1		; directory full: the entry to take next
+sbc_now:	ds.b	6*ST_ZEILEN	; the set and build of each line, now
+sbc_len:	ds.w	1		; source bytes of this block
+sbc_skip:	ds.w	1		; sbc_slot's result: bytes behind each line
+	IFD	BLOCKCHECK
+bchk_hits:	ds.l	1
+bchk_diffs:	ds.l	1		; longs that differ, over all hits
+bchk_parts:	ds.l	1		; of the hits: parts of a bigger block (sbc_part)
+bchk_buf:	ds.b	20*8*ST_ZEILEN
+	ENDC
 ; E12, Abschriften der 3D-Bloecke (St_abschrift_*)
 sab_tab:	ds.l	256		; je Handle die Abschrift (0: keine; -1 beim Zaehlen)
 sab_block:	ds.l	1		; der Block bei TOS (Malloc), 0: keiner

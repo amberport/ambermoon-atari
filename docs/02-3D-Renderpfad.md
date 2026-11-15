@@ -2,7 +2,7 @@
 
 **Teil A** (Stand 2026-09-28) hält fest, was die nicht freigegebene
 Bibliothek für den 3D-Teil tut, gelesen in `AM2_CPU` mit
-`tools/am2cpu_lesen.py` (Erkenntnis 194). Das sind **Verträge**. Die reinen
+`tools/am2cpu_read.py` (Erkenntnis 194). Das sind **Verträge**. Die reinen
 Speicherroutinen (Rasterer) nehmen wir seit 2026-09-28 als Thalions
 übersetzten Code, beim Bau herausgezogen (A7); was am Schirm hängt, schreiben
 wir für Falcon und ST selbst (`src/HULL/D3_SUP.S`).
@@ -183,11 +183,18 @@ liest:
   **Zwischenspeicher** für Dateien. Bei uns lädt `Load_subfile` jedes Mal
   neu; `Reallocate_memory` darf also 0 antworten (dann baut Thalion die
   Zoomtabelle neu), `Invalidate_memory` bleibt leer.
-- **`Draw_floor`** (0:`$2A774`), **`Draw_ceiling`** (0:`$2A70A`): noch nicht
-  gelesen; erst mit `CPU_68020_plus` nötig. Eingaben laut Thalion:
-  `Floor_X`, `Floor_Z`, `Floor_source_gfx` (256×256 Byte, Farbe·8, aus
-  `Convert_floor_graphics`), `MPB_ptr` (`Create_MPB_table`); Ausgabe
-  `cls_top`/`cls_bottom`.
+- **`Draw_floor`** (0:`$2A774`), **`Draw_ceiling`** (0:`$2A70A`, sets its
+  values and jumps into `Draw_floor`): only with `CPU_68020_plus`. Inputs:
+  `Floor_X`, `Floor_Z`, `Y_angle`, `head_height`, `scry`,
+  `Floor_source_gfx` (256×256 bytes, colour·8, from
+  `Convert_floor_graphics`), `MPB_ptr` (`Create_MPB_table`, 64 KB); output
+  the lines of the buffer and `cls_top`/`cls_bottom`. Two parts: first a
+  line table (`Am2cpu_2_00BE4`, 16 bytes a line: u and v at the left and
+  right edge, 16.16), lines `Am2cpu_9_0E6C0`..`Am2cpu_9_0E6C2`; then the
+  texel loop, 144 points a line, the step (right − left)/144 through
+  `add.w`/`addx.l`/`addx.w`. Since 2026-11-04 the texel loop is ours
+  (A7, "Our loops"); since 2026-11-15 (T81) it draws later, at the first
+  drawing call of pass 2, and leaves out the groups opaque walls cover.
 
 ## A5. Tabellen
 
@@ -196,7 +203,7 @@ liest:
 | `Sinus_table` | 4:`$65C4` | **1024 Worte**, sin·2¹⁴ (`slang` = 1024; Kosinus bei +256) |
 | `Race_heights` | 4:`$76A8` | Worte, Größe je Rasse in cm (180, 190, 150, 120, 195, 160, 190, 175, 180 …) |
 
-Beide holt `am2cpu_auszug.py` beim Bau.
+Beide holt `am2cpu_extract.py` beim Bau.
 
 ## A6. Die Dateien
 
@@ -246,6 +253,80 @@ Blitterfassung). Unsere Namen zeigen auf die CPU-Fassungen.
 `Blitter_or_CPU` = `$FF` braucht es trotzdem: Die Kantenroutine fragt den
 Merker selbst noch einmal ab.
 
+### Our loops in place of Thalion's (D8, D9)
+
+Two inner loops are ours, for speed; everything around them stays
+Thalion's code from the piece. The build writes, at one instruction of 6
+bytes with an absolute operand, a `jmp` to our routine of the same length
+(`EINGRIFFE` in `tools/am2cpu_code.py`; it stops if another instruction is
+there or the place is never reached). Thalion's loop stays in the program
+behind its own entry, for the checks and as the way back.
+
+| Place | Instruction | Ours | Thalion's loop | Back | Check |
+|---|---|---|---|---|---|
+| 0:`$29B4C` in `put_dpoly` | `tst.w seethru_flag` | `Wall_columns` (`D3_WALLS.S`, ST's) | `put_dpoly_opaque` | `WALLS_THALION` | `WALLCHECK` |
+| 0:`$2A8E4` in `Draw_floor` | `movea.l MPB_ptr,a3` | `Floor_texels` (`D3_FLOOR.S`) | `Floor_texels_thalion` | `FLOOR_THALION` | `FLOORCHECK` |
+| 0:`$29A76` in `put_dpoly` | `move.l a0,$E930` | `Floor_hook_wall` (`D3_FLOOR.S`), back at `put_dpoly_head` | none, the instruction is redone | `FLOOR_THALION` | `FLOORSKIPCHECK` |
+| 0:`$2A03C` in `draw_zoomshape` | `move.w d1,$E27A` | `Floor_hook_zoom` (`D3_FLOOR.S`), back at `draw_zoomshape_head` | none, the instruction is redone | `FLOOR_THALION` | `FLOORSKIPCHECK` |
+
+**Floor and ceiling** (`D3_FLOOR.S`, docs/17 D9, test T74): the same
+arithmetic, carry for carry, but the 8 points of a longword are gathered in
+a register through a table of 16 longwords (aligned to a cache line at
+run time), instead of a byte line of 144 points and the 64 KB table: about
+9 bus accesses for 8 points instead of about 23. 68000 code, so the ST
+build assembles it; it runs only where Thalion draws floors.
+`FLOORCHECK` draws every floor and ceiling both ways from the same buffer
+and compares all 144 lines, and before that runs invented line tables
+(u and v anywhere) through both. Hatari, 2026-11-04, "Keller Brunnen", 20
+viewing angles: 218 calls and 436 invented tables, 0 differing longwords.
+Counter-check: with colours 1 to 3 wrong in our table it reported 53 of 105
+calls and 106 of 211 tables. Hatari, same place, 20 s standing: floor and
+ceiling 1.00 → 0.48 VBL a frame, the frame 4.00 → 3.01 VBL. Hatari leaves
+out most bus wait states (Thalion's floor: 15 instead of 62 cycles a
+point on the Falcon), so Hatari's gain is no measure for the Falcon. T74
+on the Falcon 030 (2026-11-14, same picture by eye): floor and ceiling 2.90
+→ 2.55 VBL a frame standing in the cellar, 3.13 → 2.67 walking, 1.54 → 1.32
+in Spannenberg; 12 to 15 %, a quarter of Hatari's gain. The numbers of all
+blocks: docs/05b, "T74 passed".
+
+**Hidden groups** (`D3_FLOOR.S`, part of D9, E16 step 3, test T81).
+Thalion's `M3_DisUpd` draws floor and ceiling before `Draw_dungeon`, so the
+walls are not known yet and then paint over a fifth to a third of the
+floor's groups of 8 points. Ours waits: `Floor_texels` keeps the surface in
+a slot (lines, texture, a copy of the line table) and draws it at the first
+drawing call of `Draw_faces`' pass 2, the two hooks above (the second
+instruction of each piece; `FRAME_CLOCK.S` binds the first). There
+`fl_cover` runs `put_dpoly`'s head (`put_dpoly_nearclip`, `_project`,
+`_edges`) for the wall being drawn and every opaque wall pass 2 still has
+on its list, walking `wall_list0` and `wall_cliptab` as pass 2 does. Opaque
+is what `Get_wall_address` says: colour word ≤ 256 unsigned. The hooks find
+pass 2's d7/a1/a4 on the stack and check the return addresses
+(`Draw_faces`..`rotate_y`, `make_3dzoom2`..`check_vface`); anything else
+draws the surfaces whole. Per column only walls reaching from above `scry`
+to below it count, so their union is one interval; with D10's coarse walls
+(the right column of a pair takes the left one's rows) each column is
+intersected with the one before in the same wall. A line keyed by its row
+skips each group whose 8 columns are all covered and steps on by 8 points
+at once: the step of `add.w`/`addx.l`/`addx.w` doubled three times, one
+64-bit addition (model of the instructions with the X flag, 206,561 lines,
+0 differ). A ceiling with `Horizon_flag` is drawn at once (the horizon
+writes over it); a second surface of one kind in a frame draws the waiting
+one whole first; a frame whose pass 2 draws nothing gets its surfaces in
+`Show_MOVEP_screen` (`Floor_flush`, `D3_SUP.S`). `FLOORCHECK` and
+`FLOOR_THALION` draw at once and whole, as before.
+`FLOORSKIPCHECK` draws every surface whole, keeps it, draws it again with
+the skips, writes a changing poison longword into each skipped group, and
+counts: open groups that differ from the whole draw (`fsk_diff`), poison
+left after the frame (`fsk_bad`: a skipped group no wall painted), a full
+list (`fsk_lost`). Hatari, 2026-11-15, T115 A, T115 E, Spannenberg standing:
+755 frames, 475,810 groups skipped (263 to 459 a surface of up to 1,296),
+all three counters 0; the normal build's shots equal those of the build
+before byte for byte. T81 (user, 2026-11-15): the same picture; by the bar
+1 VBL less a frame near walls, 4 → 3 VBL (Hatari).
+ST: no floor there (Thalion draws none without a 68020); each wall and
+object costs the hook's flag test and the moved instruction, and the slots
+about 5.2 KB of BSS.
+
 ### Warum (Abwägung)
 
 - **Dafür:** Es ist Thalions Code statt eines Nachbaus (Leitziel 1). Die
@@ -263,7 +344,7 @@ Merker selbst noch einmal ab.
 
 ### Was das Werkzeug prüft (jede Prüfung bricht den Bau ab)
 
-1. Jede Relokation hat einen Namen (`NAMEN` in `am2cpu_lesen.py`), eine
+1. Jede Relokation hat einen Namen (`NAMEN` in `am2cpu_read.py`), eine
    Marke in einem Stück oder liegt im BSS-Block.
 2. Kein Sprung und kein PC-relativer Zugriff verlässt sein Stück.
 3. Es gibt keine absolute Adresse ohne Relokation (Amiga-Hardware wie
@@ -296,7 +377,7 @@ Fade_colour, Blitterfassung von Insert_horizon).
    Thalions (`dpoly_koos3d`, `zoom_screen(2)`, `cls_*`, `Floor_X/Z`) neu
    anlegen, eigene Merker frei wählen.
 4. Zum Vergleich taugt der Auszug weiter: `build/am2cpu_code.i` zeigt jeden
-   Befehl mit objdump-Lesart, `am2cpu_lesen.py dis` die Umgebung. Ein
+   Befehl mit objdump-Lesart, `am2cpu_read.py dis` die Umgebung. Ein
    Zwischenweg: nur ein Stück ersetzen und aus `STUECKE` nehmen, etwa ein
    schnelleres `put_dpoly` für den ST hinter derselben Schnittstelle.
 

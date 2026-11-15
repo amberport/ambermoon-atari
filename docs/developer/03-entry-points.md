@@ -12,7 +12,11 @@ entry `start`.
 start                         engine/src/MAIN.S, the program entry
   command line of the loader  '0' continue, '1' new quest, empty = our start menu
   own stack, supervisor, etv_term -> Notausgang
-  library data                AMBFILES\ found?  Objects.amb, button graphics,
+  folder, settings            Ordner_suchen (AMBFILES\ found?),
+                              Einstellungen_lesen (AMBER.INF)
+  Start_page                  the framed start page, also AMBFILES\START.TXT;
+                              5 s or a key
+  library data                Objects.amb, button graphics,
                               Text.amb, Keymap, CPU check for 3D
   Check_game_files            the game files of the version built for? else
                               a message, a key, back to the desktop (chapter 9)
@@ -84,9 +88,19 @@ names (`Mouse_int`); the keyboard is read in `Read_key`
   nothing after a regular exit), with the interrupt mask lowered so
   that `Close_screen` can wait for a VBL. Without it, our VBL, mouse
   vector and Timer B would point into freed memory after a crash.
-- **After a crash:** `ENGINE.TOS` shows its load address at start; the
-  PC of the crash comes from the debugger or a savestate. PC minus load
-  address is the offset in the symbol map (chapter 9).
+- **The start page** (`START_PAGE.S`, test T43): before the library
+  data are loaded, `ENGINE.TOS` and `ENGINEST.TOS` show one framed page:
+  the machine, the build's name, the game files it was built for,
+  "Program at $…" with ST-RAM or TT-RAM, the music and the coarse walls
+  as `AMBER.INF` chose them, on the ST "Plain ST", and a line for a missing `AMBER.INF`
+  or a key in it the reader does not know. The same lines go fresh into
+  `AMBFILES\START.TXT` at every start, so a bug report can carry them;
+  a card that cannot be written does not stop the game. The page stays
+  5 s, a key goes on at once; keys still waiting from the intro and the
+  key that skips are taken, so none reaches the game.
+- **After a crash:** the PC of the crash comes from the debugger or a
+  savestate. PC minus the address in "Program at $…" (start page or
+  `START.TXT`) is the offset in the symbol map (chapter 9).
 
 ## The program chain
 
