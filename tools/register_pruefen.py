@@ -76,11 +76,21 @@ AUSNAHMEN = {
     "St_kachel":        {"a3"},   # das umgesetzte Symbol (P3)
     "St_abschrift_zeiger": {"d0"},  # Adresse: Abschrift oder MEM_ADR (E12)
     "St_cache_take":    {"d0", "a3"},  # 0: a3 = the result, -1: not cached (T118)
+    "St_speicher_abgeben": {"d0"},  # 0: nothing left to give back (MEM_FULL_HOOK, E43)
+    "Zeiger_vbild":     {"a0"},   # the pointer lines for zp_schnell (ST_LIB.S, T152)
     "Tile_frames":      {"d0"},
     # Beschneiden gegen die CA: Zeile, Hoehe und Quelle kommen beschnitten
     # zurueck (LIBRARY.S, wie in AM2_CPU die Blockroutinen selbst).
     "Block_beschneiden": {"a0", "d1", "d7"},
     "Load_map":         {"d0"},
+    # The memory list (MEMORY.S, since 2026-11-17 freed file blocks stay):
+    "Reallocate_memory": {"d0"},  # the handle of the entry, 0: not there
+    "Mem_aeltester_weg": {"d0"},  # 1: a kept block went, 0: none was kept
+    "Mem_alt_weg":      {"d0"},   # 1: a revisit item went, 0: none was left (E44)
+    "Mem_aeltester":    {"a0", "a1", "d1"},  # the oldest kept entry and its stamp (E44)
+    "Mem_frei":         {"d0"},   # the largest free block of ST-RAM (E44)
+    "St_alt_alter":     {"d0"},   # the oldest park's stamp, 0: none (E44, ST_LIB.S)
+    "Load_unique_subfile": {"d0"},  # the handle (Thalion's contract)
     "Load_chest":       {"d0"},
     "Load_objects":     {"d0"},	# Rueckgabe: 0 geladen / -1 Fehler
     "Map_click_dir":    {"d0"},

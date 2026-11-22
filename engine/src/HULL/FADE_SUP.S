@@ -63,6 +63,7 @@ Set_fade:
 	bra.b	sf_sammeln
 sf_neue_liste:
 	move.l	a0,Letzte_RL
+	addq.w	#1,Frame_stamp		; Letzte_RL changed (LIBRARY.S)
 
 	; ---- Plaetze im Bereich sammeln: Bit in d7, Palette nach Sf_pal ----
 sf_sammeln:

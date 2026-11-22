@@ -352,15 +352,49 @@ rs_out:
 ; Raster_vbl -- haengt in der VBL-Warteschlange und macht je Bild scharf.
 ; ***************************************************************************
 Raster_vbl:
+	IFD	FRAME_CLOCK
+	; Measuring build: the whole VBL (raster, pointer, music, Thalion's
+	; VblQ) is section 21 of the frame clock (FRAME_CLOCK.S); by hand, as
+	; FC_DIRECT is defined only later (D3_FRAME.S).
+	; Since 2026-11-20 its raster part is section 28 inside it (the
+	; pointer 29, Thalion's VblQ 30 and the music 31 are bound or stamp
+	; themselves; FRAME_CLOCK.S).
+	tst.b	fc_bound
+	beq.s	rv_plain
+	jsr	fc_in
+	dc.w	21
+	jsr	fc_in
+	dc.w	28
+	bsr.s	rv_raster
+	jsr	fc_out
+	jsr	Bibliothek_vbl
+	jsr	fc_out
+	rts
+	; The landing places of the frame clock for the library's entries that
+	; are a bare bra.w (Put_unmasked_icon, Put_masked_icon): Clock_bind
+	; points their bra.w here, within its reach (FRAME_CLOCK.S, fc_pads).
+fc_pad_23:
+	jmp	fc_wrap_23
+fc_pad_24:
+	jmp	fc_wrap_24
+rv_plain:
+	bsr.s	rv_raster
+	jmp	Bibliothek_vbl
+rv_raster:
+	ENDC
 	IFD	ZIEL_ST
-	bsr	St_raster_vbl		; ST_LIB.S: erster Bereich, Timer B scharf
+	jsr	St_raster_vbl		; ST_LIB.S: the first area, Timer B armed (jsr: out of bsr range)
 	ELSE
 	IFD	RASTERPRUEF
 	bsr	Raster_pruefschieben
 	ENDC
 	bsr	Raster_start
 	ENDC
+	IFD	FRAME_CLOCK
+	rts
+	ELSE
 	jmp	Bibliothek_vbl		; LIBRARY.S: VBL_counter, Thalions VblQ
+	ENDC
 
 	IFD	RASTERPRUEF
 ; ***************************************************************************

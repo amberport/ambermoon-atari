@@ -87,11 +87,16 @@ relaxed for it, and the deviation is documented
   `St_from_file` before `St_bauen` fills an entry from the file, for the
   palette exactly as it is. `srp_hand` scales the file values with the
   faded colours of the group, so fades and light levels stay right. A 3D
-  map entered in the dark is not looked up through `Backup_pal`: the
-  groups of the bright palette put dimmed and undimmed colours into one
-  register (Hatari, Grandfather's cellar: brown floor instead of black);
-  `St_bauen` groups the dimmed palette, as before. Without the
-  file, or for a palette not in it, `St_bauen` as before.
+  map entered in the dark is looked up through its bright form, Thalion's
+  `Backup_pal` (colours 0–15 undimmed) with `Current_pal` 16–31
+  (`sff_hell_suchen`, T161), so it gets the file's groups and hand lines
+  like a map entered at full light and dimmed later. Until 2026-11-22
+  `St_bauen` grouped the dimmed palette instead, because the brown floor
+  this way gave in Grandfather's cellar (Hatari, 2026-10-17) was taken
+  for wrong; the Amiga shows a darker brown ceiling and a lighter brown
+  floor (user, 2026-11-22), and the dimmed grouping put both into one
+  near-black register. Without the file, or for a palette not in it,
+  `St_bauen` as before.
 - **Proof so far (Hatari, STE with EmuTOS, 2026-10-17):** the file is
   loaded whole (65 entries). With the save games "Anfang" (Grandfather's
   house, 2D) and "Keller" (3D, dark) the picture at VBL 3000 is the same

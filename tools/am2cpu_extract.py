@@ -180,8 +180,13 @@ PIECES = [
 # hotspot (x, y as words) and a picture 16x16 in three planes, line by line
 # (three words per line).  Colour = 24 + picture value, 0 is transparent.  The
 # 13 pictures from the earlier Amiga memory dumps match point for point
-# (2026-09-28).  Names as in Thalion's source; None = only the library uses
-# the record (file access, memory).
+# (2026-09-28).  Names as in Thalion's source.  Two records only the library
+# uses; Thalion's names for them are unknown, the two below are ours
+# (OUR_POINTERS): the disk while a file is read or written (8 places in the
+# load and save routines, 1.20 0:$250F2 ...), the memory chip while the memory
+# list makes room (5 places in the allocation routines, 1.20 0:$241B8 ...).
+# Since 2026-11-17 the library shows them as AM2_CPU does (finding 279,
+# Busy_pointer in HULL/AREAS.S).
 POINTER_HUNK, POINTER_START, POINTER_RECORD = 4, 0x5028, 100
 POINTERS = [
     "Default_Mptr",
@@ -189,9 +194,10 @@ POINTERS = [
     "Upleft_2D_Mptr", "Upright_2D_Mptr", "Downleft_2D_Mptr", "Downright_2D_Mptr",
     "Forward_3D_Mptr", "Back_3D_Mptr", "Left_3D_Mptr", "Right_3D_Mptr",
     "Turnleft_3D_Mptr", "Turnright_3D_Mptr", "Turn180_left_Mptr", "Turn180_right_Mptr",
-    "Zzz_Mptr", "Eye_Mptr", "Mouth_Mptr", None, "Gold_Mptr", "Food_Mptr",
-    "Pick_Mptr", "Hand_Mptr", "EyeMouth_Mptr", "Click_Mptr", None,
+    "Zzz_Mptr", "Eye_Mptr", "Mouth_Mptr", "Disk_Mptr", "Gold_Mptr", "Food_Mptr",
+    "Pick_Mptr", "Hand_Mptr", "EyeMouth_Mptr", "Click_Mptr", "Memory_Mptr",
 ]
+OUR_POINTERS = {"Disk_Mptr", "Memory_Mptr"}
 
 # Mousetab_2D and Mousetab_3D (MAP/MAP.S), 18 longwords in hunk 4.
 MOUSETAB = (0x3C44, ["Upleft_2D_Mptr", "Up_2D_Mptr", "Upright_2D_Mptr",
@@ -218,6 +224,8 @@ REFERENCES = [
     (0, 0x495E, "Gold_Mptr", "INVENTOR.S: move.l #Gold_Mptr,Mouse_ptr(a0)"),
     (0, 0x4A6C, "Food_Mptr", "INVENTOR.S: move.l #Food_Mptr,Mouse_ptr(a0)"),
     (0, 0xBEA0, "Zzz_Mptr", "MINIMAP.S: Push Mptr,Zzz_Mptr"),
+    (0, 0x250F2, "Disk_Mptr", "library Load_subfile: lea ...,a0 / jsr Push_Mptr"),
+    (0, 0x241B8, "Memory_Mptr", "library memory routines: lea ...,a0 / jsr Push_Mptr"),
     (0, 0xDCBA, "Ouch", "2D_MAP.S Display_2D_map: lea Ouch,a0"),
     (0, 0x04A2, "Travel_speed", "MAIN.S: lea Travel_speed,a0 / move.b 0(a0,d0.w),d0"),
     (0, 0xCDFE, "World_move_delay", "MAP.S: lea World_move_delay,a0 ... beq.s"),

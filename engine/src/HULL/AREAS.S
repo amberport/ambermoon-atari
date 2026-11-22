@@ -212,6 +212,76 @@ Change_Mptr:
 	rts
 
 ; ***************************************************************************
+; Disk_pointer, Memory_pointer, Busy_pointer_end -- the library's own
+; pointers while it works (finding 279).
+;   All registers and the flags are preserved.
+;
+; AM2_CPU shows the disk while a file is read or written (8 places in its
+; load and save routines, each "lea <disk>,a0 / jsr Push_Mptr" after the
+; memory check, Pop_Mptr after the read), and the memory chip while the
+; memory list makes room (5 places in its allocation routines).  The records
+; are Thalion's (Disk_Mptr, Memory_Mptr: build/am2cpu_daten.i, names ours).
+; We take the same stack: a module or requester opened meanwhile (the disk
+; error requester) pushes its own pointer on top and takes it down again.
+;
+; **Pop only what was pushed.**  Push_Mptr does nothing on a full stack, and
+; before Restart_game has laid Default_Mptr on it there is nothing to go
+; back to; Pop_Mptr would then take a module's pointer down, or read entry
+; 0.  So each call leaves one bit in busy_bits (newest at bit 0): 1 = pushed.
+; Busy_pointer_end takes the bit and pops only on 1.  Calls nest (Eintrag_lesen
+; -> Datei_lesen, a read that runs short of memory).  A way out that does not
+; come back (Out_of_memory, the load error screen) leaves its bits; Restart_game
+; clears them with the pointer stack (MAIN.S).
+; ***************************************************************************
+Disk_pointer:
+	move.l	a0,-(sp)
+	lea	Disk_Mptr,a0
+	bsr.b	Busy_pointer
+	move.l	(sp)+,a0
+	rts
+
+Memory_pointer:
+	move.l	a0,-(sp)
+	lea	Memory_Mptr,a0
+	bsr.b	Busy_pointer
+	move.l	(sp)+,a0
+	rts
+
+; a0 = pointer record
+Busy_pointer:
+	move.w	sr,-(sp)
+	movem.l	d0-d1/a5,-(sp)
+	lea	vars,a5
+	move.w	busy_bits,d0
+	add.w	d0,d0			; a new bit, 0 for now
+	move.w	v_mpsp(a5),d1
+	beq.b	bp_merken		; no module pointer yet: nothing to go back to
+	tst.b	Schirme_an
+	beq.b	bp_merken
+	bsr	Push_Mptr
+	cmp.w	v_mpsp(a5),d1
+	beq.b	bp_merken		; stack full: not pushed
+	addq.w	#1,d0
+bp_merken:
+	move.w	d0,busy_bits
+	movem.l	(sp)+,d0-d1/a5
+	move.w	(sp)+,sr
+	rts
+
+Busy_pointer_end:
+	move.w	sr,-(sp)
+	lsr.w	busy_bits		; the newest bit into C
+	bcc.b	bpe_out
+	bsr	Pop_Mptr
+bpe_out:
+	move.w	(sp)+,sr
+	rts
+
+	SECTION	Fast_BSS,bss
+busy_bits:	ds.w	1		; Busy_pointer: 1 = pushed, newest at bit 0
+	SECTION	Program,code
+
+; ***************************************************************************
 ; Set_mouse_ptr -- einen Zeigersatz Thalions zum laufenden Zeiger machen.
 ;
 ;   IN : a0 = Satz (Hotspot x, y; 16 Zeilen zu drei Ebenenworten)
@@ -245,6 +315,7 @@ Set_mouse_ptr:
 	lea	zg_bild,a1
 	lea	zg_maske,a2
 	jsr	Pointer_convert		; FALCON_LIB.S, ST_LIB.S
+	clr.w	zg_vfertig		; positions made on first use (LIBRARY.S, 282)
 	move.l	#zg_bild,p_mptr(a5)
 	move.l	#zg_maske,p_mmsk(a5)
 smp_out:

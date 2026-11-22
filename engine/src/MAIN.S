@@ -26,10 +26,22 @@ start:
 	; oder '1' (Neue Quest).  Sie geht nach Thalions Intro_menu_choice,
 	; wie im Original von Ambermoon_intro an AM2_CPU; unser Startmenue
 	; entfaellt dann.  Alles andere, auch eine leere Zeile: Startmenue.
+	; Any line of one character comes from AMBER.TOS (user, 2026-11-21):
+	; the loader showed the start page before the fantasy intro, so we
+	; only write START.TXT (Start_page_quiet).  'P' is that showing: the
+	; start page alone, then back to the loader; '-' is the loader's line
+	; without a choice (our start menu).
 	cmp.b	#1,$80(a0)
 	bne.b	.keine_wahl
+	st	Start_page_quiet	; START_PAGE.S
 	moveq	#0,d0
 	move.b	$81(a0),d0
+	cmp.b	#'P',d0
+	bne.b	.wahl
+	sf	Start_page_quiet
+	st	Start_page_only
+	bra.b	.keine_wahl
+.wahl:
 	sub.b	#'0',d0
 	cmp.b	#1,d0
 	bhi.b	.keine_wahl
@@ -74,6 +86,8 @@ start:
 	; The start page (T43): build, game files, program address, settings;
 	; also into AMBFILES\START.TXT; 5 s or a key (START_PAGE.S).
 	jsr	Start_page
+	tst.b	Start_page_only		; AMBER.TOS showed only the page: back
+	bne	quit
 	lea	Zeichensatz,a0		; fuer Put_text_line (WORDS_SUP.S)
 	move.l	a0,p_font(a5)
 	bsr	Load_objects		; Objects.amb -> Object_data
@@ -192,6 +206,7 @@ Restart_game:
 	bsr	Kill_all_memory
 	jsr	Reset_PA_stack
 	clr.w	v_mpsp(a5)		; Zeigerstapel leeren
+	clr.w	busy_bits		; and what a way out left of the disk/chip (AREAS.S, 279)
 	sf	zeiger_sperre		; wer hierher sprang, gab sie nicht frei (269)
 	move.l	#ca_bottom,CA_Sp	; Clip-Stapel: nur das Vollbild
 	jsr	Reset_module_stack
@@ -426,18 +441,17 @@ Absturz_pruefen:
 ; das Ziel aller Zeichenroutinen, zeigt auf ihn.  Update_screen und
 ; Switch_screens tauschen die beiden (LIBRARY.S).
 ;
-; Beide liegen in einem Block im ST-RAM (Mxalloc Modus 0): der Bildspeicher
+; Beide liegen in einem Block im ST-RAM (Mxalloc Modus 0, TOS 1.0x Malloc,
+; Erkenntnis 277): der Bildspeicher
 ; des Falcon muss dort liegen.  Jeder Schirm hat oben und unten SCHIRM_RAND
 ; schwarze Zeilen, in die das Bildschuetteln hineinschiebt; die Schirme
 ; beginnen auf einer 256-Byte-Grenze.  Der ganze Block wird geloescht.
 ; Zurueck: d0 = 0 gut, -1 kein Speicher.
 ; ***************************************************************************
 Bildpuffer_anlegen:
-	move.w	#0,-(sp)		; Modus 0 = ST-RAM
-	move.l	#2*SCHIRM_BLOCK+256,-(sp)
-	move.w	#Mxalloc,-(sp)
-	Gemdos
-	addq.l	#8,sp
+	move.l	#2*SCHIRM_BLOCK+256,d0
+	moveq	#0,d1			; mode 0 = ST-RAM (Malloc on TOS 1.0x, 277)
+	jsr	Mxalloc_or_Malloc
 	tst.l	d0
 	beq.b	.nichts
 	move.l	d0,p_scrr(a5)		; unausgerichtet, zum Freigeben
@@ -521,6 +535,7 @@ m_wrong3:	dc.b	13,10,13,10,"Build again from these game files,",13,10
 Return_value:	ds.l	1
 Tos_rette:	ds.l	5		; d1-d2/a0-a2 ueber einen TOS-Aufruf (FALCON_OFF.S, 270)
 Wahl_vom_lader:	ds.b	1		; die Befehlszeile trug '0' oder '1'
+Start_page_only:	ds.b	1	; the line was 'P': the start page, then quit
 Im_notausgang:	ds.b	1		; gesetzt: Abbau aus etv_term, kein GEMDOS
 	even
 alter_term:	ds.l	1		; etv_term vor uns (Notausgang)

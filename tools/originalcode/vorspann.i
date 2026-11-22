@@ -321,49 +321,114 @@ Screen_width	equ	320
 ; bytes (the low byte came with the STE).  8*160 = 1280 = 5*256, so
 ; Schirm_vorn and the second screen start on a 256 byte boundary.
 ;
-; MACHINE_NAME -- the title line of the start page (START_PAGE.S).
+; MACHINE_NAME -- the machine on the start page, "Machine: ..." under the
+; build line (START_PAGE.S).
 ; MACHINE_PLAIN_ST -- 1: the setting PLAIN_ST counts here (ST.S), so the
 ; start page shows it.
+; MACHINE_YM_ONLY -- 1: the build plays only YM (MUSIK_SUP.S), so the start
+; page shows every MUSIC= but OFF as YM.
 ;
 ; The hooks of the memory list (HULL/MEMORY.S).  The ST keeps recoloured
-; copies of Thalion's 3D graphics (E12, ST_LIB.S); the Falcon has none,
-; so its hooks are empty and cost nothing:
+; copies of Thalion's 3D graphics (E12, ST_LIB.S); the 3D renderer keeps
+; forms of its own of Thalion's walls and objects on both machines (E33,
+; D3_TEX.S, Falcon Tempo's wish of 2026-11-18, main's OK; the lines came
+; with the merge of falcon-tempo):
 ;   MEM_ADDRESS     d0.b = handle, a0 = its entry in memtab: d0.l = the
 ;                   address to hand out (the ST: the copy, if there is one).
-;   MEM_FREE_HOOK   d0.b = handle: a copy of it goes.
-;   MEM_KILL_HOOK   all copies go (Kill_unclaimed_memory).
+;   MEM_FREE_HOOK   d0.b = handle: a copy of it goes, and the renderer's
+;                   form of it (D3_tex_free).
+;   MEM_KILL_HOOK   all copies and forms go (Kill_unclaimed_memory); in
+;                   Kill_all_memory all the machine's own memory goes (the
+;                   ST: copies, parks, the central cache's pieces).
+;   MEM_FULL_HOOK   d2.l = the length Speicher_holen could not get, after
+;                   every kept block went back: give memory of your own back
+;                   to TOS.  d0.l = 0 if nothing was given back (then the
+;                   request fails), else Speicher_holen tries again.  It must
+;                   not call the memory list itself.  The ST gives back its
+;                   oldest E12 park, then the last 64K piece of its central
+;                   cache (St_speicher_abgeben, ST_LIB.S, E43), and it
+;                   calls the renderer's D3_tex_give itself, in the order
+;                   it chooses (ST's answer to E33); the Falcon the
+;                   renderer's forms (D3_tex_give).
+;   MEM_OLD_HOOK    d0.l = the stamp (mem_uhr) of the machine's oldest
+;                   revisit item, 0: none.  Mem_alt_weg compares it with
+;                   the oldest kept file block (E44).
+;   MEM_OLD_GO_HOOK that oldest item of the machine goes back to TOS.
+;                   Neither calls the memory list.  The Falcon has no
+;                   revisit items of its own: 0 and nothing.  The ST: its
+;                   oldest park (St_alt_alter, St_alt_weg in ST_LIB.S, E44).
 ; Each keeps every register except the stated d0.
+;
+; POINTER_PER_LINE -- 1: the machine's Zeiger_bild sets the pointer image
+; anew for each place (the ST: each line through the colour set of its
+; range, ST_LIB.S), so Zeiger_in_puffer shifts it per call; 0: the image
+; changes only with Set_mouse_ptr and is preshifted per position on its
+; first use (LIBRARY.S Zeiger_position, findings 280, 282).
+;
+; MEM_RESERVE -- the free memory the revisit items leave (E44, user
+; 2026-11-19): freed file blocks stay in memory for a later load of the same
+; entry (HULL/MEMORY.S, as AM2_CPU keeps them) while the largest free block
+; of ST-RAM stays at least this large; below it the oldest revisit item goes,
+; kept block or the machine's own (Mem_alt_weg).  The ST's parks and central
+; cache take their reserve from it (ST_LIB.S).
 ;---------------------------------------------------------------------------
 	IFD	ZIEL_ST
 Schirm_ebenen	equ	4
 SCHIRM_RAND	equ	8
 MACHINE_NAME	macro
-	dc.b	"Ambermoon ST"
+	dc.b	"ST(E)"
 	endm
 MACHINE_PLAIN_ST equ	1
+MACHINE_YM_ONLY	equ	1
 MEM_ADDRESS	macro
 	jsr	St_abschrift_zeiger
 	endm
 MEM_FREE_HOOK	macro
 	jsr	St_abschrift_weg
+	jsr	D3_tex_free		; the renderer's form (D3_TEX.S, E33)
 	endm
 MEM_KILL_HOOK	macro
 	jsr	St_abschrift_alle_weg
+	jsr	D3_tex_kill
 	endm
+MEM_FULL_HOOK	macro
+	jsr	St_speicher_abgeben	; an E12 park, then a 64K piece (ST_LIB.S)
+	endm
+MEM_OLD_HOOK	macro
+	jsr	St_alt_alter		; the oldest park's stamp (ST_LIB.S, E44)
+	endm
+MEM_OLD_GO_HOOK	macro
+	jsr	St_alt_weg		; that park goes back to TOS
+	endm
+MEM_RESERVE	equ	576*1024	; the ST's TEX_RESERVE of 2026-11-19
+POINTER_PER_LINE equ	1
 	ELSE
 Schirm_ebenen	equ	8
 SCHIRM_RAND	equ	4
 MACHINE_NAME	macro
-	dc.b	"Ambermoon Falcon"
+	dc.b	"Falcon"
 	endm
 MACHINE_PLAIN_ST equ	0
+MACHINE_YM_ONLY	equ	0
 MEM_ADDRESS	macro
 	move.l	MEM_ADR(a0),d0
 	endm
 MEM_FREE_HOOK	macro
+	jsr	D3_tex_free		; the renderer's form (D3_TEX.S, E33)
 	endm
 MEM_KILL_HOOK	macro
+	jsr	D3_tex_kill
 	endm
+MEM_FULL_HOOK	macro
+	jsr	D3_tex_give		; the renderer's forms (D3_TEX.S, E33)
+	endm
+MEM_OLD_HOOK	macro
+	moveq	#0,d0
+	endm
+MEM_OLD_GO_HOOK	macro
+	endm
+POINTER_PER_LINE equ	0
+MEM_RESERVE	equ	256*1024
 	ENDC
 Bytes_per_line	equ	Screen_width*Schirm_ebenen/8
 

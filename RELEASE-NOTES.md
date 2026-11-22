@@ -1,5 +1,27 @@
 # Release notes
 
+## 0.9.5
+
+### ST/STE
+
+- **Sky gradient in the 3D cities:** the sky above the horizon is drawn in eight raster bars instead of one colour. Newlake at dusk is no longer violet.
+- **Faster 3D:** up to a third less time per picture close in front of a wall, about 15 % less when walking through the crypt (Hatari, STE at 8 MHz).
+- **Faster 2D maps**, a little.
+- **The "drugged" effect** shows its colours.
+- **Palettes fine-tuned** in the inventory and in the dungeons.
+- **Intro:** the start menu now fades in and highlights its entries correctly.
+
+### Both machines
+
+- **Caches:** loaded files stay in memory while there is room, so a second visit to a map or a house loads faster.
+- **Busy pointer:** a disk while the game loads or saves, a memory chip while it frees memory.
+- **The start page comes first:** `AMBER.TOS` shows it before the fantasy intro, with the machine (Falcon or ST(E)). The same text is in `ATARI\AMBFILES\START.TXT`; please add it to bug reports.
+- **Tested:** the end of the game into the extro; combat except the party's own spells; the game on a Mega STE at 8 and 16 MHz.
+
+### Not in this release
+
+- **YM music for the intro and the extro.**
+
 ## 0.9
 
 ### Falcon030: the game is complete

@@ -34,7 +34,10 @@
 #   <palette> own <c> [<c> ...]  these colours (1..25) form a register of
 #                                their own, no other colour joins it; a
 #                                colour of the same value goes with them;
-#                                one line per register
+#                                one line per register.  The palettes of 3D
+#                                cities (5, 13, 14) get "own 9" by themselves:
+#                                the sky colour, which the ST steps with
+#                                Timer B (T157)
 #   <palette> ramp <n>           Thalion's UI ramp 26..31 takes at most n
 #                                registers (1..5, default 5); the rest go to
 #                                the map colours
@@ -66,14 +69,26 @@
 # 2026-11-06); since 2026-11-15 it is weighted, and own registers keep the
 # accents instead.  Own registers (user, 2026-11-15, set in the palette
 # editor): pal 1, 2, 3, 4, 6, 7, 12, 14, 15, 16, 17.
+# Main_pal (user, 2026-11-22, set in the palette editor): neutral greys,
+# the blue bottles in registers of their own.
 main method unweighted oklab
+main ramp 4
+main own 7
+main own 6
+main st 1 111
+main st 2 555
+main st 3 333
+main st 4 222
 pal 1 method weighted 1 oklab # Lyramion, maps 1-256
 pal 1 ramp 4
 pal 1 own 21
 pal 1 own 5 6
 pal 1 own 9 10 11
 pal 2 method weighted 1      # forest moon, maps 300-335
-pal 2 own 7 8 21
+pal 2 ramp 4
+pal 2 own 21
+pal 2 own 22
+pal 2 own 19 20
 pal 3 method weighted 1      # Morag, maps 513-528
 pal 3 own 22 23
 pal 3 own 10 11

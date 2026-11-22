@@ -499,12 +499,15 @@ def anhang_c():
     for name, hunk, versatz, laenge, beleg in aus.PIECES:
         zeilen.append(f"| `{name}` | {hunk}:${versatz:04X} | {laenge} | "
                       f"{beleg} |\n")
-    zeiger = [z for z in aus.POINTERS if z]
+    zeiger = [z for z in aus.POINTERS if z and z not in aus.OUR_POINTERS]
+    eigene = [z for z in aus.POINTERS if z in aus.OUR_POINTERS]
     zeilen.append(
         f"\n**Mouse pointers:** {len(aus.POINTERS)} records of "
         f"{aus.POINTER_RECORD} bytes from {aus.POINTER_HUNK}:"
         f"${aus.POINTER_START:04X}, {len(zeiger)} of them under Thalion's "
-        f"names: " + ", ".join(f"`{z}`" for z in zeiger) + ".\n\n")
+        f"names: " + ", ".join(f"`{z}`" for z in zeiger) + "; two only "
+        "the library uses, under our names: " +
+        ", ".join(f"`{z}`" for z in eigene) + ".\n\n")
     listen = [m for m in aus.MESSAGE_LISTS if m]
     zeilen.append(
         f"**Message lists:** {len(listen)} pointer lists (hunk 4) whose "

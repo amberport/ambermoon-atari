@@ -1,6 +1,6 @@
 # Screenshots
 
-The same moments on both machines, Falcon030 on the left, ST/STE on the right. The Falcon030 shows Thalion's 32 colours per screen area; the ST/STE shows 16 per screen area, reduced live through the palette. The pictures come from the emulator Hatari, at the native resolution: the Lyramionic Isles, Spannenberg and the pairs from the forest on with the English game files 1.07, the others with the German 1.20.
+The same moments on both machines, Falcon030 on the left, ST/STE on the right. The Falcon030 shows Thalion's 32 colours per screen area; the ST/STE shows 16 per screen area, reduced live through the palette. The pictures come from the emulator Hatari, at the native resolution: the Lyramionic Isles, Spannenberg, Grandfather's cellar, Kire's Moon, Dor Kiredon and the pairs from the forest on with the English game files 1.07, the others with the German 1.20.
 
 **The fantasy intro: the fairy and the Fantasy logo**
 
@@ -39,9 +39,25 @@ The same moments on both machines, Falcon030 on the left, ST/STE on the right. T
 
 **The city of Spannenberg (3D)**
 
+ST/STE: the sky in eight raster bars, the floor in one colour (Thalion draws the textured floor from the 68020 on).
+
 <p>
   <img src="docs/screenshots/falcon-spannenberg.png" width="49%" alt="Falcon030: The city of Spannenberg (3D)">
   <img src="docs/screenshots/st-spannenberg.png" width="49%" alt="ST/STE: The city of Spannenberg (3D)">
+</p>
+
+**Kire's Moon, before Dor Kiredon (2D)**
+
+<p>
+  <img src="docs/screenshots/falcon-kires-moon.png" width="49%" alt="Falcon030: Kire's Moon, before Dor Kiredon (2D)">
+  <img src="docs/screenshots/st-kires-moon.png" width="49%" alt="ST/STE: Kire's Moon, before Dor Kiredon (2D)">
+</p>
+
+**Dor Kiredon on Kire's Moon (3D)**
+
+<p>
+  <img src="docs/screenshots/falcon-kiredon.png" width="49%" alt="Falcon030: Dor Kiredon on Kire's Moon (3D)">
+  <img src="docs/screenshots/st-kiredon.png" width="49%" alt="ST/STE: Dor Kiredon on Kire's Moon (3D)">
 </p>
 
 **The house of the trainers (2D)**

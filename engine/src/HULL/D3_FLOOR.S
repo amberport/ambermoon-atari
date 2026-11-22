@@ -1,18 +1,17 @@
 ; ***************************************************************************
-; D3_FLOOR.S -- the texel loop of floor and ceiling (Draw_floor/Draw_ceiling).
+; D3_FLOOR.S -- floor and ceiling (Draw_floor/Draw_ceiling).
 ; Unit "bibliothek" (engine.s).
 ;
-; DEVIATION (goal 1), docs/17-deviations.md D9: our loop instead of Thalion's
-; texel loop in Draw_floor.  The picture stays the same, point for point
-; (FLOORCHECK below proves it frame by frame).
+; DEVIATION (goal 1), docs/17-deviations.md D9: our Draw_floor and
+; Draw_ceiling instead of Thalion's (AM2_CPU), with our texel loop.  The
+; picture stays the same, point for point (D3CHECK, D3_FRAME.S, proves it
+; frame by frame).
 ;
-; **What stays Thalion's:** Draw_ceiling/Draw_floor from AM2_CPU up to the
-; line table: lines, angles, the four corner vectors, per line u and v at the
-; left and right edge (Am2cpu_2_00BE4, 16 bytes a line).  The build turns the
-; first instruction of the texel loop, "movea.l MPB_ptr,a3", into
-; "jmp Floor_texels" (am2cpu_code.py, EINGRIFFE), the same length.  Thalion's
-; texel loop (Floor_texels_thalion) stays in the program, for the check and
-; as the way back: VASM_EXTRA="-DFLOOR_THALION=1" takes it.
+; **What stays Thalion's:** up to the line table ours does what Thalion's
+; does, instruction for instruction: lines, angles, the four corner vectors,
+; per line u and v at the left and right edge (Am2cpu_2_00BE4, 16 bytes a
+; line).  Thalion's routines stay in the program unchanged
+; (Draw_ceiling_thalion, Draw_floor_thalion: D3_thalion, D3CHECK).
 ;
 ; **Why:** floor and ceiling are about 4 of 9 VBL of a 3D frame on the Falcon
 ; (finding 201).  Thalion's loop writes every texel as a byte into a line of
@@ -41,20 +40,20 @@
 ;
 ; **Hidden groups (E16 step 3, 2026-11-15).**  Thalion's M3_DisUpd draws
 ; floor and ceiling before Draw_dungeon knows the walls, and the walls then
-; paint over a good part of the floor's groups (a fifth to a third in the
-; views of the Hatari run, docs/02 A7).  So the surface waits
+; paint over a good part of the floor's groups.  Whole groups under a wall
+; are a fifth to a third in the views of the Hatari run (docs/02 A7); the
+; walls paint over more, groups only partly covered are still drawn.  So the
+; surface waits
 ; in a slot (Floor_defer) until the first drawing call of Draw_faces' pass 2:
-; the build turns one instruction near the head of put_dpoly and of
-; draw_zoomshape into "jmp Floor_hook_wall"/"jmp Floor_hook_zoom"
-; (am2cpu_code.py, EINGRIFFE).  There fl_cover runs put_dpoly's head for each
+; our put_dpoly and draw_zoomshape call Floor_wall/Floor_zoom while a
+; surface waits.  There fl_cover runs put_dpoly's head for each
 ; opaque wall pass 2 will draw and finds the groups they cover; the surfaces
 ; are drawn without those, which only step on.  The picture stays the same:
 ; everything skipped is painted over by a wall afterwards.  A frame whose
 ; pass 2 draws nothing gets its surfaces at Show_MOVEP_screen (Floor_flush).
-; Check: FLOORSKIPCHECK (end of the file).  FLOORCHECK and FLOOR_THALION draw
-; at once and whole, as before step 3.
+; Check: D3CHECK, which compares the finished frame with Thalion's.
 ;
-; IN (from Draw_floor, via jmp): the 60 bytes of Thalion's movem.l d0-a6 on
+; IN (Floor_texels, from the head of Draw_floor): the 60 bytes of movem.l d0-a6 on
 ;   the stack, then its return.  Am2cpu_9_0E6C0 = first line, Am2cpu_9_0E6C2
 ;   = last line, Am2cpu_2_00BE4 = line table, Floor_source_gfx = texture
 ;   (256x256 bytes), MOVEP_ptr = buffer.
@@ -111,29 +110,195 @@ fl_fkeys:	ds.w	FL_GROUPS	; floor: group hidden if line <= key
 fl_ckeys:	ds.w	FL_GROUPS	; ceiling: hidden if -line <= key
 fl_pending:	ds.b	1		; bit 0 the floor waits, bit 1 the ceiling
 	even
+fl_caller:	ds.l	1		; sp at our put_dpoly/draw_zoomshape (Floor_wall)
 
 	SECTION	Program,code
 
-; ---------------------------------------------------------------------------
-; Floor_texels -- from Thalion's Draw_floor, in place of its texel loop.
-; ---------------------------------------------------------------------------
-Floor_texels:
-	IFD	FLOOR_THALION
-	movea.l	MPB_ptr,a3		; Thalion's instruction under the jmp
-	jmp	Floor_texels_thalion
-	ELSE
-	IFD	FLOORCHECK
-	bsr	Floor_check		; at once and whole, as before step 3
-	ELSE
-	bsr.b	Floor_defer
+; ***************************************************************************
+; Draw_ceiling, Draw_floor -- the textured ceiling and floor into the 3D
+;   buffer, in place of Thalion's (AM2_CPU; Thalion's piece is
+;   Draw_ceiling_thalion with the entry Draw_floor_thalion, am2cpu_3d.py).
+;   Called from Thalion's M3_DisUpd (3D_MAP.S), only with CPU_68020_plus.
+;
+; Thalion's head, instruction for instruction (AM2_CPU 0:$2A70A of 1.20):
+; the surface's lines, then per line the start and the step of the texture
+; (two divs.l of the 68020, as dc.w, so that the 68000 build assembles it;
+; the ST never calls it).  Then ours: Floor_texels keeps the surface for
+; later (Floor_defer), Thalion's texel loop stays the way back.
+; Thalion's rasterers save no registers; these save all (movem, as Thalion).
+; ***************************************************************************
+Draw_ceiling:
+	D3_ENTRY			; the frame start (D3_FRAME.S)
+	IFD	FRAME_CLOCK		; measuring build: section 15 (FRAME_CLOCK.S)
+	FC_DIRECT	15,dce_timed
+dce_timed:
 	ENDC
-	movem.l	(sp)+,d0-a6		; Thalion's end
-	rts
+	IFD	D3_WAYS			; Thalion's way (D3_FRAME.S)
+	tst.b	D3_thalion
+	beq.s	dce_ours
+	IFD	D3CHECK
+	addq.l	#1,d3c_ways+8
 	ENDC
+	jmp	Draw_ceiling_thalion
+dce_ours:
+	ENDC
+	movem.l	d0-d7/a0-a6,-(sp)
+	st	Am2cpu_9_0E6B4		; the ceiling
+	move.w	#170,d0
+	sub.w	head_height,d0
+	move.w	d0,Am2cpu_9_0E6BE
+	ext.l	d0
+	asl.l	#8,d0
+	divs.w	#16256,d0
+	neg.w	d0
+	add.w	scry,d0
+	move.w	#0,Am2cpu_9_0E6C0
+	move.w	d0,Am2cpu_9_0E6C2
+	move.w	d0,cls_top
+	move.w	Am2cpu_9_0E6C0,d6
+	move.w	Am2cpu_9_0E6C2,d7
+	sub.w	d6,d7
+	sub.w	scry,d6
+	add.w	Am2cpu_9_0E6BE,d6
+	move.w	d6,Am2cpu_9_0E6C4
+	move.w	#1,Am2cpu_9_0E6C6
+	bra	df_lines
+
+Draw_floor:
+	D3_ENTRY			; the frame start (D3_FRAME.S)
+	IFD	FRAME_CLOCK		; measuring build: section 14 (FRAME_CLOCK.S)
+	FC_DIRECT	14,dfl_timed
+dfl_timed:
+	ENDC
+	IFD	D3_WAYS			; Thalion's way (D3_FRAME.S)
+	tst.b	D3_thalion
+	beq.s	dfl_ours
+	IFD	D3CHECK
+	addq.l	#1,d3c_ways+8
+	ENDC
+	jmp	Draw_floor_thalion
+dfl_ours:
+	ENDC
+	movem.l	d0-d7/a0-a6,-(sp)
+	sf	Am2cpu_9_0E6B4		; the floor
+	move.w	head_height,d0
+	add.w	#170,d0
+	move.w	d0,Am2cpu_9_0E6BE
+	ext.l	d0
+	asl.l	#8,d0
+	divs.w	#16256,d0
+	add.w	scry,d0
+	move.w	d0,Am2cpu_9_0E6C0
+	move.w	#143,Am2cpu_9_0E6C2
+	move.w	d0,cls_bottom
+	move.w	Am2cpu_9_0E6C0,d6
+	move.w	Am2cpu_9_0E6C2,d7
+	sub.w	d6,d7
+	sub.w	scry,d6
+	neg.w	d6
+	add.w	Am2cpu_9_0E6BE,d6
+	move.w	d6,Am2cpu_9_0E6C4
+	move.w	#-1,Am2cpu_9_0E6C6
+df_lines:
+	lea	Am2cpu_2_00BE4,a0	; the line table
+	lea	Am2cpu_2_00BC4,a4
+	and.w	#1023,Y_angle
+	move.w	Y_angle,d0
+	neg.w	d0
+	and.w	#1023,d0
+	move.w	#256,d1
+	add.w	d0,d1
+	and.w	#1023,d1
+	lea	Sinus_table,a2
+	movea.l	a2,a3
+	add.w	d0,d0
+	add.w	d1,d1
+	adda.w	d0,a2
+	adda.w	d1,a3
+	move.w	(a2),d1
+	ext.l	d1
+	neg.l	d1
+	asr.l	#6,d1
+	move.w	(a3),d2
+	ext.l	d2
+	neg.l	d2
+	asr.l	#6,d2
+	move.w	#-72,d0
+	move.w	d0,d3
+	muls.w	(a2),d3
+	neg.l	d3
+	asl.l	#2,d3
+	swap	d3
+	muls.w	(a3),d0
+	asl.l	#2,d0
+	swap	d0
+	movem.l	d0-d3,(a4)
+	move.w	#71,d0
+	move.w	d0,d3
+	muls.w	(a2),d3
+	neg.l	d3
+	asl.l	#2,d3
+	swap	d3
+	muls.w	(a3),d0
+	asl.l	#2,d0
+	swap	d0
+	movem.l	d0-d3,16(a4)
+df_line:
+	move.w	Am2cpu_9_0E6C4,d5
+	move.w	Am2cpu_9_0E6BE,d6
+	sub.w	d6,d5
+	bne.s	df_2
+	tst.b	Am2cpu_9_0E6B4		; the eye row: nothing to draw
+	bne.s	df_1
+	move.w	#144,cls_bottom
+	bra	df_end
+df_1:	move.w	#-1,cls_top
+	bra	df_end
+df_2:	ext.l	d5
+	moveq	#1,d4
+	movem.l	(a4),d0-d3
+df_3:	sub.w	d1,d0
+	muls.w	d6,d0
+	asl.l	#8,d0
+	dc.w	$4C45,$0800		; divs.l d5,d0 (68020)
+	asl.l	#8,d0
+	neg.l	d0
+	swap	d1
+	add.l	d1,d0
+	add.l	Floor_X,d0
+	asr.l	#1,d0
+	move.l	d0,(a0)+
+	move.w	d3,d0
+	sub.w	d2,d0
+	muls.w	d6,d0
+	asl.l	#8,d0
+	dc.w	$4C45,$0800		; divs.l d5,d0 (68020)
+	asl.l	#8,d0
+	neg.l	d0
+	swap	d2
+	add.l	d2,d0
+	sub.l	Floor_Z,d0
+	asr.l	#1,d0
+	move.l	d0,(a0)+
+	movem.l	16(a4),d0-d3
+	dbf	d4,df_3
+	move.w	Am2cpu_9_0E6C6,d0
+	add.w	d0,Am2cpu_9_0E6C4
+	dbf	d7,df_line
+	; on into the texel loop
 
 ; ---------------------------------------------------------------------------
-; Floor_defer -- keep the surface in its slot for later (Floor_hook_wall,
-;   Floor_hook_zoom, Floor_flush).  The floor lies below the eye row scry,
+; Floor_texels -- the texel loop of Draw_floor/Draw_ceiling: the surface
+;   kept for later (Floor_defer).
+; ---------------------------------------------------------------------------
+Floor_texels:
+	bsr.b	Floor_defer
+df_end:	movem.l	(sp)+,d0-a6		; Thalion's end
+	rts
+
+; ---------------------------------------------------------------------------
+; Floor_defer -- keep the surface in its slot for later (Floor_wall,
+;   Floor_zoom, Floor_flush).  The floor lies below the eye row scry,
 ;   the ceiling above it.  At once instead: a surface across scry, and the
 ;   ceiling when Thalion's Draw_horizon follows (it writes the lines above
 ;   scry, after the ceiling).  Thalion's fills of sky and floor colour in
@@ -162,7 +327,7 @@ fd_store:
 	; This slot still waits, a second surface of the same kind in one frame:
 	; what waits now and whole, in Thalion's order, then this one anew.
 	moveq	#0,d0
-	bsr	fl_draw_waiting
+	bsr	fl_draw_later
 	bra.s	Floor_defer
 fd_free:
 	or.b	d2,fl_pending
@@ -181,71 +346,64 @@ fd_copy:
 	rts
 
 ; ---------------------------------------------------------------------------
-; Floor_hook_wall -- in Thalion's put_dpoly, behind "move.w #128,$E92C", in
-;   place of "move.l a0,Am2cpu_9_0E930" (am2cpu_code.py, EINGRIFFE).  A
-;   surface waits: the walls of pass 2 give the cover, then the surfaces are
-;   drawn, then put_dpoly goes on as Thalion's, from its head.
-; Floor_hook_zoom -- the same in draw_zoomshape, in place of
-;   "move.w d1,Am2cpu_9_0E27A".
+; Floor_wall -- from our put_dpoly (D3_WALLS.S) while a surface waits, behind
+;   its "move.w #128,$E92C": the walls of pass 2 give the cover, then the
+;   surfaces are drawn, then put_dpoly goes on.
+; Floor_zoom -- the same from our draw_zoomshape (D3_ZOOM.S), behind its
+;   first instruction.
 ;
 ; Thalion's frames on the stack (3D_MAP.S, Draw_faces pass 2): Draw_faces
 ; pushes d7/a1/a4 (in that order, d7 lowest) and calls put_dpoly; for an
 ; object it pushes d7/a1 and calls make_3dzoom2, which pushes a4 and calls
-; draw_zoomshape.  A return address outside those routines: no cover, the
-; surfaces are drawn whole.  All registers are preserved.
+; draw_zoomshape.  fl_caller is the stack pointer at the entry of our
+; put_dpoly or draw_zoomshape, at that return address.  A return address
+; outside those routines: no cover, the surfaces are drawn whole.  All
+; registers are preserved.
 ; ---------------------------------------------------------------------------
-Floor_hook_wall:
-	tst.b	fl_pending
-	bne.s	fhw_cover
-fhw_on:	move.l	a0,Am2cpu_9_0E930	; the instruction under the jmp
-	jmp	put_dpoly_head
-fhw_cover:
+Floor_wall:
 	movem.l	d0-d7/a0-a6,-(sp)
+	movea.l	fl_caller,a2
 	moveq	#0,d0
-	move.l	60(sp),d1		; return into Draw_faces
+	move.l	(a2),d1			; put_dpoly's return into Draw_faces
 	cmp.l	#Draw_faces,d1
-	blo.s	fhw_draw
+	blo.s	fw_draw
 	cmp.l	#rotate_y,d1
-	bhs.s	fhw_draw
-	move.l	64(sp),d7		; Draw_faces' d7, a1, a4
-	movea.l	68(sp),a1
-	movea.l	72(sp),a4
+	bhs.s	fw_draw
+	move.l	4(a2),d7		; Draw_faces' d7, a1, a4
+	movea.l	8(a2),a1
+	movea.l	12(a2),a4
 	moveq	#1,d0			; the current call is a wall
 	bsr	fl_cover
 	moveq	#1,d0
-fhw_draw:
-	bsr	fl_draw_waiting
+fw_draw:
+	bsr	fl_draw_later
 	movem.l	(sp)+,d0-d7/a0-a6
-	bra.s	fhw_on
+	rts
 
-Floor_hook_zoom:
-	tst.b	fl_pending
-	bne.s	fhz_cover
-fhz_on:	move.w	d1,Am2cpu_9_0E27A	; the instruction under the jmp
-	jmp	draw_zoomshape_head
-fhz_cover:
+Floor_zoom:
 	movem.l	d0-d7/a0-a6,-(sp)
+	movea.l	fl_caller,a2
 	moveq	#0,d0
-	move.l	60(sp),d1		; return into make_3dzoom2
+	move.l	(a2),d1			; draw_zoomshape's return into make_3dzoom2
 	cmp.l	#make_3dzoom2,d1
-	blo.s	fhz_draw
+	blo.s	fz_draw
 	cmp.l	#check_vface,d1
-	bhs.s	fhz_draw
-	move.l	68(sp),d1		; its return into Draw_faces
+	bhs.s	fz_draw
+	move.l	8(a2),d1		; its return into Draw_faces
 	cmp.l	#Draw_faces,d1
-	blo.s	fhz_draw
+	blo.s	fz_draw
 	cmp.l	#rotate_y,d1
-	bhs.s	fhz_draw
-	movea.l	64(sp),a4		; make_3dzoom2's a4
-	move.l	72(sp),d7		; Draw_faces' d7, a1
-	movea.l	76(sp),a1
+	bhs.s	fz_draw
+	movea.l	4(a2),a4		; make_3dzoom2's a4
+	move.l	12(a2),d7		; Draw_faces' d7, a1
+	movea.l	16(a2),a1
 	moveq	#0,d0			; the current call is an object
 	bsr	fl_cover
 	moveq	#1,d0
-fhz_draw:
-	bsr	fl_draw_waiting
+fz_draw:
+	bsr	fl_draw_later
 	movem.l	(sp)+,d0-d7/a0-a6
-	bra.s	fhz_on
+	rts
 
 ; ---------------------------------------------------------------------------
 ; Floor_flush -- from Show_MOVEP_screen (D3_SUP.S): a surface still waits
@@ -257,18 +415,21 @@ Floor_flush:
 	beq.s	ff_out
 	movem.l	d0-d7/a0-a6,-(sp)
 	moveq	#0,d0
-	bsr.s	fl_draw_waiting
+	bsr	fl_draw_later
 	movem.l	(sp)+,d0-d7/a0-a6
 ff_out:
-	IFD	FLOORSKIPCHECK
-	bsr	fsk_count
-	ENDC
 	rts
 
 ; ---------------------------------------------------------------------------
 ; fl_draw_waiting -- draw the surfaces that wait.  d0.w <> 0: skip the groups
 ;   fl_cover found hidden; 0: whole.  All registers change.
 ; ---------------------------------------------------------------------------
+	IFD	FRAME_CLOCK		; measuring build: section 17 (FRAME_CLOCK.S)
+fl_draw_later:
+	FC_DIRECT	17,fl_draw_waiting
+	ELSE
+fl_draw_later	equ	fl_draw_waiting
+	ENDC
 fl_draw_waiting:
 	move.b	fl_pending,d1
 	sf	fl_pending
@@ -298,10 +459,6 @@ fdw_slot:
 	bne.s	fdw_keys
 	move.w	#-32768,d2		; whole: no group is hidden
 fdw_keys:
-	IFD	FLOORSKIPCHECK
-	cmp.w	#-32768,d2
-	bne	fsk_slot		; both ways, compared
-	ENDC
 fdw_set:
 	move.l	a2,fl_keyp
 	move.w	d2,fl_kmax
@@ -504,7 +661,7 @@ fck_4:	dbf	d5,fck_group
 
 ; ---------------------------------------------------------------------------
 ; Floor_lines -- the lines Am2cpu_9_0E6C0..Am2cpu_9_0E6C2 of the buffer, now
-;   and whole (FLOORCHECK, and surfaces that cannot wait).
+;   and whole (surfaces that cannot wait).
 ; fl_rows -- the lines of a surface.  IN: a0 texture, a6 line table, d6
 ;   first line, d7 last line; fl_keyp, fl_ky, fl_kstep, fl_kmax.
 ;   All registers change.
@@ -653,9 +810,6 @@ fll_hidden:
 	addx.l	d7,d0
 	move.w	fl_t8hi,d6
 	addx.w	d6,d4
-	IFD	FLOORSKIPCHECK
-	bsr	fsk_mark
-	ENDC
 	addq.l	#4,a5
 	addq.l	#2,a4
 	cmpa.l	a6,a5
@@ -686,293 +840,3 @@ fld_pos:
 	neg.l	d7
 fld_aus:
 	rts
-
-	IFD	FLOORCHECK
-; ***************************************************************************
-; FLOORCHECK -- all registers stay.  Every call draws the lines both ways and compares the whole
-; buffer: first ours, then Thalion's from the same buffer as before.  The
-; picture shown is Thalion's.  Before that, FLOORCHECK_RANDOM rounds of
-; invented line tables (all 144 lines, u and v anywhere) go through both.
-;   fchk_calls   calls of Draw_floor/Draw_ceiling that came here
-;   fchk_bad     of them with a difference
-;   fchk_longs   differing longwords, all calls
-;   fchk_rounds  invented rounds, fchk_rbad of them with a difference
-; ***************************************************************************
-	IFND	FLOORCHECK_RANDOM
-FLOORCHECK_RANDOM	= 2
-	ENDC
-FCHK_LONGS	equ	FL_ROWS*FL_ROW_BYTES/4
-
-	SECTION	Fast_DATA,data
-fchk_seed:	dc.l	$2545F491
-
-	SECTION	Fast_BSS,bss
-	cnop	0,4
-fchk_calls:	ds.l	1
-fchk_bad:	ds.l	1
-fchk_longs:	ds.l	1
-fchk_rounds:	ds.l	1
-fchk_rbad:	ds.l	1
-fchk_before:	ds.l	FCHK_LONGS
-fchk_ours:	ds.l	FCHK_LONGS
-fchk_table:	ds.l	FL_ROWS*4
-fchk_first:	ds.w	1
-fchk_last:	ds.w	1
-
-	SECTION	Program,code
-
-Floor_check:
-	movem.l	d0-d7/a0-a6,-(sp)
-	movea.l	MOVEP_ptr,a0		; the buffer as it was
-	lea	fchk_before,a1
-	bsr	fchk_kopie
-	lea	Am2cpu_2_00BE4,a0	; the real line table
-	lea	fchk_table,a1
-	move.w	#FL_ROWS*4-1,d0
-fc_t1:	move.l	(a0)+,(a1)+
-	dbf	d0,fc_t1
-	move.w	Am2cpu_9_0E6C0,fchk_first
-	move.w	Am2cpu_9_0E6C2,fchk_last
-
-	IFNE	FLOORCHECK_RANDOM
-	moveq	#FLOORCHECK_RANDOM-1,d7
-fc_runde:
-	move.w	d7,-(sp)
-	lea	Am2cpu_2_00BE4,a0
-	move.w	#FL_ROWS*4-1,d6
-fc_r1:	bsr	fchk_zufall		; d0 random, shifted right by 0..15
-	move.l	d0,(a0)+
-	dbf	d6,fc_r1
-	clr.w	Am2cpu_9_0E6C0
-	move.w	#FL_ROWS-1,Am2cpu_9_0E6C2
-	bsr	fchk_beide
-	addq.l	#1,fchk_rounds
-	tst.l	d0
-	beq.b	fc_r2
-	addq.l	#1,fchk_rbad
-fc_r2:	move.w	(sp)+,d7
-	dbf	d7,fc_runde
-	lea	fchk_table,a0		; the real lines again
-	lea	Am2cpu_2_00BE4,a1
-	move.w	#FL_ROWS*4-1,d0
-fc_t2:	move.l	(a0)+,(a1)+
-	dbf	d0,fc_t2
-	move.w	fchk_first,Am2cpu_9_0E6C0
-	move.w	fchk_last,Am2cpu_9_0E6C2
-	ENDC
-
-	bsr.b	fchk_beide		; the real call
-	addq.l	#1,fchk_calls
-	tst.l	d0
-	beq.b	fc_aus
-	addq.l	#1,fchk_bad
-fc_aus:	movem.l	(sp)+,d0-d7/a0-a6
-	rts
-
-; fchk_beide -- buffer from fchk_before, ours, buffer again, Thalion's,
-; compare.  d0.l = differing longwords (also added to fchk_longs).  All
-; registers change.
-fchk_beide:
-	lea	fchk_before,a0
-	movea.l	MOVEP_ptr,a1
-	bsr.b	fchk_kopie
-	bsr	Floor_lines
-	movea.l	MOVEP_ptr,a0
-	lea	fchk_ours,a1
-	bsr.b	fchk_kopie
-	lea	fchk_before,a0
-	movea.l	MOVEP_ptr,a1
-	bsr.b	fchk_kopie
-	bsr.b	fchk_thalion
-	movea.l	MOVEP_ptr,a0
-	lea	fchk_ours,a1
-	move.w	#FCHK_LONGS-1,d1
-	moveq	#0,d0
-fcb_vgl:
-	cmpm.l	(a0)+,(a1)+
-	beq.b	fcb_gleich
-	addq.l	#1,d0
-fcb_gleich:
-	dbf	d1,fcb_vgl
-	add.l	d0,fchk_longs
-	rts
-
-; fchk_thalion -- Thalion's texel loop as a subroutine: its end takes 60
-; bytes of movem.l d0-a6 and returns, here behind our bsr.
-fchk_thalion:
-	movem.l	d0-d7/a0-a6,-(sp)
-	movea.l	MPB_ptr,a3
-	jmp	Floor_texels_thalion
-
-; fchk_kopie -- the whole buffer from a0 to a1.  d0, a0, a1 change.
-fchk_kopie:
-	move.w	#FCHK_LONGS-1,d0
-fck_l:	move.l	(a0)+,(a1)+
-	dbf	d0,fck_l
-	rts
-
-; fchk_zufall -- d0.l = xorshift32, shifted right (arithmetic) by 0..15
-; bits, so that small and large values both come.  d1 changes.
-fchk_zufall:
-	move.l	fchk_seed,d0
-	move.l	d0,d1
-	lsl.l	#8,d1
-	lsl.l	#5,d1
-	eor.l	d1,d0
-	move.l	d0,d1
-	swap	d1
-	lsr.w	#1,d1
-	and.l	#$7FFF,d1		; x >> 17
-	eor.l	d1,d0
-	move.l	d0,d1
-	lsl.l	#5,d1
-	eor.l	d1,d0
-	move.l	d0,fchk_seed
-	move.l	d0,d1
-	rol.l	#4,d1
-	and.w	#15,d1
-	asr.l	d1,d0
-	rts
-	ENDC
-
-	IFD	FLOORSKIPCHECK
-; ***************************************************************************
-; FLOORSKIPCHECK -- do the walls really cover every group skipped?  Each
-; hidden group gets a poison longword (new each frame) and its address goes
-; into a list; at Show_MOVEP_screen, after all of pass 2, a group still
-; holding the poison was left open: the picture would be wrong there.
-;   fsk_frames   frames counted
-;   fsk_skipped  groups skipped, all frames
-;   fsk_bad      of them not covered (must stay 0)
-;   fsk_first    address of the first such group, fsk_first_frame its frame
-;   fsk_lost     groups the full list could not take (must stay 0)
-; And do the open groups behind a skip get the same texels?  Each surface
-; with cover is drawn whole first, then with the skips; every longword of its
-; lines but the poisoned ones must be the same:
-;   fsk_surfaces surfaces drawn both ways
-;   fsk_diff     differing longwords (must stay 0)
-; ***************************************************************************
-FSK_MAX	equ	FL_ROWS*FL_GROUPS
-
-	SECTION	Fast_DATA,data
-fsk_poison:	dc.l	$5A3C96E1
-fsk_ptr:	dc.l	fsk_list
-
-	SECTION	Fast_BSS,bss
-	cnop	0,4
-fsk_frames:	ds.l	1
-fsk_skipped:	ds.l	1
-fsk_bad:	ds.l	1
-fsk_first:	ds.l	1
-fsk_first_frame: ds.l	1
-fsk_lost:	ds.l	1
-fsk_surfaces:	ds.l	1
-fsk_diff:	ds.l	1
-fsk_whole:	ds.b	FL_ROWS*FL_ROW_BYTES
-fsk_list:	ds.l	FSK_MAX
-fsk_list_end:
-
-	SECTION	Program,code
-
-; fsk_slot -- from fdw_keys, in place of fdw_set: the surface (a1 slot, a2
-; keys, d2 kmax, d3 key of its first line, d4 key step) whole, kept, then
-; with the skips, and compared.  All registers change.
-fsk_slot:
-	movem.l	d2-d4/a1-a2,-(sp)
-	move.w	#-32768,d2
-	bsr	fdw_set			; whole
-	movem.l	(sp),d2-d4/a1-a2
-	bsr.s	fsk_lines		; a0 its lines in the buffer, d0 longs - 1
-	lea	fsk_whole,a1
-fss_keep:
-	move.l	(a0)+,(a1)+
-	dbf	d0,fss_keep
-	movem.l	(sp)+,d2-d4/a1-a2
-	move.l	a1,-(sp)
-	bsr	fdw_set			; with the skips
-	movea.l	(sp)+,a1
-	bsr.s	fsk_lines
-	lea	fsk_whole,a1
-	move.l	fsk_poison,d1
-	addq.l	#1,fsk_surfaces
-fss_cmp:
-	move.l	(a0)+,d2
-	cmp.l	(a1)+,d2
-	beq.s	fss_same
-	cmp.l	d1,d2
-	beq.s	fss_same		; hidden, poisoned
-	addq.l	#1,fsk_diff
-fss_same:
-	dbf	d0,fss_cmp
-	rts
-
-; fsk_lines -- a0 = the first line of slot a1 in the buffer, d0 = its
-; longwords - 1.  d1 changes.
-fsk_lines:
-	movea.l	MOVEP_ptr,a0
-	move.w	FS_FIRST(a1),d1
-	mulu.w	#FL_ROW_BYTES,d1
-	adda.l	d1,a0
-	move.w	FS_LAST(a1),d0
-	sub.w	FS_FIRST(a1),d0
-	addq.w	#1,d0
-	mulu.w	#FL_ROW_BYTES/4,d0
-	subq.w	#1,d0
-	rts
-
-; fsk_mark -- from fll_hidden: poison the group at a5.  All registers stay.
-fsk_mark:
-	move.l	a0,-(sp)
-	movea.l	fsk_ptr,a0
-	cmpa.l	#fsk_list_end,a0
-	bhs.s	fsm_full
-	move.l	a5,(a0)+
-	move.l	a0,fsk_ptr
-	move.l	fsk_poison,(a5)
-	movea.l	(sp)+,a0
-	rts
-fsm_full:
-	addq.l	#1,fsk_lost
-	movea.l	(sp)+,a0
-	rts
-
-; fsk_count -- from Floor_flush: count, empty the list, new poison.  All
-; registers stay.
-fsk_count:
-	movem.l	d0-d1/a0-a2,-(sp)
-	addq.l	#1,fsk_frames
-	lea	fsk_list,a0
-	movea.l	fsk_ptr,a1
-	move.l	fsk_poison,d1
-fsc_next:
-	cmpa.l	a1,a0
-	bhs.s	fsc_done
-	addq.l	#1,fsk_skipped
-	movea.l	(a0)+,a2
-	cmp.l	(a2),d1
-	bne.s	fsc_next
-	tst.l	fsk_bad
-	bne.s	fsc_more
-	move.l	a2,fsk_first
-	move.l	fsk_frames,fsk_first_frame
-fsc_more:
-	addq.l	#1,fsk_bad
-	bra.s	fsc_next
-fsc_done:
-	move.l	#fsk_list,fsk_ptr
-	move.l	d1,d0			; xorshift32
-	lsl.l	#8,d0
-	lsl.l	#5,d0
-	eor.l	d0,d1
-	move.l	d1,d0
-	swap	d0
-	lsr.w	#1,d0
-	and.l	#$7FFF,d0
-	eor.l	d0,d1
-	move.l	d1,d0
-	lsl.l	#5,d0
-	eor.l	d0,d1
-	move.l	d1,fsk_poison
-	movem.l	(sp)+,d0-d1/a0-a2
-	rts
-	ENDC

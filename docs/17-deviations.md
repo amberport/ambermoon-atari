@@ -31,12 +31,12 @@ markers of D2, D4 and D5 in the 2D session's files stand on `main`
 | D5 | 2 | Positions of the library's texts inside `Text.amb` fixed at build time | both | finding 250 | `tools/text_labels.py`, `HULL/WORDS_SUP.S` |
 | D6 | 1, 2 | YM music from Big Alec's SNDH file (`big_alec/ambermon.snd`, until 2026-10-27 the "Ambermoon Music Demo" disk), extracted at build time; Big Alec's player instead of Thalion's | ST, Falcon with `YM` | user, 2026-09-29 (docs/11 7.1) | open (music session) |
 | D7 | 2 | Game versions 1.01 and 1.07: `Text.amb`, `Objects.amb`, `Button_graphics` made from `AM2_CPU` at build time | both | user, 2026-11-02 | `tools/thalion_prepare.py` |
-| D8 | 1 | Our column loop for opaque 3D walls instead of Thalion's inner loop in `put_dpoly`; same picture, point for point | both | user, 2026-11-02 | `HULL/D3_WALLS.S`, `tools/am2cpu_code.py` (`EINGRIFFE`), `engine/engine.s` |
-| D9 | 1 | Our texel loop of floor and ceiling instead of Thalion's in `Draw_floor`; the line table stays Thalion's; same picture, point for point | Falcon (68000 code; the ST draws no floors) | user, 2026-11-02 (E16 step 2), OK 2026-11-04; kept after T74, 2026-11-14 | `HULL/D3_FLOOR.S`, `tools/am2cpu_code.py` (`EINGRIFFE`), `engine/engine.s` |
-| D10 | 1 | Coarse walls while the view moves: opaque walls in pairs of columns from one texel; standing still, Thalion's picture; a switch, off by default. For it, the first instruction of Thalion's `Draw_dungeon` is turned into a jump to our `D3_frame` at run time | both | user, 2026-11-04 | `HULL/D3_WALLS.S`, `engine/engine.s` |
+| D8 | 1 | Our `put_dpoly` with our column loop for opaque 3D walls instead of Thalion's; same picture, point for point | both | user, 2026-11-02; whole routine since E31 phase 2, 2026-11-18 | `HULL/D3_WALLS.S`, `tools/am2cpu_3d.py` (`UMBENENNEN`), `engine/engine.s` |
+| D9 | 1 | Our `Draw_floor`/`Draw_ceiling` with our texel loop of floor and ceiling instead of Thalion's; the line table computed as Thalion's; same picture, point for point | Falcon (68000 code; the ST draws no floors) | user, 2026-11-02 (E16 step 2), OK 2026-11-04; kept after T74, 2026-11-14; whole routines since E31 phase 2, 2026-11-18 | `HULL/D3_FLOOR.S`, `tools/am2cpu_3d.py` (`UMBENENNEN`), `engine/engine.s` |
+| D10 | 1 | Coarse walls while the view moves: opaque walls in pairs of columns from one texel; standing still, Thalion's picture; a switch, off by default | both | user, 2026-11-04 | `HULL/D3_WALLS.S`, `HULL/D3_FRAME.S`, `engine/engine.s` |
 | D11 | 1 | `Timer` capped at $1000 in the VBL, so that Thalion's word compare in `Make_2D_move` cannot go negative: the 2D map no longer stops taking moves after 9–11 minutes of standing still (a bug of the Amiga original) | both | user, 2026-11-06 | `HULL/LIBRARY.S` (`Bibliothek_vbl`) |
-| D12 | 1 | Our loop for the horizontal scaling of an enlarged 3D object instead of Thalion's in `draw_zoomshape`; same picture, point for point | both | user, 2026-11-07 | `HULL/D3_WALLS.S`, `tools/am2cpu_code.py` (`EINGRIFFE`, `EINSPRUENGE`) |
-| D13 | 1 | Our rotation of the 3D point grid and our sort of the faces instead of Thalion's `rotate_y` and `Quicksort` (`3D_MAP.S`); the first six bytes of each are turned into a jump at run time; same results, bit for bit | both | user, 2026-11-07 | `HULL/D3_WALLS.S` |
+| D12 | 1 | Our `draw_zoomshape` with our loops for 3D objects instead of Thalion's (shrunk; enlarged across; mask and copy down); same picture, point for point | both | user, 2026-11-07; whole routine since E31 phase 2, the loops of shrunk objects and of mask and copy since E33 stage 3, 2026-11-18 | `HULL/D3_ZOOM.S`, `tools/am2cpu_3d.py` (`UMBENENNEN`, `EINSPRUENGE`) |
+| D13 | 1 | Our rotation of the 3D point grid and our sort of the faces instead of Thalion's `rotate_y` and `Quicksort` (`3D_MAP.S`); the first six bytes of each are turned into a jump once at the start; same results, bit for bit | both | user, 2026-11-07 | `HULL/D3_GEOM.S`, `HULL/D3_FRAME.S` |
 
 Not deviations, for completeness: the 8.3 names of the game files (the
 contents stay as they are), the save-game folders `SAVE.nn` (copies of the
@@ -151,11 +151,11 @@ the game three times, Thalion / STE / ST).
 **Fades and light levels.** A value from the file holds for the full
 palette. While Thalion fades, `st_regs_bauen` scales it per channel by how
 much the colours of its group have faded (`srp_hand`), so the fade still
-ends in black and a hand-set value fades with it. Only the palette
-exactly as it stands is looked up: a 3D map entered in the dark (Thalion
-dims colours 0–15 only) is computed by `St_bauen` as before, because the
-groups of the bright palette would put dimmed and undimmed colours into
-one register.
+ends in black and a hand-set value fades with it. A 3D map entered in
+the dark (Thalion dims colours 0–15 of `Backup_pal` into `Current_pal`)
+is looked up through that bright form and dimmed the same way (T161,
+2026-11-22); before, `St_bauen` regrouped the dimmed palette, and
+Grandfather's cellar showed ceiling and floor in one near-black register.
 
 **Where.**
 - `engine/src/HULL/ST_LIB.S`: `St_load_palettes`, `St_from_file`,
@@ -231,9 +231,9 @@ for them.
 
 | Piece of `AM2_CPU` | Thalion's, unchanged | ours | Dn | way back |
 |---|---|---|---|---|
-| `put_dpoly` | near plane, projection, edge list, clipping in x, the loop of see-through walls | the column loop of opaque walls; coarse walls while moving (switch, off) | D8, D10 | `-DWALLS_THALION=1`; `COARSE_WALLS=NO` |
-| `draw_zoomshape` | clipping, step tables, shrunk objects, mask, copy into the 3D buffer | the horizontal scaling of enlarged objects | D12 | `-DZOOM_THALION=1` |
-| `Draw_floor`, `Draw_ceiling` | lines, angles, corner vectors, the line table (u and v at both edges of each line) | the texel loop (Falcon; the ST draws no floors) | D9 | `-DFLOOR_THALION=1` |
+| `put_dpoly` | near plane, projection, edge list, clipping in x, the loop of see-through walls | the column loop of opaque walls; coarse walls while moving (switch, off) | D8, D10 | `-DD3_THALION=1`; `COARSE_WALLS=NO` |
+| `draw_zoomshape` | clipping, step tables, shrunk objects, mask, copy into the 3D buffer | the horizontal scaling of enlarged objects | D12 | `-DD3_THALION=1` |
+| `Draw_floor`, `Draw_ceiling` | lines, angles, corner vectors, the line table (u and v at both edges of each line) | the texel loop (Falcon; the ST draws no floors) | D9 | `-DD3_THALION=1` |
 | `Draw_zoom_shape`, `Draw_zoom_silhouette` (combat) | head and zoom tables | the blitter part (`COMBAT_SUP.S`, hardware layer, no deviation) | – | – |
 | `Sa_spieler` (music) | the player | operands bent onto shadow registers (D2) | D2 | – |
 | `Insert_horizon`, `Recolour_block`, `Fade_colour`, `Lob_core`, the library data | all | – | D2 | – |
@@ -361,7 +361,7 @@ writers, the fades, the brightened text plane (`$2B2E`), the timing.
 | fantasy | the fairy: 8 attached hardware sprites | `Fairy_draw`: drawn into the screen from 16 preshifts made at program start | same frame and place, see below for the rate | `fantasy_st/FANTASY_ST.S` |
 | fantasy | background restore by blit ($BC0) | `Lower_restore` (copy with `movem`) | yes | `fantasy_st/FANTASY_ST.S` |
 | fantasy | copper: seven colours at row 134 | Timer B `Tb_split` | yes | `fantasy_st/FANTASY_ST.S` |
-| intro | the zoom from $1C98 on (blitter: a blit per row and per column) | `Zoom_st` (K3), the Falcon's method (fold through a spread table, put, a row with the same source row only put); Thalion's clipping and step tables stay | yes: `CHECK_ZOOM` 98 of 98 zooms equal, into target screens `CHECK_TARGET` 0 differences | `intro_st/ZOOM_ST.S` |
+| intro | the zoom from $1C98 on (blitter: a blit per row and per column) | `Zoom_st` (K3), the Falcon's method (fold through a spread table, put, a row with the same source row only put); from six folded rows on the fold is written as code for the call (`Zoom_generate`, T151; `ZOOM_FOLD_OLD` the way back); Thalion's clipping and step tables stay | yes: `CHECK_ZOOM` 98 of 98 zooms equal, into target screens `CHECK_TARGET` 0 differences (again with T151, 2026-11-16) | `intro_st/ZOOM_ST.S` |
 | intro | end of Thalion's VBL ($2824) | `Vbl_end_hook` (K3): our display update, then Thalion's instruction | nothing of Thalion's is left out | `intro_st/INTRO_ST.S` |
 | intro | the blitter | `Amiga_blit` in software, fast paths for clear, copy, $CA | yes: `CHECK_BLIT` 579 of 579 up to Twinlake (clouds not checked yet) | `intro_st/BLIT_ST.S` |
 | intro | copper list, bitplane DMA, sprites | `Display_update`: reads the copper list and registers, converts the picture into ST format, draws the pointer | see below | `intro_st/SHOW_ST.S` |
@@ -410,10 +410,19 @@ the 16 representatives (320 KB in `EXTROST.TOS`).
   only where planes 0-3 are 0, as on the Amiga; in register 1 while
   THALION shows (its colour 1, `$EED`, is on 8 pixels of the logo, which
   then show white), in register 13 while AMBERMOON shows (the logo leaves
-  13 and 14 unused: nothing changes). Menu: the text in register 1, colour
-  31 (white, as on the Amiga), everywhere; the highlight (colour 30, which
-  Thalion cycles red to gold) is not shown yet, and register 1 (near
-  white) loses its own colour there.
+  13 and 14 unused: nothing changes). Menu (T150): the text in register
+  15, which the menu picture leaves unused in every version (1.01 to
+  1.21), always colour 31, also while Thalion fades it in (on the Amiga
+  the text pixels then show 16 + their background colour; all of them
+  end at white, the ST shows the one fade of colour 31). The highlight
+  (colour 30, which Thalion cycles red to gold, `$121C` -> `$29F4`) in
+  register 9: where planes 0-3 are 14 under the text. For that the
+  picture's colour 9 (`333`, about 4100 pixels) shows as colour 8
+  (`344`), from the menu's first frame on (`MENU_NINE`,
+  `intro_st/SHOW_ST.S`, used by `Text_bring` in `TARGET_ST.S`); the
+  clouds scene before it shows colour 9. The pointer never takes register
+  9 (`Colours_prepare`). Way back: `MENU_NINE` left out and register 9
+  left to the picture; the highlight is then lost again.
 - **Picture position.** ST line 0 is raster line $2C, the Amiga's usual
   start; with the opened border lines down to about 230 show, so the
   lowest rows of the 256-row pictures (Lyramion, clouds, menu) are cut.
@@ -436,8 +445,9 @@ the 16 representatives (320 KB in `EXTROST.TOS`).
 - **No music:** no YM version of the intro music is known; Thalion's
   player is replaced by a table of `rts` (`Music_silent`).
 - **Speed:** Twinlake runs at Thalion's pace (4 VBL a picture); the
-  space scene mostly at 2 VBL a picture (4.0 on average, up to 9 in
-  the big zooms), the meteors 6.6 on average; the
+  space scene mostly at 2 VBL a picture (3.9 on average since T151, the
+  zoom's fold as code of its own), the meteors at Thalion's pace with
+  their longest pictures at 8 VBL (11 before T151); the
   clouds were slow (about 13.5 VBL a picture instead of 2, T97) and are
   drawn by our code since 2026-10-29 (T99 passed: fast and smooth).
   Numbers in docs/05c.
@@ -568,7 +578,7 @@ verfügbaren sourcen, die es bei am2_cpu nicht gibt".
 
 **What.** Thalion's `put_dpoly` from `AM2_CPU` keeps its near plane,
 projection, edge list and clipping in x. At its `tst.w seethru_flag` the build
-writes `jmp Wall_columns` (same length, `EINGRIFFE` in `tools/am2cpu_code.py`,
+writes `jmp Wall_columns` (same length, `EINGRIFFE` in `tools/am2cpu_3d.py`,
 which stops if another instruction is there). `Wall_columns` draws opaque
 walls: the columns sharing a longword of the buffer are gathered in a column of
 our own, and each row is written once, where Thalion does two read-modify-writes
@@ -576,6 +586,34 @@ per point. Since 2026-11-08 two neighbouring columns go through the gather loop
 together and write that column once a row for both (docs/05c (A)). See-through
 walls go on in Thalion's loop. `3D_MAP.S` is untouched.
 The same code runs on Falcon and ST, with no machine switch.
+
+**Since E31 phase 2 (2026-11-18, user: one clear approach).** Where we touch
+one of Thalion's `AM2_CPU` routines, ours replaces it whole and carries its
+name; Thalion's piece is emitted unchanged as `<name>_thalion` (`UMBENENNEN`
+in `tools/am2cpu_3d.py`), the way back and the other half of `D3CHECK`. No
+byte of Thalion's code is changed any more (`EINGRIFFE` is empty); ours uses
+Thalion's pieces only at the names in `EINSPRUENGE`. Rules and frame start:
+the head of `engine/src/HULL/D3_FRAME.S`. Here: our `put_dpoly` does Thalion's head
+instruction for instruction (with Thalion's three subroutines
+`put_dpoly_nearclip`, `put_dpoly_project`, `put_dpoly_edges`), then
+`Wall_columns`; see-through walls go on at `put_dpoly_seethru`.
+
+**From the renderer's form (E33 stage 2, 2026-11-18, built, not yet
+tested on the hardware).** Where the renderer keeps a form of the wall
+(`D3_TEX.S`, docs/02 part C: colour codes made from Thalion's block, which
+stays as loaded), `Wall_columns` reads the form instead, on every way of
+the wall: pairs and single points, see-through walls (code 0 skipped, as in
+Thalion's loop) and D10's coarse groups. The colours come through tables.
+Same picture: `D3CHECK`, 0 differences (docs/05b, E33), but for one known
+point, accepted by the user on 2026-11-20 ("Hinnehmen"): where a column has
+u = 128 (one texel behind the right edge) in the last texel row, Thalion's
+`(u >> 3) * 4` reads the memory behind the block of 5120 bytes, whatever lies
+there; the form keeps the same arithmetic, and behind its last row lies its
+own next quarter, a texel of the same wall. One point at the wall's bottom
+edge, in an oblique close view (docs/05b, the finding "u reaches 128"). A
+wall without a
+form is drawn as above. Way back: as below. The ST only: the Falcon makes
+no forms (E34 1, T86: no gain on the 68030, the making costs).
 
 **Why.** The wall loop is the largest item of a 3D frame on the ST, 107 cycles a
 point (docs/05c, 3D profile). One code base for both machines was the user's
@@ -590,29 +628,31 @@ damit wartbarkeit beider versionen einfacher bleibt". Before it, on goal 1: "das
 leitziel bezog sich vor allem auf die verfügbaren sourcen, die es bei am2_cpu
 nicht gibt". Thalion's loop is library code without source.
 
-**Same picture.** `VASM_EXTRA="-DWALLCHECK=1"` draws every wall both ways and
-compares the buffer with a row of margin on either side, then runs
-`WALLCHECK_RANDOM` invented walls through the whole of `put_dpoly`. The counters
-are `wchk_walls` and `wchk_bad`. Results in docs/05c, section "Wall loop".
+**Same picture.** The double run `WALLCHECK` drew every wall both ways and
+compared the buffer with a row of margin on either side, then ran 20000
+invented walls through the whole of `put_dpoly`; results in docs/05c,
+section "Wall loop" (removed with E34 phase 4, 2026-11-19; since then `D3CHECK` compares whole frames, docs/05b).
 
 **Tested.** T102 (a)-(c) passed on the STE and the Falcon (user, 2026-11-05: "sieht
 alles gleich aus, ggf. ein vbl besser. bei beiden systemen").
 
-**Where.** `engine/src/HULL/D3_WALLS.S`, the table `EINGRIFFE` in
-`tools/am2cpu_code.py` (with its adaptation in `tools/am2cpu_places.py`), the
-include in `engine/engine.s`.
+**Where.** `engine/src/HULL/D3_WALLS.S` (`put_dpoly`, `Wall_columns`), the
+tables `UMBENENNEN` and `EINSPRUENGE` in `tools/am2cpu_3d.py` (with their
+adaptation in `tools/am2cpu_places.py`), the include in `engine/engine.s`.
 
-**Going back.** `VASM_EXTRA="-DWALLS_THALION=1"` takes Thalion's loop in one
-build; it stays in the program for that. For good: delete `EINGRIFFE` and the two
-`put_dpoly_*` entries in `tools/am2cpu_code.py`, and the file and its include.
+**Going back.** `VASM_EXTRA="-DD3_THALION=1"` takes Thalion's whole
+`put_dpoly` (with the rest of the renderer), which stays in the program for
+that. For good:
+delete the `put_dpoly` entry of `UMBENENNEN`, our `put_dpoly` and
+`Wall_columns` up to the end of the wall part of `D3_WALLS.S`.
 
 ## D9: the texel loop of floor and ceiling (goal 1)
 
-**What.** Thalion's `Draw_ceiling` and `Draw_floor` from `AM2_CPU` keep
-everything up to the line table: lines, angles, the four corner vectors, per
-line u and v at the left and right edge. The build turns the first
-instruction of the texel loop, `movea.l MPB_ptr,a3`, into `jmp Floor_texels`
-(same length, `EINGRIFFE` in `tools/am2cpu_code.py`). `Floor_texels` steps
+**What.** Our `Draw_ceiling` and `Draw_floor` replace Thalion's from
+`AM2_CPU` (since E31 phase 2, see D8); up to the line table they do what
+Thalion's do, instruction for instruction: lines, angles, the four corner
+vectors, per line u and v at the left and right edge. Then `Floor_texels`
+steps
 through the texture with Thalion's arithmetic, carry for carry, but gathers
 the 8 points of a longword of the 3D buffer in a register through a table of
 16 longwords, where Thalion writes each texel as a byte into a line, reads it
@@ -623,14 +663,11 @@ on the Falcon only.
 
 **Step 2, hidden groups (E16 step 3, since 2026-11-15).** Floor and ceiling
 wait in a slot until the first drawing call of `Draw_faces`' pass 2 and
-then skip the 8-column groups that opaque walls paint over. Two more
-entries in `EINGRIFFE` take the second instruction of `put_dpoly`
-(0:$29A76, `move.l a0,$E930` -> `jmp Floor_hook_wall`) and of
-`draw_zoomshape` (0:$2A03C, `move.w d1,$E27A` -> `jmp Floor_hook_zoom`);
-the hooks go on at the names `put_dpoly_head` and `draw_zoomshape_head`.
-The first instruction stays free, so `FRAME_CLOCK.S` still binds at +0.
-`Show_MOVEP_screen` (`D3_SUP.S`) calls `Floor_flush` for a frame whose
-pass 2 draws nothing. On the ST, where no floor is drawn, each wall and
+then skip the 8-column groups that opaque walls paint over. Our
+`put_dpoly` and `draw_zoomshape` (D8, D12) call `Floor_wall`/`Floor_zoom`
+while a surface waits (until E31 phase 2 two hooks in Thalion's routines).
+The end of the frame (`D3_frame_end`, from `Show_MOVEP_screen`) calls
+`Floor_flush` for a frame whose pass 2 draws nothing. On the ST, where no floor is drawn, each wall and
 object costs a flag test and the moved instruction, and the slots take
 about 5.2 KB of BSS. Details: docs/02 A7, "Hidden groups".
 
@@ -648,29 +685,29 @@ Falcon 030, CT60) side by side: `docs/developer/12-3d-measurements.md`.
 los"); after T74 (2026-11-14): "D9 soll bleiben". Step 2: user's OK to E16
 step 3, 2026-11-15 ("Los").
 
-**Same picture.** `VASM_EXTRA="-DFLOORCHECK=1"` draws every frame both ways and
-compares the buffers (docs/02 A7). Step 2: `VASM_EXTRA="-DFLOORSKIPCHECK=1"`
-checks the skipped groups in real frames: 0 bad, 0 different, 0 lost at
-T115 A, T115 E and Spannenberg; the shots equal the build before byte for
-byte.
+**Same picture.** The double run `FLOORCHECK` drew every frame both ways and
+compared the buffers (docs/02 A7). Step 2: `FLOORSKIPCHECK` checked the
+skipped groups in real frames: 0 bad, 0 different, 0 lost at T115 A, T115 E
+and Spannenberg; the shots equalled the build before byte for byte (both
+removed with E34 phase 4, 2026-11-19; since then `D3CHECK` compares whole frames).
 
 **Tested.** T74 passed on the Falcon 030 with 1.07 en (user, 2026-11-14:
 "sichtprüfung war identisch"). Step 2: T81 passed (user, 2026-11-15; same
 picture, by eye).
 
 **Where.** `engine/src/HULL/D3_FLOOR.S` (Falcon Tempo's file), the table
-`EINGRIFFE` in `tools/am2cpu_code.py`, the include in `engine/engine.s`.
+`EINGRIFFE` in `tools/am2cpu_3d.py`, the include in `engine/engine.s`.
 Committed on `falcon-tempo` as 9ff6e8a; on main with the merge of that branch.
 Step 2: also `engine/src/HULL/D3_SUP.S` (`jsr Floor_flush`), two more
 entries in `EINGRIFFE`; `falcon-tempo` 6767c91.
 
-**Going back.** `VASM_EXTRA="-DFLOOR_THALION=1"` takes Thalion's loop
-(`Floor_texels_thalion`, kept in the program) in one build. For good: delete
-the entry in `EINGRIFFE`, `Floor_texels_thalion`, the file and its include.
-`FLOOR_THALION` also takes back step 2 (floor and ceiling drawn at once and
-whole). Step 2 alone for good: the two entries in `EINGRIFFE`, the names
-`put_dpoly_head` and `draw_zoomshape_head`, the `jsr Floor_flush` and the
-slot code in `D3_FLOOR.S`.
+**Going back.** `VASM_EXTRA="-DD3_THALION=1"` takes Thalion's whole
+`Draw_floor`/`Draw_ceiling` (with the rest of the renderer), step 2
+included. For good: delete the `Draw_ceiling` entry
+of `UMBENENNEN`, the names `Draw_floor_thalion` and `Floor_texels_thalion`,
+the file and its include. Step 2 alone for good: the calls of
+`Floor_wall`/`Floor_zoom`, the `jsr Floor_flush` and the slot code in
+`D3_FLOOR.S`.
 
 ## D10: coarse walls while the view moves (goal 1)
 
@@ -683,15 +720,13 @@ a wall without its partner stays single. See-through walls, objects, floor and
 sky stay as they are. In the first frame in which the view no longer changes,
 the picture is Thalion's again, point for point (D8).
 
-To know that a new frame begins, `D3_frame` has to run once a frame, before the
-walls. `wc_bind` makes that so at run time, the first time a wall is drawn:
-the first instruction of Thalion's `Draw_dungeon` (`clr.w dface_anz`, 6 bytes)
-becomes `jmp D3_frame`, and `D3_frame` does that `clr` itself and goes on behind
-it. It checks the instruction first; if it is not what Thalion's source says,
-nothing changes and the walls stay full (`wc_hooked` stays 0). Thalion's file
-`3D_MAP.S` stays unchanged; the change is in memory only. (The call in
-`M3_DisUpd` cannot be bent: vasm made it a `bsr.w`, and `D3_frame` lies out of
-its reach.)
+Whether the view moved comes from the frame start (`D3_begin` in
+`D3_FRAME.S`, since E31 phase 2): a frame begins with the first call into our
+renderer after a show, and `d3_moving` says whether `Player_X`, `Player_Y`,
+`Y_angle` or `head_height` differ from the frame before. Until then (to
+2026-11-18) the first instruction of Thalion's `Draw_dungeon` was turned into
+a jump to our `D3_frame` at run time; nothing of Thalion's is changed for D10
+any more.
 
 **Why.** Walls are about half of a 3D frame on the ST; with D8 the same
 picture costs 87-95 cycles a point, and there is not much more in it
@@ -711,24 +746,24 @@ switched in `AMBER.INF`.
 
 **The switch.** The byte `Coarse_walls` in `D3_WALLS.S`: 0 off (the default,
 Thalion's picture always), `$FF` on. `VASM_EXTRA="-DCOARSE_WALLS=1"` builds it
-on. The key `COARSE_WALLS=YES` in `AMBER.INF` is a wish to main (docs/05c). With the switch
-off, `wc_bind` changes nothing in Thalion's code. The first frame of a 3D map (the one
+on. The key `COARSE_WALLS=YES` in `AMBER.INF` is a wish to main (docs/05c). The first frame of a 3D map (the one
 Thalion's `M3_DisInit` draws, with `NPCs_off` set) is always full, even if the
 view differs from the map before (finding of the user, 2026-11-06; T103 passed the same day).
 
-**Checked.** `VASM_EXTRA="-DWALLCHECK=1 -DWALLCHECK_COARSE=1"` draws every
-wall Thalion's way and coarse, and asks: is every point but the right columns
-of pairs Thalion's (`wchk_bad`), and in every row where a pair changed, is the
-right point the left one (`wchk_pairbad`)? Results in docs/05c. On the
+**Checked.** The double run `WALLCHECK_COARSE` drew every wall Thalion's way
+and coarse, and asked: is every point but the right columns of pairs
+Thalion's, and in every row where a pair changed, is the right point the
+left one? Results in docs/05c (removed with E34 phase 4, 2026-11-19;
+`D3CHECK` cannot check D10, whose picture differs on purpose). On the
 hardware: T102 (d) passed (user, 2026-11-05).
 
 **Where.** `engine/src/HULL/D3_WALLS.S`: `wall_coarse` and what follows it,
-`D3_frame`, `wc_bind`; the include in `engine/engine.s`.
+the branch to it in `Wall_columns`; `d3_moving` in `D3_FRAME.S`; the include
+in `engine/engine.s`.
 
-**Going back.** Switch off: no coarse frame, no change in memory. For good:
-delete `wall_coarse` up to `wc_pairs_left`, `D3_frame`, `wc_bind`, the branch
-to `wall_coarse` and the call of `wc_bind` in `Wall_columns`, and the `\4` of
-`WC_COLUMN`.
+**Going back.** Switch off: no coarse frame. For good: delete `wall_coarse` up
+to `wc_pairs_left`, the branch to `wall_coarse` in `Wall_columns`, and the
+`\4` of `WC_COLUMN`.
 
 ## D11: Timer capped, against a bug of the original (goal 1)
 
@@ -778,18 +813,21 @@ behind `jsr VblQ_handler` in `Bibliothek_vbl`.
 **Going back.** Delete those four lines and `TIMER_CAP`; then the 2D map
 stops again after 9–11 minutes of standing still, as on the Amiga.
 
-## D12: the horizontal scaling of enlarged 3D objects (goal 1)
+## D12: the loops of 3D objects (goal 1)
 
 **What.** Thalion's `draw_zoomshape` from `AM2_CPU` draws an object of the 3D
 view. When the object is taller on the screen than in its graphic, it first
 scales each source row across into `zoom_screen`, then makes a mask and copies
-the rows down into the 3D buffer. For the first step only, the build writes
-`jmp Zoom_columns` over its first instruction (`move.w <source height>,d5`, the
-same length; `EINGRIFFE` in `tools/am2cpu_code.py`, which stops if another
-instruction is there). `Zoom_columns` comes back behind Thalion's call of the
-step (`draw_zoomshape_hdone`), and Thalion makes the mask and copies.
-Clipping, the step tables, shrunk objects, the mask and the copy stay
-Thalion's. The same code runs on Falcon and ST, with no machine switch.
+the rows down into the 3D buffer. Our `draw_zoomshape` replaces Thalion's
+(since E31 phase 2, see D8): its head does what Thalion's does, instruction
+for instruction (clipping, then for an enlarged object the step tables
+through `draw_zoomshape_steps` and the start in `zoom_screen`). Behind the
+head the loops are ours, all planar on Thalion's block (on the ST E12's colour
+copy): `Zoom_small` for a shrunk object (in place of `draw_zoomshape_small`),
+`Zoom_columns` for the first step of an enlarged one (in place of
+`draw_zoomshape_hscale`), `Zoom_copy` for its mask and copy down (in place of
+`draw_zoomshape_hdone`; E33 stage 3, 2026-11-18). The same code runs on Falcon
+and ST, with no machine switch.
 
 `Zoom_columns` cuts the columns of each longword into segments: neighbouring
 columns that take the same source point (enlarged) or the next one (about
@@ -797,6 +835,15 @@ columns that take the same source point (enlarged) or the next one (about
 write, where Thalion does two read-modify-writes per point. Bits of a longword
 outside the object's columns become 0 where Thalion leaves what was there; the
 mask and the copy never take them (Thalion's edge masks).
+
+`Zoom_small` does the same with segments of destination columns that take
+consecutive source columns, straight into the 3D buffer; a see-through
+segment folds its plane bytes into the mask of its set points. `Zoom_copy`
+makes no mask pass of its own: the first destination row taking a source row
+makes that row's mask on the way, and the longwords between the edges go by
+their mask (all eight points set: moved; none: skipped; else and/or as
+Thalion's). Opaque objects and objects one or two longwords wide keep
+Thalion's way inside `Zoom_copy`.
 
 **Why.** With an object close by this step was the largest item of a 3D frame
 on the ST: 0.5 M cycles at 99 a point (docs/05c, "Objects in 3D"). Objects
@@ -814,30 +861,43 @@ Falcon 030, CT60) side by side: `docs/developer/12-3d-measurements.md`.
 | the well | 10.99 | 10.10 | 208 k → 106 k |
 | objects at middle distance | 11.76 | 11.11 | 69 k → 21 k |
 
+E33 stage 3 (2026-11-18), Hatari STE, prof3d's scene A (objects close by),
+500 VBL: frames 38 with Thalion's loops (the switch `ZOOM_THALION` of the
+time), 53 with ours.
+Shrunk objects 113 k → 55 k cycles a frame; mask and copy 134 k → 100 k.
+Counted in the copy (T115 A): 78 % of the longwords between the edges all
+set, 19 % empty, 3 % mixed (cellar 57/15/27).
+
 **Decided.** User, 2026-11-07, after the profile: "ja, los mit dem Umbau".
+The loops of shrunk objects and of mask and copy: E33 stage 3 as changed
+by measurement, user 2026-11-18 ("ja, erstmal").
 Like D8, on goal 1 and `AM2_CPU` (user, 2026-11-02): "das leitziel bezog sich
 vor allem auf die verfügbaren sourcen, die es bei am2_cpu nicht gibt".
 
-**Same picture.** `VASM_EXTRA="-DZOOMCHECK=1"` runs both for every enlarged
-object: Thalion's step into `zoom_screen`, kept; ours over a pattern; then the
-object's points compared (its columns, its source rows; what the mask and the
-copy take). Before the first object `ZOOMCHECK_RANDOM` (5000) invented objects
-go through Thalion's whole `draw_zoomshape`: source width 16-128, height
-4-120, taller on the screen by 1-256 rows, width 1-256, random place, mask
-on or off, random clip window. Counters `zchk_objects`, `zchk_bad`, the first
-difference in `zchk_first`. Results in docs/05c, section "Objects in 3D".
+**Same picture.** `VASM_EXTRA="-DD3CHECK=1"` compares whole 3D frames,
+Thalion's way against ours (E31); for stage 3, 0 differences in 7 runs of
+1500 VBL (ST: cellar turning, T115 A standing and turning, T115 E turning;
+Falcon: cellar turning, T115 A standing and turning).
+Before that the double run `ZOOMCHECK` ran both for every enlarged object
+and compared its points, after 5000 invented objects through Thalion's
+whole `draw_zoomshape` (source width 16-128, height 4-120, taller on the
+screen by 1-256 rows, width 1-256, random place, mask on or off, random clip
+window); results in docs/05c, section "Objects in 3D" (removed with E34 phase 4, 2026-11-19; since then `D3CHECK` compares whole frames).
 
 **Tested.** T106 passed (user, 2026-11-07: "T106 funktioniert"; machines not
 named): `T106ST.TOS` and `T106F.TOS`, release builds of 2fdf451.
 
-**Where.** `engine/src/HULL/D3_WALLS.S` (`Zoom_columns`, `zoom_ours`,
-`Zoom_check`), the tables `EINGRIFFE` and `EINSPRUENGE` in
-`tools/am2cpu_code.py` (`draw_zoomshape_hscale`, `draw_zoomshape_hdone`).
+**Where.** `engine/src/HULL/D3_ZOOM.S` (`draw_zoomshape`, `Zoom_small`,
+`Zoom_columns`, `zoom_ours`, `Zoom_copy`; until 2026-11-18 in `D3_WALLS.S`), the tables
+`UMBENENNEN` and `EINSPRUENGE` in `tools/am2cpu_3d.py`
+(`draw_zoomshape_small`, `_steps`, `_hscale`, `_hdone`).
 
-**Going back.** `VASM_EXTRA="-DZOOM_THALION=1"` takes Thalion's step in one
-build; it stays in the program for that. For good: delete the `EINGRIFFE`
-entry for `Zoom_columns`, the two `draw_zoomshape_*` entries in `EINSPRUENGE`
-and the part "Enlarged objects" of `D3_WALLS.S`.
+**Going back.** `VASM_EXTRA="-DD3_THALION=1"` takes Thalion's whole
+`draw_zoomshape` (with the rest of the renderer), which stays in the
+program for that. For
+good: delete the `draw_zoomshape` entry of `UMBENENNEN`, the four
+`draw_zoomshape_*` entries in `EINSPRUENGE` and the file `D3_ZOOM.S` with
+its include.
 
 ## D13: rotation of the point grid and sort of the faces (goal 1)
 
@@ -859,11 +919,12 @@ proper (not `AM2_CPU`), run as ours:
   list comes mostly in falling order, the slow case. Our `Sort_faces` is a
   merge sort, stable as well, so the order is the same, equal keys included.
 
-Thalion's file stays unchanged. `Geo_bind` turns the first six bytes of
-`rotate_y` and of `Quicksort` into `jmp` to ours, at run time, the first time
-a wall is drawn (from `Draw_faces`, so the change counts from the next
-frame); only if the bytes are what Thalion's source assembles to there, else
-Thalion's routines stay (`geo_hooked`: bit 0 rotation, bit 1 sort). Each of
+Thalion's file stays unchanged. `D3_bind` (`D3_FRAME.S`, the table
+`d3_binds`; until 2026-11-18 `Geo_bind` at the first wall) turns the first
+six bytes of `rotate_y` and of `Quicksort` into `jmp` to ours, in memory,
+once at the start (`D3_einrichten`); only if the bytes are what Thalion's
+source assembles to there, else Thalion's routines stay (`d3_hooked`: bit 0
+rotation, bit 1 sort). Each of
 ours does the six bytes it covers itself where it hands back to Thalion's:
 another caller (a0 ≠ a1, a count that is not the grid; entries not 8 bytes
 or more than 200) gets Thalion's routine. The same code runs on Falcon and
@@ -886,30 +947,23 @@ Falcon 030, CT60) side by side: `docs/developer/12-3d-measurements.md`.
 **Decided.** User, 2026-11-07: "wir gehen mal alles an. abweichung von
 leitziel 1 ist hier ok", then "ja, beide Rechner" and "ja, los mit 2a + 2b".
 
-**Same results.** `VASM_EXTRA="-DGEOMCHECK=1"` runs both for every call:
-Thalion's on a copy of the input, kept; ours; then the output compared,
-every word of the grid, every byte of the list. Before the first call
-`GEOMCHECK_ROT` (2000) invented grids (1-16 × 1-16 points, any place within
-±8192, any angle word, offsets now and then) and `GEOMCHECK_SORT` (300)
-invented lists (2-200 entries; keys with many equal ones, any signed long,
-falling with bumps, rising in small steps; the second long is the entry's
-number, so a change in the order of equal keys shows). Counters
-`geo_rot_calls`, `geo_rot_fast`, `geo_rot_bad`, `geo_sort_calls`,
-`geo_sort_bad`, the first difference in `geo_first`. Results in docs/05c.
+**Same results.** The double run `GEOMCHECK` ran both for every call and
+compared every word of the grid and every byte of the list, after 2000
+invented grids (1-16 × 1-16 points, any place within ±8192, any angle word,
+offsets now and then) and 300 invented lists (2-200 entries; keys with many
+equal ones, any signed long, falling with bumps, rising in small steps; a
+change in the order of equal keys shows); results in docs/05c (removed with E34 phase 4, 2026-11-19; since then `D3CHECK` compares whole frames).
 
 **Tested.** T107 passed (user, 2026-11-07: "t107 sieht gut aus"), release
 builds of 5f3da3e on the STE and the Falcon, 1.07 en.
 
-**Where.** `engine/src/HULL/D3_WALLS.S`, the part "The geometry of a 3D frame"
-(`Geo_bind`, `Rotate_grid`, `Sort_faces`, `Rotate_check`, `Sort_check`) and
-the call of `Geo_bind` at the head of `Wall_columns`.
+**Where.** `engine/src/HULL/D3_GEOM.S` (`Rotate_grid`, `Sort_faces`,
+until 2026-11-18 in `D3_WALLS.S`) and the
+two rows of `d3_binds` in `D3_FRAME.S`.
 
-**Going back.** `VASM_EXTRA="-DGEOM_THALION=1"` binds nothing, Thalion's two
-routines run. For good: delete the call at the head of `Wall_columns` and the
-part "The geometry of a 3D frame" of `D3_WALLS.S`.
+**Going back.** `VASM_EXTRA="-DD3_THALION=1"`: ours hand every call to
+Thalion's two routines. For good: delete the two rows of `d3_binds` and the file
+`D3_GEOM.S` with its include.
 
-**Open.** Like `wc_bind` (D10), `Geo_bind` writes code without flushing the
-instruction cache. Thalion's two routines ran earlier in the same frame, and
-by their next call a 68030 has long dropped them from its 256 bytes; on a
-68060 (CT60) the cache is 8 KB. Part of the cache point deferred until the whole CT60 adaptation
-(docs/05c).
+**Caches.** `D3_bind` calls `Code_changed` (`D3_SUP.S`) after the rows:
+data cache pushed, instruction cache cleared on a 68030/040/060.

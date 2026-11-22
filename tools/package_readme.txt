@@ -70,8 +70,8 @@ them to a folder saves-DATE-TIME beside ATARI before it replaces them.
 PROBLEMS
 
 Known limitations are listed in the README of the repository above. To report a
-bug, open an issue there and name your machine, TOS, monitor, and the first line
-of ATARI\AMBFILES\BUILD.TXT.
+bug, open an issue there, name your machine, TOS and monitor, and add
+ATARI\AMBFILES\START.TXT.
 
 
 WHOSE WORK THIS IS

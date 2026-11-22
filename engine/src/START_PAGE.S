@@ -6,8 +6,8 @@
 ; too short to read and looked like an error.  Now one framed page in words:
 ;
 ;	+------------------------------------+
-;	| Ambermoon Falcon                   |
-;	| Ambermoon Atari 0.8.5 (a057453+)   |
+;	| Ambermoon Atari 0.9.5 (1b80ad4+)   |
+;	| Machine: Falcon                    |
 ;	| Game files: Ambermoon v1.07        |
 ;	|             26-3-1994 / English    |
 ;	| Program at $00123456 (ST-RAM)      |
@@ -16,9 +16,12 @@
 ;	+------------------------------------+
 ;	Starting in 5 s, a key goes on now.
 ;
-; ST: one line more, "Plain ST: yes" or "Plain ST: no (as detected)"
-; (MACHINE_PLAIN_ST, vorspann.i).  A missing AMBER.INF or an unknown key in
-; it gets a line too.  The program address leads, with the PC of a crash and
+; The build line leads, as BUILD.TXT has it, so a bug report can copy it
+; (user, 2026-11-20); the machine follows (MACHINE_NAME, vorspann.i).
+; ST: "Machine: ST(E)", the music shows YM for every MUSIC= but OFF, as the
+; ST build plays only YM (MACHINE_YM_ONLY); one line more, "Plain ST: yes"
+; or "Plain ST: no (as detected)" (MACHINE_PLAIN_ST, vorspann.i).  A
+; missing AMBER.INF or an unknown key in it gets a line too.  The program address leads, with the PC of a crash and
 ; the symbol map, to the routine (CLAUDE.md "Bombs on the Falcon"); at or
 ; above $01000000 it is TT-RAM (the CT60).
 ;
@@ -27,6 +30,13 @@
 ; game starts all the same.  Then 5 s of _hz_200, a key goes on at once;
 ; keys already waiting (from the intro) are taken first, the key that
 ; skips is taken too, so neither reaches the game.
+;
+; **Shown by AMBER.TOS** (user, 2026-11-21): the loader starts us first
+; with the line "P" (MAIN.S), we show the page and end, then come the
+; intros and the start menu.  When the loader starts us for the game
+; (a line of one character), MAIN.S sets Start_page_quiet: the page goes
+; only into START.TXT, now with the address of this load, and nothing is
+; shown.  Started alone (tests, an empty line) the page shows as before.
 ;
 ; At most 38 characters a line, for the ST's 40 columns.  From MAIN.S after
 ; Einstellungen_lesen (the settings and the AMBFILES\ folder are known),
@@ -47,12 +57,12 @@ Start_page:
 	bsr	sp_rule
 
 	bsr	sp_open
-	lea	sp_t_machine(pc),a1
+	lea	Build_line,a1		; its first line (build/build_name.i)
 	bsr	sp_put
 	bsr	sp_close
 
 	bsr	sp_open
-	lea	Build_line,a1		; its first line (build/build_name.i)
+	lea	sp_t_machine(pc),a1
 	bsr	sp_put
 	bsr	sp_close
 
@@ -89,6 +99,11 @@ Start_page:
 	jsr	Musik_inf_lesen		; the choice Musik_install takes (MUSIK_SUP.S)
 	moveq	#0,d0
 	move.b	mi_wahl,d0
+	IFNE	MACHINE_YM_ONLY
+	beq.b	.music			; OFF stays OFF
+	moveq	#SET_YM,d0		; anything else plays YM (= MI_YM, MUSIK_SUP.S)
+.music:
+	ENDC
 	lea	sp_t_off(pc),a1		; MI_AUS, MI_DSP, MI_CPU, MI_YM in turn
 	bra.b	.count
 .over:	tst.b	(a1)+
@@ -164,6 +179,8 @@ Start_page:
 	Gemdos
 	addq.l	#4,sp
 .no_file:
+	tst.b	Start_page_quiet	; the loader showed it already (MAIN.S)
+	bne	.done
 
 	; ---- the screen: the page and the closing line ----
 	move.l	d7,a0
@@ -277,7 +294,8 @@ sp_hex:
 
 ; ESC E clears the text screen, ESC v wraps long lines (the ST's 40 columns)
 sp_t_clear:	dc.b	27,"E",27,"v",0
-sp_t_machine:	MACHINE_NAME		; per machine in vorspann.i
+sp_t_machine:	dc.b	"Machine: "
+		MACHINE_NAME		; per machine in vorspann.i
 		dc.b	0
 sp_t_files:	dc.b	"Game files: ",0
 sp_t_indent:	dc.b	"            ",0
@@ -300,4 +318,5 @@ sp_digits:	dc.b	"0123456789ABCDEF"
 
 	SECTION	Fast_BSS,bss
 sp_text:	ds.b	16*40		; the page: at most 12 lines of 40 and the closing line
+Start_page_quiet:	ds.b	1	; set by MAIN.S: write START.TXT, show nothing
 	even

@@ -19,6 +19,11 @@
 ; unmittelbar auf den Schirm).
 ; ***************************************************************************
 
+	; The 3D frame as a whole (E31): switches, macros, binds, frame start and
+	; end, D3CHECK.  First, so that every file of the renderer has its macros.
+	INCLUDE	"src/HULL/D3_FRAME.S"
+	SECTION	Program,code
+
 ; ---------------------------------------------------------------------------
 ; D3_CPU -- welchen Weg geht Thalions 3D-Code?
 ;
@@ -102,7 +107,8 @@ sme_satz:	ds.w	14
 
 ; ***************************************************************************
 ; D3_einrichten -- CPU_68020_plus nach D3_CPU setzen, auf dem 68030 die
-; Caches einschalten (Cache030_ein).
+; Caches einschalten (Cache030_ein); then bind our 3D routines into
+; Thalion's code (D3_bind, D3_FRAME.S), once, behind the caches.
 ;   Aus start (MAIN.S), nach Enter_supervisor: der Cookie-Zeiger $5A0 ist
 ;   nur im Supervisormodus lesbar.
 ;   Alle Register bleiben.
@@ -126,6 +132,7 @@ d3e_cpu:
 	bne.b	d3e_aus
 	bsr.b	Cache030_ein
 d3e_aus:
+	jsr	D3_bind			; our 3D routines in place (D3_FRAME.S)
 	movem.l	(sp)+,d0
 	rts
 
@@ -154,8 +161,8 @@ cpk_keins:
 	rts
 
 ; ***************************************************************************
-; Code_changed -- after code was written at run time (wc_bind, Geo_bind in
-; D3_WALLS.S), push the data cache and clear the instruction cache, so the
+; Code_changed -- after code was written at run time (D3_bind in
+; D3_FRAME.S, Clock_bind in FRAME_CLOCK.S), push the data cache and clear the instruction cache, so the
 ; new bytes are what runs.  On the 68040/060 the data cache may hold them
 ; back (copyback, above all in TT-RAM); on the 68030 the data cache writes
 ; through, only the instruction cache is cleared; the 68000/010 has no cache,
@@ -321,9 +328,13 @@ Show_MOVEP_screen:
 	ENDC
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.l	Work_screen,a1
-	; A floor or ceiling that still waits (pass 2 drew nothing; D3_FLOOR.S,
-	; D9).  Behind the first two instructions: FRAME_CLOCK.S binds by them.
-	jsr	Floor_flush		; all registers stay
+	; The end of the 3D frame (D3_FRAME.S): a floor still waiting, D3CHECK.
+	; Behind the first two instructions: FRAME_CLOCK.S binds by them.
+	jsr	D3_frame_end		; all registers stay
+	IFD	D3CHECK
+	tst.b	D3_thalion
+	bne	sms_aus			; the inner run shows nothing
+	ENDC
 	move.w	d1,a4			; a4 = Bildzeile
 	move.w	d1,d2
 	mulu.w	#SCRROW,d2

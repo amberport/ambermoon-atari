@@ -244,7 +244,9 @@ os_50hz:
 	; docs/17-deviations.md D1 ----
 	bsr	St_load_palettes
 	; ---- Palette erst jetzt: der Moduswechsel setzt die Register ----
-	bsr	Palette_anfang
+	jsr	Palette_anfang		; far since ST_LIB.S grew (vasm 2047)
+	; ---- TOS's Timer C and ACIA let Timer B in (E45, ST_LIB.S) ----
+	jsr	St_tos_vor_an
 	st	Schirme_an
 	st	Schirm_offen
 	rts
@@ -263,6 +265,7 @@ Close_screen:
 	bne.b	cs_offen
 	rts
 cs_offen:
+	jsr	St_tos_vor_aus		; TOS's vectors back (E45), also here
 	sf	Schirm_offen
 	sf	Schirme_an
 	move.w	#-1,-(sp)

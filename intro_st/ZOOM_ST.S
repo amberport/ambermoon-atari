@@ -20,6 +20,10 @@
 ;   2. Zoom_fold: per destination row the source row Thalion's row table
 ;      names, per destination group of 16 pixels the 16 colours through the
 ;      column map, folded into four plane words and a mask (Zoom_line)
+;      (T151: from ZM_CODE_FOLDS folded rows on, Zoom_generate writes the
+;      fold of this call as code with the column offsets as constants,
+;      Zoom_code; same result, about half the cycles a pixel; switch
+;      ZOOM_FOLD_OLD: always Zoom_fold)
 ;   3. Zoom_put: the line into Thalion's screen: with mask (d2 <> 0 at
 ;      $1BAE) only where the source colour is not 0, without mask every
 ;      pixel of the clipped rectangle
@@ -109,6 +113,21 @@ Zoom_ours:
 .amiga:	bsr	Zoom_source		; a5 = colour numbers, row by row
 	beq	.out
 	bsr	Zoom_columns		; Zoom_map, Zoom_masks, d5 = groups
+	; the fold as code of its own when enough rows are folded (T151)
+	sf	Zoom_coded
+	ifnd	ZOOM_FOLD_OLD
+	move.w	ZM_ROWS(a6),d0
+	cmp.w	ZM_SHEIGHT(a6),d0
+	bls.b	.folds
+	move.w	ZM_SHEIGHT(a6),d0	; magnified: at most every source row
+.folds:	cmp.w	#ZM_CODE_FOLDS,d0
+	blo.b	.nocode
+	movem.l	d5/a5,-(sp)
+	bsr	Zoom_generate
+	movem.l	(sp)+,d5/a5
+	st	Zoom_coded
+.nocode:
+	endc
 	; first destination group, first screen row (160 bytes a row both ways)
 	move.l	ZM_SCREEN,a1
 	move.l	Zoom_screen,d1
@@ -142,7 +161,17 @@ Zoom_ours:
 	beq.b	.put
 	move.l	a5,Zoom_folded
 	movem.l	d4/d7/a1-a2/a4-a5,-(sp)
-	bsr	Zoom_fold
+	tst.b	Zoom_coded
+	beq.b	.loop
+	lea	-1(a5),a0		; offset 0 = the pad pixel left of the row
+	lea	Zoom_line,a1
+	lea	Zoom_shifted+128,a3	; shifts 0-3
+	lea	Zoom_shifted+384,a4	; shifts 4-7
+	moveq	#0,d4
+	jsr	Zoom_code
+	bra.b	.folded
+.loop:	bsr	Zoom_fold
+.folded:
 	movem.l	(sp)+,d4/d7/a1-a2/a4-a5
 .put:	move.l	a1,a0
 	jsr	(a4)
@@ -214,6 +243,90 @@ Zoom_fold:
 	lea	ZL_SIZE(a1),a1
 	dbf	d3,.group
 	move.b	(sp)+,(a0)
+	rts
+
+; ***************************************************************************
+; Zoom_generate -- (T151) Zoom_fold as code of its own for this call, into
+; Zoom_code: the column map is the same for every row of a call, so each
+; destination pixel becomes one or two instructions with its source offset
+; as a constant, and the shift is in the table (Zoom_shifted: the spread
+; longs shifted by 0-7, eight tables; a3 = shifts 0-3, a4 = 4-7, each at
+; -128 .. 64):
+;   a new source pixel:      move.b off(a0),d4 / or.l k(aN,d4.w),dH  32 cycles
+;   the same as the last:    or.l k(aN,d4.w),dH                      20
+;   pad (outside the rectangle, colour 0): nothing                     0
+; against about 50 a pixel in Zoom_fold.  Per group the two halves (d0,
+; d1), movep into Zoom_line, then the mask (the planes or-ed, or the
+; rectangle as a constant).  The code needs d4 = 0 above the low byte
+; and changes d0-d2/d4; a0 = source row - 1, a1 = Zoom_line.
+; Writing about 110 cycles a destination pixel, so Zoom_st takes it only
+; from ZM_CODE_FOLDS folded rows on.
+;   Changes d0-d7/a0-a3.
+; ***************************************************************************
+ZM_CODE_FOLDS	equ	6		; folded rows from which the code pays
+ZM_CODE_GROUP	equ	2*(2+8*8)+8+20	; bytes of code a group at most
+Zoom_generate:
+	lea	Zoom_map,a0
+	lea	Zoom_masks,a2
+	lea	Zoom_code,a1
+	move.w	ZM_BASE+ZM_MASK,d6
+	moveq	#-1,d5			; the offset in d4 at run time: none
+	moveq	#0,d7			; the group's place in Zoom_line
+	move.w	Zoom_groups,d3
+	subq.w	#1,d3
+.group:	moveq	#0,d2			; pixels 0-7 into d0
+	bsr.b	.half
+	move.w	#$0200,d2		; pixels 8-15 into d1
+	bsr.b	.half
+	move.w	#$01C9,(a1)+		; movep.l d0,d7(a1)
+	move.w	d7,(a1)+
+	move.w	#$03C9,(a1)+		; movep.l d1,d7+1(a1)
+	move.w	d7,d0
+	addq.w	#1,d0
+	move.w	d0,(a1)+
+	move.w	d7,d0
+	tst.w	d6
+	beq.b	.rect
+	move.w	#$3429,(a1)+		; move.w d7(a1),d2
+	move.w	d0,(a1)+
+	moveq	#3-1,d1
+.or:	addq.w	#2,d0
+	move.w	#$8469,(a1)+		; or.w d7+2n(a1),d2
+	move.w	d0,(a1)+
+	dbf	d1,.or
+	move.w	#$3342,(a1)+		; move.w d2,d7+8(a1)
+	addq.w	#2,d0
+	move.w	d0,(a1)+
+	addq.l	#2,a2
+	bra.b	.next
+.rect:	move.w	#$337C,(a1)+		; move.w #mask,d7+8(a1)
+	move.w	(a2)+,(a1)+
+	addq.w	#8,d0
+	move.w	d0,(a1)+
+.next:	add.w	#ZL_SIZE,d7
+	dbf	d3,.group
+	move.w	#$4E75,(a1)+		; rts
+	rts
+; .half -- eight pixels of Zoom_map (a0) into code for d0 (d2 = 0) or d1
+; (d2 = $0200, the register field of moveq and or).
+.half:	move.w	#$7000,d0		; moveq #0,dH
+	or.w	d2,d0
+	move.w	d0,(a1)+
+	lea	Zoom_or_ops,a3
+	moveq	#8-1,d4
+.px:	move.w	(a0)+,d0
+	beq.b	.skip			; pad: colour 0
+	cmp.w	d5,d0
+	beq.b	.same
+	move.w	d0,d5
+	move.w	#$1828,(a1)+		; move.b off(a0),d4
+	move.w	d0,(a1)+
+.same:	move.w	(a3),d0			; or.l k(aN,d4.w),dH
+	or.w	d2,d0
+	move.w	d0,(a1)+
+	move.w	2(a3),(a1)+
+.skip:	addq.l	#4,a3
+	dbf	d4,.px
 	rts
 
 ; ***************************************************************************
@@ -579,6 +692,8 @@ Zoom_map:		ds.w	16*ZM_MAXGROUPS
 Zoom_masks:		ds.w	ZM_MAXGROUPS
 Zoom_folded:		ds.l	1	; the source row now in Zoom_line
 Zoom_line:		ds.b	ZL_SIZE*ZM_MAXGROUPS
+Zoom_coded:		ds.w	1	; Zoom_code holds this call's fold
+Zoom_code:		ds.b	ZM_CODE_GROUP*ZM_MAXGROUPS+2
 ZM_SCRATCH	equ	ZM_MAXWIDTH*256
 Zoom_scratch:		ds.b	ZM_SCRATCH
 Zoom_store:		ds.b	ZM_STORE
@@ -601,4 +716,22 @@ Zoom_spread:
 	dc.l	$00000100,$01000100,$00010100,$01010100
 	dc.l	$00000001,$01000001,$00010001,$01010001
 	dc.l	$00000101,$01000101,$00010101,$01010101
+; Zoom_shifted -- (T151, Zoom_generate) Zoom_spread shifted left by 0-7,
+; one table of 16 longs a shift.
+Zoom_shifted:
+ZM_K	set	0
+	rept	8
+ZM_C	set	0
+	rept	16
+	dc.l	((ZM_C&1)<<24|((ZM_C>>1)&1)<<16|((ZM_C>>2)&1)<<8|((ZM_C>>3)&1))<<ZM_K
+ZM_C	set	ZM_C+1
+	endr
+ZM_K	set	ZM_K+1
+	endr
+; Zoom_or_ops -- per pixel 0-7 of a half: or.l k(aN,d4.w),d0 and its
+; extension word; pixel i takes shift 7-i (a4 for 7-4, a3 for 3-0, at
+; 64, 0, -64, -128).
+Zoom_or_ops:
+	dc.w	$80B4,$4040,$80B4,$4000,$80B4,$40C0,$80B4,$4080
+	dc.w	$80B3,$4040,$80B3,$4000,$80B3,$40C0,$80B3,$4080
 	SECTION	Intro_code,code

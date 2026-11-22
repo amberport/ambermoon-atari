@@ -130,7 +130,7 @@ pub_q_amiga:
 	; The machine part: the lines in Thalion's format (Pub_zeilen;
 	; FALCON_LIB.S: banks and eight planes, the tile cache; ST_LIB.S: four
 	; planes through the colour table)
-	bsr	Pub_zeilen
+	jsr	Pub_zeilen
 	bra	pub_out
 
 	; ---- Quelle schon im Schirmformat: blockweise durchreichen ----
@@ -1283,6 +1283,7 @@ Schirmwechsel:
 	bsr	Zeiger_hinten_zeichnen	; darueber der Zeiger
 	move.l	Off_screen,d0		; tauschen
 	move.l	Schirm_vorn,Off_screen
+	addq.w	#1,Frame_stamp		; Off_screen changed (ST: St_zeilen_pruefen)
 	move.l	d0,Schirm_vorn
 	bsr	Anzeige_setzen		; zeigen und den Bildwechsel abwarten
 	move.l	Off_screen,Work_screen
@@ -1733,10 +1734,12 @@ Update_mouse:
 ;   * liegen alter und neuer Fleck in getrennten Zeilen, kommt erst der
 ;     neue ins Bild (sein Hintergrund in den freien Satz), dann geht der
 ;     alte heraus;
-;   * teilen sie sich Zeilen, werden diese Zeilen im Zwischenstueck
-;     (zg_zwischen) zusammengesetzt und in einem Zug zurueckgeschrieben --
-;     nur die Bloecke, die einer der beiden Flecke beruehrt (seit 269: im
-;     VBL zaehlt jeder Takt; ganze Zeilen waeren 20 KB je Bild).
+;   * if they share lines, the new spot's background is composed from
+;     the old background and the screen, the new pointer is drawn from it
+;     into the screen, and then the old spot comes out where the new one
+;     does not lie: every screen word is written once, with its final
+;     value (finding 281; until then both went through an intermediate
+;     piece, zg_zwischen, twice the bytes).
 ; a5 = vars.  Alle Register bleiben.
 ; ***************************************************************************
 Zeiger_nachfuehren:
@@ -1793,71 +1796,30 @@ um_abs:	cmp.w	#MPTR_H,d5
 	bsr	Zeiger_aus_puffer
 	bra	um_tausch
 um_zwischen:
-	; ---- gemeinsame Zeilen: im Zwischenstueck zusammensetzen ----
-	; Bloecke: vom kleineren ersten Block bis zum groesseren plus eins
-	; (jeder Fleck ist zwei Bloecke breit).  d2 = erster Block des neuen.
-	move.w	um_block,d0
-	cmp.w	d0,d2
-	bge.b	um_b0
-	exg	d0,d2			; d0 = kleinerer, d2 = groesserer
-um_b0:	sub.w	d0,d2
-	addq.w	#1,d2			; Bloecke - 1
-	move.w	d2,um_block
-	mulu.w	#TROW,d0		; Versatz in der Zeile
-	move.l	d0,d1
-	cmp.w	d4,d3			; oberste Zeile nach d4
-	bge.b	um_z0
-	move.w	d3,d4
-um_z0:	add.w	#MPTR_H-1,d5		; Zeilen - 1
-	move.w	d4,d0
-	mulu.w	#SCRROW,d0
-	move.l	Schirm_vorn,a0
-	add.l	d0,a0			; erste Zeile im Bild
-	lea	zg_zwischen,a1
-	move.l	a1,a3
-	sub.l	d0,a3			; Zwischenstueck als "Schirm"
-	add.l	d1,a0			; erster Block
-	add.l	d1,a1
-	move.l	a0,-(sp)
-	move.l	a1,-(sp)
-	move.w	d5,d3
-um_zin:	movem.l	a0-a1,-(sp)
-	move.w	um_block,d2
-um_zin2:
-	move.l	(a0)+,(a1)+
-	move.l	(a0)+,(a1)+
-	move.l	(a0)+,(a1)+
-	move.l	(a0)+,(a1)+
-	dbf	d2,um_zin2
-	movem.l	(sp)+,a0-a1
-	lea	SCRROW(a0),a0
-	lea	SCRROW(a1),a1
-	dbf	d3,um_zin
-	move.l	a3,zg_schirm
-	move.l	ZS_BG(a2),zg_bg		; alten heraus
-	move.w	ZS_X(a2),d0
-	move.w	ZS_Y(a2),d1
-	bsr	Zeiger_aus_puffer
-	move.l	zg_frei,zg_bg		; neuen hinein
+	; ---- shared lines: in one pass (finding 281) ----
+	; The new spot's background is composed in the free set: from the old
+	; background where the old spot lay, from the screen elsewhere.  Then
+	; the new pointer goes from there into the screen, and only then the
+	; old spot comes out where the new one does not cover it.  Every word
+	; of the screen is written once, with its final value, so the pointer
+	; is never missing (the flicker of 2026-10).  d2/d3 = block and line
+	; of the new spot, d4 = line of the old, um_block = its block.
+	move.l	Schirm_vorn,zg_schirm
+	move.w	um_block,d0		; old block
+	move.w	d4,d1			; old line
+	move.l	ZS_BG(a2),a0
+	move.l	zg_frei,a1
+	bsr	Fleck_mischen
+	move.l	zg_frei,zg_bg
 	move.w	d6,d0
 	move.w	d7,d1
-	bsr	Zeiger_in_puffer
-	move.l	(sp)+,a0		; zurueck ins Bild, in einem Zug
-	move.l	(sp)+,a1
-	move.w	d5,d3
-um_zaus:
-	movem.l	a0-a1,-(sp)
-	move.w	um_block,d2
-um_zaus2:
-	move.l	(a0)+,(a1)+
-	move.l	(a0)+,(a1)+
-	move.l	(a0)+,(a1)+
-	move.l	(a0)+,(a1)+
-	dbf	d2,um_zaus2
-	movem.l	(sp)+,a0-a1
-	lea	SCRROW(a0),a0
-	lea	SCRROW(a1),a1
-	dbf	d3,um_zaus
+	bsr	Zeiger_zeichnen
+	move.w	d2,d0			; A = the new spot
+	move.w	d3,d1
+	move.w	um_block,d2		; B = the old spot
+	move.w	d4,d3
+	move.l	ZS_BG(a2),a0
+	bsr	Fleck_ausser
 um_tausch:
 	move.l	zg_frei,d0		; der neue Hintergrund gehoert jetzt
 	move.l	ZS_BG(a2),zg_frei	; dem Satz, der alte ist frei
@@ -1902,8 +1864,130 @@ Mouse_off:
 maus_aus:	ds.b	1		; gesetzt: kein Zeiger im Bild
 zeiger_sperre:	ds.b	1		; > 0: Zeiger_vbl fasst nichts an
 	even
-um_block:	ds.w	1		; Zeiger_nachfuehren: Block, Bloecke - 1
+um_block:	ds.w	1		; Zeiger_nachfuehren: the old spot's block
 	SECTION	Program,code
+
+; ***************************************************************************
+; Fleck_mischen -- the background of spot B, composed (finding 281).
+;   d0/d1 = block and line of spot A, a0 = A's saved background;
+;   d2/d3 = block and line of spot B, a1 = where B's background goes.
+;   Where B lies over A, the words come from A's background (the screen
+;   there holds A's pointer), elsewhere from the screen zg_schirm.
+; Fleck_ausser -- spot B's saved background (a0) back into the screen,
+;   except where spot A (d0/d1) lies.  Registers as above, a1 unused.
+; Both preserve all registers.  A spot is two blocks of MPTR_H lines.
+; ***************************************************************************
+	IFEQ	TROW-16
+FM_TS	= 4				; TROW = 1 << FM_TS
+	ELSE
+	IFEQ	TROW-8
+FM_TS	= 3
+	ELSE
+	fail	"Fleck_mischen: TROW must be 8 or 16"
+	ENDC
+	ENDC
+FM_KOPIE	macro			; one block, \1 -> \2
+	REPT	TROW/4
+	move.l	(\1)+,(\2)+
+	ENDR
+	endm
+
+Fleck_mischen:
+	movem.l	d0-d7/a0-a4,-(sp)
+	bsr	fm_vorab
+fm_zeile:
+	move.w	d6,d2			; A's line at this line of B
+	add.w	d1,d2
+	cmp.w	#MPTR_H,d2
+	bcc.b	fm_frei			; (unsigned: negative too)
+	lsl.w	#FM_TS+1,d2
+	lea	(a0,d2.w),a2		; A's background, this line
+	move.l	a3,a4			; left block: A's or the screen
+	tst.w	d0
+	bmi.b	fm_l
+	lea	(a2,d0.w),a4
+fm_l:	FM_KOPIE a4,a1
+	lea	TROW(a3),a4		; right block
+	tst.w	d4
+	bmi.b	fm_r
+	lea	(a2,d4.w),a4
+fm_r:	FM_KOPIE a4,a1
+	bra.b	fm_weiter
+fm_frei:
+	move.l	a3,a4			; A not in this line: the screen
+	FM_KOPIE a4,a1
+	FM_KOPIE a4,a1
+fm_weiter:
+	lea	SCRROW(a3),a3
+	addq.w	#1,d6
+	cmp.w	#MPTR_H,d6
+	bcs.b	fm_zeile
+	movem.l	(sp)+,d0-d7/a0-a4
+	rts
+
+Fleck_ausser:
+	movem.l	d0-d7/a0-a4,-(sp)
+	bsr	fm_vorab
+	move.l	a0,a1			; B's background, block by block
+fa_zeile:
+	move.l	a3,a4
+	move.w	d6,d2
+	add.w	d1,d2
+	cmp.w	#MPTR_H,d2
+	bcc.b	fa_frei
+	tst.w	d0			; left block: A lies there, leave it
+	bmi.b	fa_l
+	lea	TROW(a1),a1
+	lea	TROW(a4),a4
+	bra.b	fa_r0
+fa_l:	FM_KOPIE a1,a4
+fa_r0:	tst.w	d4			; right block
+	bmi.b	fa_r
+	lea	TROW(a1),a1
+	bra.b	fa_weiter
+fa_r:	FM_KOPIE a1,a4
+	bra.b	fa_weiter
+fa_frei:
+	FM_KOPIE a1,a4
+	FM_KOPIE a1,a4
+fa_weiter:
+	lea	SCRROW(a3),a3
+	addq.w	#1,d6
+	cmp.w	#MPTR_H,d6
+	bcs.b	fa_zeile
+	movem.l	(sp)+,d0-d7/a0-a4
+	rts
+
+; fm_vorab -- a3 = B's first line and block on the screen, d1 = B's line -
+; A's line, d6 = 0; d0/d4 = for B's left/right block the offset of the same
+; block in a line of A's background, -1 where A has no such block.
+fm_vorab:
+	move.l	zg_schirm,a3
+	move.w	d3,d4
+	mulu.w	#SCRROW,d4
+	add.l	d4,a3
+	move.w	d2,d4
+	lsl.w	#FM_TS,d4
+	add.w	d4,a3			; (a block offset, under 32 KB)
+	sub.w	d3,d1
+	neg.w	d1			; B's line - A's line
+	sub.w	d2,d0
+	neg.w	d0			; B's block - A's block = A's block of B's left
+	move.w	d0,d4
+	addq.w	#1,d4			; A's block of B's right
+	cmp.w	#2,d0
+	bcs.b	fv_l
+	moveq	#-1,d0
+	bra.b	fv_r
+fv_l:	lsl.w	#FM_TS,d0
+fv_r:	cmp.w	#2,d4
+	bcs.b	fv_r1
+	moveq	#-1,d4
+	bra.b	fv_raus
+fv_r1:	lsl.w	#FM_TS,d4
+fv_raus:
+	moveq	#0,d6
+	rts
 
 ; ***************************************************************************
 ; Maus anschliessen.
@@ -2060,6 +2144,47 @@ Zeigerecke:
 	rts
 
 ; ***************************************************************************
+; ZP_BLOCK -- the fast path of Zeiger_in_puffer for one block of one line.
+;   a3 = the block on the screen (advanced by TROW), a4 = the same block in
+;   the saved background (advanced by TROW; finding 281: the screen is only
+;   written), a0 = the preshifted image (advanced by TROW), d3 = the mask
+;   word twice (1 = background).
+;   Falcon: d4 = the bank gate for planes 4/5, d5 for planes 6/7 (a plane
+;   from Data_depth on keeps the pointer's points only where the bank of the
+;   line has its bit, finding 266).  Destroys d2/d7.
+; ***************************************************************************
+	IFNE	(PLANES-4)*(PLANES-8)
+	fail	"ZP_BLOCK knows four or eight planes"
+	ENDC
+	IFNE	(PLANES-8)*(Data_depth-5)
+	fail	"ZP_BLOCK: the bank gates assume Data_depth 5 (planes 5-7)"
+	ENDC
+ZP_BLOCK	macro
+	move.l	(a4)+,d7		; planes 0/1
+	and.l	d3,d7
+	or.l	(a0)+,d7
+	move.l	d7,(a3)+
+	move.l	(a4)+,d7		; planes 2/3
+	and.l	d3,d7
+	or.l	(a0)+,d7
+	move.l	d7,(a3)+
+	IFGT	PLANES-4
+	move.l	(a0)+,d2		; planes 4/5, 5 by the bank
+	and.l	d4,d2
+	move.l	(a4)+,d7
+	and.l	d3,d7
+	or.l	d2,d7
+	move.l	d7,(a3)+
+	move.l	(a0)+,d2		; planes 6/7 by the bank
+	and.l	d5,d2
+	move.l	(a4)+,d7
+	and.l	d3,d7
+	or.l	d2,d7
+	move.l	d7,(a3)+
+	ENDC
+	endm
+
+; ***************************************************************************
 ; Den Zeiger in einen Schirm setzen.  d0 = x, d1 = y (Ecke, Zeigerecke).
 ; Welcher Schirm, sagt zg_schirm, wohin der Hintergrund kommt, zg_bg
 ; (Doppelpuffer B1a: einer je Schirm, zeiger_saetze).
@@ -2077,18 +2202,28 @@ Zeigerecke:
 ; werden sie nur, wo die Bank ihr Bit hat (Erkenntnis 266, Set_mouse_ptr).
 ; ***************************************************************************
 Zeiger_in_puffer:
-	bsr	Zeiger_bild		; machine part (ST_LIB.S: per line the set of its range)
-	movem.l	d0-d7/a0-a3,-(sp)
+	movem.l	d0-d7/a0-a4,-(sp)
 	bsr	Fleck_adresse		; a1 = Stelle im Schirm
 	move.l	zg_bg,a0		; ---- Hintergrund sichern ----
 	move.l	a1,a2
 	move.w	#MPTR_H-1,d6
 zp_s:	move.l	a2,a3
-	moveq	#(TROW*2)/2-1,d5
-zp_sc:	move.w	(a3)+,(a0)+
-	dbf	d5,zp_sc
+	REPT	TROW/2			; two blocks, in longs
+	move.l	(a3)+,(a0)+
+	ENDR
 	lea	SCRROW(a2),a2
 	dbf	d6,zp_s
+	bra.b	zp_zeichnen
+
+; Zeiger_zeichnen -- the same without saving: zg_bg already holds the
+; background of the spot (Zeiger_nachfuehren composes it, finding 281).
+Zeiger_zeichnen:
+	movem.l	d0-d7/a0-a4,-(sp)
+	bsr	Fleck_adresse
+zp_zeichnen:
+	; The pointer is drawn from the saved background (a4) into the screen
+	; (a1): the screen is only written, never read (finding 281).
+	move.l	zg_bg,a4
 	move.l	p_mptr(a5),a0		; ---- Zeiger hineinzeichnen ----
 	move.l	p_mmsk(a5),a2
 	; Fleck_adresse klemmt die Ecke ins Bild.  Wie weit das Bild gegen
@@ -2120,6 +2255,7 @@ zp_y0:	cmp.w	#SCRH-MPTR_H,d6
 	move.w	#SCRH-MPTR_H,d6
 zp_y1:	sub.w	d1,d6			; > 0: oben geschnitten, < 0: unten
 	bmi.b	zp_unten
+	move.w	d6,d2			; image rows skipped (the fast path)
 	move.w	d6,d7
 	mulu.w	#PLANES*2,d7		; Bildzeilen ueberspringen
 	add.l	d7,a0
@@ -2128,8 +2264,12 @@ zp_y1:	sub.w	d1,d6			; > 0: oben geschnitten, < 0: unten
 	add.w	#MPTR_H-1,d6		; Zeilen - 1
 	bra.b	zp_rows
 zp_unten:
+	moveq	#0,d2			; no image row skipped
 	move.w	d6,d7
 	neg.w	d7
+	move.w	d7,d3			; the background too
+	mulu.w	#2*TROW,d3
+	add.l	d3,a4
 	mulu.w	#SCRROW,d7
 	add.l	d7,a1			; tiefer im Fleck anfangen
 	add.w	#MPTR_H-1,d6
@@ -2142,6 +2282,19 @@ zp_rows:
 	bpl.b	zp_rows_los
 	moveq	#0,d1
 zp_rows_los:
+	tst.w	d0			; shifted left by 1 to 16: the corner lies
+	bne.b	zp_langsam		; in the left block, nothing clipped at
+	move.w	d4,d7			; the sides -- the preshifted way.  0
+	subq.w	#1,d7			; (right edge: the corner at the right
+	cmp.w	#15,d7			; block) and more than 16 (left edge)
+	bls	zp_schnell		; go the slow way.
+zp_langsam:
+	; The machine's image for this place (ST_LIB.S: per line the set of its
+	; range); only this way needs zg_bild, zp_schnell takes Zeiger_vbild.
+	move.w	d1,-(sp)
+	sub.w	d2,d1			; the screen line of image line 0
+	jsr	Zeiger_bild
+	move.w	(sp)+,d1
 	clr.w	-(sp)			; Grenze der Bank: die erste Zeile fragt
 zp_row:	cmp.w	(sp),d1			; ---- Bank dieser Bildzeile, neu
 	bcs.b	zp_bank_gilt		; gefragt erst an ihrer Grenze ----
@@ -2185,10 +2338,10 @@ zp_rechts:
 zp_masken:
 	not.l	d7			; Bits ausserhalb des Zeigers
 	or.l	d7,d3			; Maske, ausgerichtet
-	moveq	#0,d7
-	move.w	(a3),d7
+	move.w	(a4),d7		; the background, from the buffer
 	swap	d7
-	move.w	TROW(a3),d7
+	move.w	TROW(a4),d7
+	addq.l	#2,a4
 	and.l	d3,d7
 	or.l	d2,d7
 	move.w	d7,TROW(a3)
@@ -2196,11 +2349,173 @@ zp_masken:
 	move.w	d7,(a3)+
 	dbf	d5,zp_pl
 	lea	SCRROW(a1),a1
+	lea	TROW(a4),a4		; behind the right block
 	addq.w	#1,d1			; naechste Bildzeile
 	dbf	d6,zp_row
 	addq.l	#2,sp			; die Grenze
-zp_out:	movem.l	(sp)+,d0-d7/a0-a3
+zp_out:	movem.l	(sp)+,d0-d7/a0-a4
 	rts
+
+; ---- The preshifted way (finding 280) ----
+; The corner lies in the left block: x = block + o, o = 16 - d4 (0..15).
+; Image and mask come preshifted for o (Zeiger_position), one line is
+; two blocks of PLANES words, written in longs, two planes at a time.  No
+; shift, no test per plane; the bank is asked only at its boundary, as in
+; the slow way.  In: d1 = first screen line drawn, d2 = image rows skipped
+; at the top, d6 = rows - 1, a1 = the first screen line of the spot, a4 the
+; same line in the saved background.
+zp_schnell:
+	moveq	#16,d0
+	sub.w	d4,d0			; o
+	move.w	zg_vfertig,d7		; o not yet preshifted for this pointer:
+	btst	d0,d7			; now, once (finding 282)
+	bne.b	zp_f_fertig
+	bsr	Zeiger_position
+zp_f_fertig:
+	lea	zg_vmaske,a2		; the mask lines for o
+	move.w	d0,d7
+	mulu.w	#MPTR_H*8,d7
+	add.l	d7,a2
+	move.w	d2,d7
+	lsl.w	#3,d7
+	add.w	d7,a2			; skipped rows
+	lea	zg_vbild,a0
+	IFNE	POINTER_PER_LINE
+	; The image depends on the place: the machine gives the lines for
+	; this o, each from the place of its screen line (ST_LIB.S, T152).
+	move.w	d4,d7
+	move.w	d1,-(sp)
+	sub.w	d2,d1			; the screen line of image line 0
+	jsr	Zeiger_vbild		; a0 = the lines
+	move.w	(sp)+,d1
+	ELSE
+	mulu.w	#MPTR_H*2*TROW,d0	; the image lines for o
+	add.l	d0,a0
+	ENDC
+	mulu.w	#2*TROW,d2
+	add.l	d2,a0			; skipped rows
+	IFGT	PLANES-Data_depth
+	clr.w	-(sp)			; boundary of the bank: the first line asks
+	ENDC
+zp_f_row:
+	IFGT	PLANES-Data_depth
+	cmp.w	(sp),d1			; ---- the bank of this line, asked anew
+	bcs.b	zp_f_gilt		; only at its boundary ----
+	move.w	d1,d7
+	move.w	d1,d0
+	bsr	Rasterbank_spanne	; d0 = bank, d1 = its boundary
+	move.w	d1,(sp)
+	move.w	d7,d1
+	moveq	#-1,d4			; planes 4/5: 4 always, 5 by the bank
+	btst	#5,d0
+	bne.b	zp_f_b5
+	clr.w	d4
+zp_f_b5:
+	moveq	#0,d5			; planes 6/7 by the bank
+	btst	#6,d0
+	beq.b	zp_f_b6
+	move.w	#$FFFF,d5
+zp_f_b6:
+	swap	d5
+	btst	#7,d0
+	beq.b	zp_f_gilt
+	move.w	#$FFFF,d5
+zp_f_gilt:
+	ENDC
+	move.l	a1,a3
+	move.l	(a2)+,d3		; left block
+	ZP_BLOCK
+	move.l	(a2)+,d3		; right block
+	ZP_BLOCK
+	lea	SCRROW(a1),a1
+	addq.w	#1,d1			; next screen line
+	dbf	d6,zp_f_row
+	IFGT	PLANES-Data_depth
+	addq.l	#2,sp			; the boundary
+	ENDC
+	bra	zp_out
+
+; ***************************************************************************
+; Zeiger_position -- the pointer in position o = d0.w (0..15) within a block,
+; made on its first use (zp_schnell; findings 280, 282).  Set_mouse_ptr
+; clears zg_vfertig for a new pointer; bit o says position o is made.
+;   All registers are preserved.  Runs under zeiger_sperre, like every
+;   drawing of the pointer, so the VBL never meets a half-made position.
+;
+; zg_vmaske: per position o and line the mask of both blocks, each word
+; twice, so that one and.l covers two planes; 1 = background, outside the
+; pointer too.  zg_vbild: per o and line the image as two blocks of PLANES
+; words, as on the screen.  With POINTER_PER_LINE (vorspann.i) the image
+; depends on the place, so the machine keeps its shifted lines itself
+; (Zeiger_vbild, ST_LIB.S) and only the mask is made here.
+; ***************************************************************************
+Zeiger_position:
+	movem.l	d0-d1/d6-d7/a0-a1,-(sp)
+	move.w	d0,d1
+	mulu.w	#MPTR_H*8,d1
+	lea	zg_vmaske,a1
+	add.l	d1,a1
+	moveq	#16,d6
+	sub.w	d0,d6			; shift left by 16 - o
+	lea	zg_maske,a0
+	moveq	#MPTR_H-1,d7
+zvs_m:	moveq	#0,d0
+	move.w	(a0),d0
+	not.w	d0			; the pointer's points
+	lsl.l	d6,d0
+	not.l	d0			; 1 = background
+	move.l	d0,d1
+	swap	d1
+	move.w	d1,(a1)+		; left block, twice
+	move.w	d1,(a1)+
+	move.w	d0,(a1)+		; right block, twice
+	move.w	d0,(a1)+
+	lea	PLANES*2(a0),a0		; the next line
+	dbf	d7,zvs_m
+	IFEQ	POINTER_PER_LINE
+	move.w	2(sp),d1		; o (d0's low word on the stack)
+	mulu.w	#MPTR_H*2*TROW,d1
+	lea	zg_vbild,a1
+	add.l	d1,a1
+	move.w	d6,d7			; shift by 16 - o
+	bsr.b	zvs_schieben
+	ENDC
+	move.w	2(sp),d0		; o
+	move.w	zg_vfertig,d1
+	bset	d0,d1
+	move.w	d1,zg_vfertig
+	movem.l	(sp)+,d0-d1/d6-d7/a0-a1
+	rts
+
+; zvs_schieben -- zg_bild shifted left by d7.w (1..16) to a1, which comes
+; back behind the lines.  Destroys d0/a0.  Zeiger_position takes it, and
+; the ST's ZEIGER_VCHECK as its reference.
+zvs_schieben:
+	move.l	d6,-(sp)
+	lea	zg_bild,a0
+	moveq	#MPTR_H-1,d6
+zsb_z:	REPT	PLANES
+	moveq	#0,d0
+	move.w	(a0)+,d0
+	lsl.l	d7,d0
+	move.w	d0,TROW(a1)		; right block
+	swap	d0
+	move.w	d0,(a1)+		; left block
+	ENDR
+	lea	TROW(a1),a1		; behind the right block
+	dbf	d6,zsb_z
+	move.l	(sp)+,d6
+	rts
+
+	SECTION	Fast_BSS,bss
+zg_vfertig:	ds.w	1		; bit o: position o made (Zeiger_position)
+zg_vmaske:	ds.b	16*MPTR_H*8	; the mask in its sixteen positions
+	IFNE	POINTER_PER_LINE
+zg_vbild:	ds.b	MPTR_H*2*TROW	; the image, shifted for this call
+	ELSE
+zg_vbild:	ds.b	16*MPTR_H*2*TROW	; the image in its sixteen positions
+	ENDC
+	SECTION	Program,code
 
 ; ***************************************************************************
 ; Den gesicherten Hintergrund zurueckholen.  d0 = x, d1 = y -- dieselbe
@@ -2212,9 +2527,9 @@ Zeiger_aus_puffer:
 	move.l	zg_bg,a0
 	move.w	#MPTR_H-1,d6
 za_row:	move.l	a1,a3
-	moveq	#(TROW*2)/2-1,d5
-za_c:	move.w	(a0)+,(a3)+
-	dbf	d5,za_c
+	REPT	TROW/2			; two blocks, in longs
+	move.l	(a0)+,(a3)+
+	ENDR
 	lea	SCRROW(a1),a1
 	dbf	d6,za_row
 	movem.l	(sp)+,d0-d6/a0-a3
@@ -2654,6 +2969,7 @@ TIMER_CAP	equ	$1000
 Bibliothek_vbl:
 	jsr	Drogen_setzen		; first: the colours of Drugged_FX (FALCON_LIB.S; ST: none)
 	addq.w	#1,VBL_counter
+	addq.w	#1,Frame_stamp		; a new VBL (ST: St_zeilen_pruefen)
 	bsr	Basis_setzen		; Videobasis samt Bildschuetteln
 	bsr	Maus_vbl
 	bsr	Zeiger_vbl		; der Zeiger folgt in jedem Bild (269)
@@ -2775,6 +3091,10 @@ mz_out:	movem.l	(sp)+,d0-d2/a1
 	SECTION	Fast_BSS,bss
 	even
 VBL_counter:	ds.w	1
+; Frame_stamp -- bumped wherever the library changes VBL_counter, Off_screen
+; or Letzte_RL, so that ST_LIB.S compares one word instead of three.  The
+; Falcon does not read it.
+Frame_stamp:	ds.w	1
 Maustasten:	ds.b	1		; gehalten, roh (Mouse_int)
 	even
 	SECTION	Program,code

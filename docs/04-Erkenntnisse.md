@@ -5444,3 +5444,255 @@ showed it. Now the default is `None` and the tools look up only when the
 argument is missing. *(Rule: a default that searches belongs after
 `parse_args`; a tool that also runs outside the repository must not ask
 `paths.py` for what it was given.)*
+
+## 277. TOS 1.00–1.04 have no Mxalloc: the first load went to address 0
+
+*2026-11-16, found by ST in Hatari (its finding 403, docs/05c), on the
+user's question about an Atari Stacy with a 68030 board.*
+
+`Mxalloc` (GEMDOS $44) came with GEMDOS 0.19; TOS 1.00–1.04 answer
+`EINVFN` (-32). `Speicher_holen` (`MEMORY.S`) took any non-zero `d0` for an
+address: -32 aligned to 256 bytes is 0, so `Fread` of `OBJECTS.AMB` wrote
+over the vectors, and Hatari (`--machine st`, TOS 1.04 UK) halted on a
+double bus error right after the start page. The STE, the Mega STE and
+EmuTOS have `Mxalloc`, so no test showed it. Now `Mxalloc_or_Malloc`
+(`MEMORY.S`) calls `Malloc` with the same size when `Mxalloc` answers -32;
+`Speicher_holen` and `Bildpuffer_anlegen` (`MAIN.S`) go through it. Such a
+TOS knows no TT-RAM, so every block is ST-RAM, the screens too. The same run
+then reaches the start menu (`ambermoon_gamedata/st_werkzeug/run/tos104_main/`):
+every `Mxalloc` is followed by a `Malloc`. Not covered: an accelerator whose
+own driver adds fast RAM to such a TOS; `Malloc` might then give fast RAM
+for the screens. *(Rule: a GEMDOS call newer than TOS 1.00 needs a way for
+`EINVFN`; a negative `d0` is an error, not an address.)*
+
+## 278. Loaded file entries are shared and kept, as in AM2_CPU
+
+*2026-11-17, user: "gehen wir das große an B", read in AM2_CPU 1.21 and
+compared with 1.07 (the memory manager is the same code in both). ST's
+finding 404 (docs/05c) found the cause.*
+
+Thalion's library keys each block by file type and entry (block header
+byte 20 and word 22). `Load_subfile` asks `Reallocate_memory` (1.21
+0:$23EB4) first: an entry in use gives the same handle again, so the
+eight equal monsters of a combat share one graphic, and `COMBAT.S`
+recolours each graphic once (it groups by `Part_gfx_handle`).
+`Free_memory` (0:$24068) does not give a valid file block back but keeps
+it and lets go of its handle; a later load takes it back without reading
+the disk. Without memory the kept blocks go, oldest first (0:$243F2).
+Ours loaded every entry anew: eight blocks of 60,300 bytes, eight
+recolourings, about 22 s of black screen on the STE before the combat on
+map 449.
+
+Now `MEMORY.S` does the same with its table (`MEM_KEY`, three states:
+empty, in use, kept): `Mem_suchen` for `Load_subfile`, `Load_file` and
+`Reallocate_memory`; `Load_unique_subfile` copies an entry in use (1.21
+0:$23EE8); `Free_memory` keeps, `Kill_memory` and `Invalidate_memory` as in
+the original. Ours on top: at most `MEM_BEHALTEN` bytes stay kept (ST
+256 K, Falcon 1 M, `vorspann.i`), writing a file drops what is kept of it
+(`Mem_geschrieben`), and `MEM_FULL_HOOK` lets a machine give memory back
+before the kept blocks go.
+
+**The key names the container, not only the file type.** Nine file types
+lie in two or three containers, and the part follows `Map_nr`
+(`Teildatei_waehlen`, finding 197), not the entry; `2Wall3D` and `3Wall3D`
+hold other graphics under the same number. A key of type and entry, as
+AM2_CPU's, could hand out the wrong part's block after a map change across
+the part border. `Mem_schluessel` therefore keys by the container's file
+number.
+
+Hatari STE (EmuTOS, 4 MB), save game at map 449, 11,4: from the click to
+the combat screen about 350 VBL instead of about 1100 (7 s instead of
+22 s). Counters (`-DMEMZAEHLER=1`, `Mem_zaehler`): 67 loads, 14 shared,
+8 taken back (the overlays, which Thalion's loop loads twice), 12 copies,
+no repeated free of a claimed block, nothing evicted, at most 54 K kept.
+The Falcon (TOS 4.04, 14 MB) reaches the same combat. Not yet seen: the
+combat's end on the hardware. *(Rule: before rebuilding a library routine,
+read what it remembers between calls, not only what it returns.)*
+
+## 279. The library's own pointers: the disk while it reads or writes, the chip while memory runs short
+
+*2026-11-17, user: on the Amiga a disk shows while loading and a memory
+chip at other times; read in AM2_CPU 1.20 and 1.07 (laid out as 1.21).*
+
+Two of the 28 pointer records in hunk 4 ($5028 + 100 × n) are used by
+the library only, so Thalion's names for them are unknown; ours are
+`Disk_Mptr` (record 20) and `Memory_Mptr` (record 27).
+
+- **The disk**: 8 places, all in the load and save routines (1.20
+  0:$250F2 in `Load_subfile`, then the batch variants, `Load_file`, the
+  save routines). Each is `lea <disk>,a0 / jsr Push_Mptr`, *after* the
+  check whether the entry is still in memory, and `Pop_Mptr` after the
+  read. A hit in memory shows no disk.
+- **The chip**: 5 places, all in the allocator's fallbacks. The
+  allocator (1.21 0:$24176) walks a table of strategies (0:$241FE): the
+  first is the plain request; only when it fails do the others run (free
+  kept blocks, make room), each with the chip pushed; when all fail,
+  `Out_of_memory`. So the chip means "memory runs short". It is not shown
+  while unpacking, decrypting or recolouring: all 17 `Push_Mptr` calls of
+  AM2_CPU are listed, and none is in `Decompress`, `Lob_core` or a
+  recolouring. On the Amiga with its little memory the shortage often
+  falls right after a load, which is why the chip seems to belong to
+  unpacking.
+
+Ours (`AREAS.S`): `Disk_pointer` around `Eintrag_lesen`, `Datei_lesen`,
+`Datei_sichern` and `Save_subfile` (`FILES_SUP.S`), the actual disk work
+behind the memory check; `Memory_pointer` in `Speicher_holen`
+(`MEMORY.S`) from the first failed request until it ends, once per
+request. They use Thalion's pointer stack, so a requester opened meanwhile
+(disk error) lays its own pointer on top. `Busy_pointer_end` pops only
+what was pushed (a bit per call in `busy_bits`): `Push_Mptr` does nothing
+on a full stack, and before `Restart_game` there is nothing to go back
+to. A way out that does not return (`Out_of_memory`, the load error
+screen) leaves its bits; `Restart_game` clears them with the stack. On the
+Atari, `Mfree` gives memory back at once, so the chip shows rarely and
+briefly; on the Amiga the library also moved blocks.
+
+## 280. The pointer preshifted: the STE gains, the Falcon waits for its bus
+
+*2026-11-17, user: the VBL bar rose by 1-2 VBL while the mouse moved, by
+3 in 3D. Measured in Hatari (STE/EmuTOS, Falcon/TOS 4.04), 3D on map
+449, 600 VBL each, still against moving every VBL; the profiler's
+inclusive and exclusive cycles.*
+
+The pointer is part of the picture (finding 269): `Zeiger_vbl` redraws
+it in the visible screen in every VBL in which the mouse moved, and
+`Schirmwechsel` draws it into each new back screen. Every pixel of it
+writes bank + 24 + value into *every* plane, so all planes must be saved
+and drawn; four or eight colours do not let us skip planes.
+
+Before: `Zeiger_in_puffer` shifted image, mask and edge mask per plane
+and line with `lsl.l d4` (8 + 2n cycles each on the 68000) and asked the
+bank bit per plane; background and restore copied words.
+
+| | frames still | frames moving | pointer per moving VBL |
+|---|---|---|---|
+| STE before | 57 | 41 | 37,600 cycles (23 % of a VBL) |
+| STE after | 56 | 47 | 22,700 cycles (14 %) |
+| Falcon before | 193 | 150 | 12,700 cycles (4 %) |
+| Falcon after | (157) | 150 | 13,200 cycles |
+
+Now (`LIBRARY.S`): `Set_mouse_ptr` calls `Zeiger_vorschieben`, which
+lays the mask out in its 16 positions within a block (`zg_vmaske`, each
+word twice, so one `and.l` covers two planes) and, on the Falcon, the
+image too (`zg_vbild`, two blocks of PLANES words per line, as on the
+screen; 8 KB + 2 KB). Where the corner lies in the left block of the
+spot (shift 1-16, everything but the two side edges), `zp_schnell` draws
+without a shift and without a test per plane: per line two mask longs
+and PLANES `and.l`/`or.l` on longs; on the Falcon planes 4/5 and 6/7
+pass through a bank gate made only at the bank's boundary. The side
+edges keep the slow way. The ST's image changes with the line
+(`Zeiger_bild`, its colour set per range), so `POINTER_PER_LINE`
+(`vorspann.i`) has the ST shift it per call, for the one position needed
+(`Zeiger_schieben`). Background save, restore and the copies through
+`zg_zwischen` move longs; the latter copied 16 bytes per block on the ST,
+where a block is 8.
+
+Pixel check: the pointer at 117 places (all 16 positions, both side
+edges pixel by pixel, top and bottom, across the bank boundaries), old
+against new build: identical on both machines. (One ST shot differed
+first: Thalion changes the pointer's shape at the 3D window once per
+frame, and the shot came before it; with 40 VBL wait identical.)
+
+**The Falcon does not gain**: the new path runs a quarter of the
+instructions (1,060 instead of 4,390 per call) in the same cycles (7,360
+instead of 7,240). The work is the bus: a moving pointer moves about 7 KB
+through ST-RAM per VBL (the spot into `zg_zwischen` and back, restore,
+save, draw), which is the 12,700 cycles. Hatari understates the Falcon's
+bus waits (2-4×, see 271), so on the hardware the share is larger. The
+Falcon's still run went from 193 to 157 frames although the work per
+frame stayed at 3.0 VBL (960,000 cycles): it sits on the edge between 3
+and 4 VBL, and the extra time went into `Anzeige_setzen`, the wait for
+the VBL. A phase effect of Hatari, not a cost.
+
+What was left: fewer bytes per moving VBL, done in finding 281; for the
+ST in addition its image per place preshifted in `ST_LIB.S`, which would
+save `Zeiger_bild` and `Zeiger_schieben` (wish to ST, docs/05).
+
+## 281. The pointer in one pass: the screen only written
+
+*2026-11-17, user: "beides angehen" (after 280). Same runs as 280:
+Hatari STE/EmuTOS and Falcon/TOS 4.04, 3D on map 449, 600 VBL each,
+moving every VBL.*
+
+Until now, when old and new spot shared lines (every small move),
+`Zeiger_nachfuehren` copied the lines of both spots from the screen into
+`zg_zwischen`, restored the old there, saved and drew the new there, and
+copied everything back: every byte went through the bus about six times,
+about 7 KB per moving VBL on the Falcon. That was the cost 280 could not
+touch.
+
+Now (`LIBRARY.S`):
+- `Fleck_mischen` composes the new spot's background in the free set:
+  where the old spot lay from the old background (the screen holds the
+  old pointer there), elsewhere from the screen. Tests per line, block
+  offsets once in advance (`fm_vorab`); a first version with a test and
+  two `mulu` per block cost the ST more than it saved.
+- `Zeiger_zeichnen` draws the new pointer from that background into the
+  screen. `Zeiger_in_puffer` does the same since now: it saves, then
+  draws reading the saved background, not the screen, so the screen is
+  only written (`a4` walks the background beside `a1`).
+- `Fleck_ausser` restores the old spot except where the new one lies.
+
+Every screen word is written once, with its final value; between the
+first and the last write both pointers stand, never none (the flicker
+the intermediate piece was made against, 2026-10). `zg_zwischen` (10 KB
+on the Falcon, `engine.s`) is gone.
+
+| pointer per moving VBL | before 280 | after 280 | now |
+|---|---|---|---|
+| STE | 37,600 cycles | 22,700 | 18,600 (11 % of a VBL) |
+| Falcon | 12,700 | 13,200 | 7,900 |
+
+Moving frames: STE 41, 47, 48; Falcon 150 throughout (3D on the Falcon is
+bound elsewhere). The Falcon's still run swings between 151 and 195
+frames from build to build with the same still path (the 3-or-4-VBL edge
+of 280); not a cost of this change.
+
+Pixel check as in 280, 117 places, against the build before 280:
+identical on both machines.
+
+What is left on the ST: of the 18,600 cycles, `Zeiger_bild` (3,400) and
+the shift per call inside `Zeiger_zeichnen` go with an image preshifted
+per place (wish to ST, docs/05).
+
+## 282. The pointer's positions made on first use: no gain on average, no spike
+
+*2026-11-18, user: "ja" (ST's note on T152: `Zeiger_vorschieben` runs at
+every change of the pointer's shape, about 150 times in 1,100 VBL over
+the 3D window and the arrow panel). Same runs as 280/281, against the
+281 build; 600 VBL each.*
+
+`Set_mouse_ptr` no longer preshifts all 16 positions; it clears
+`zg_vfertig`, and `zp_schnell` makes position o (`Zeiger_position`: the
+mask on both machines, the image too on the Falcon) the first time it
+needs it, then sets bit o. All drawing of the pointer runs under
+`zeiger_sperre`, so the VBL never meets a half-made position.
+
+| pointer, all its routines, per moving VBL | 281 | now |
+|---|---|---|
+| STE, fast sweep (3 px a VBL, ~33 shape changes) | 25,640 | 25,490 (-0.6 %) |
+| Falcon, the same | 11,650 | 11,800 (+1.3 %) |
+| STE, slow (1 px a VBL, no shape change) | 20,700 | 20,900 |
+| Falcon, the same | 9,830 | 9,810 |
+
+(Sum of `Set_mouse_ptr`, `Zeiger_vbl`, `Zeiger_in_puffer`,
+`Zeiger_aus_puffer`, inclusive.) In the fast sweep `Set_mouse_ptr` drops
+from 3.35 M to 2.22 M cycles on the STE and from 1.05 M to 0.09 M on the
+Falcon, but the mouse crosses nearly every position between two shape
+changes, so `Zeiger_position` makes 417 (STE) and 388 (Falcon) positions
+and pays it back. Within the noise of the runs, no gain and no loss. The
+gain ST expected holds only where few positions are used between two
+changes.
+
+What does change: a change of shape cost the main loop about 34,000
+cycles at once on the STE (a fifth of a VBL, under `zeiger_sperre`) and
+about 43,000 on the Falcon; now at most one position per drawing, about
+2,100 (STE) and 2,600 (Falcon).
+
+Pixel check as in 280, 117 places: identical to the 281 build on both
+machines.
+
+Not done, an idea only: the shape mostly flips between two pointers at a
+zone edge; keeping the positions of the last two pointers would save the
+remaking (Falcon about 18 KB more).
+

@@ -126,6 +126,14 @@ Load_subfile:
 	movem.l	d1-d7/a0-a3,-(sp)
 	move.w	d0,d7			; Nummer des Eintrags merken
 	beq	lsf_fehler		; null gibt es nicht
+	; Still in memory, in use or kept?  Then no load (Reallocate_memory,
+	; as AM2_CPU 0:$251CA; HULL/MEMORY.S).
+	bsr	Mem_schluessel		; d1 = key of the container and entry
+	beq.b	lsf_laden
+	bsr	Mem_suchen		; d0 = handle
+	bne	lsf_geteilt
+lsf_laden:
+	move.l	(sp),d1			; Thalion's file type again
 	bsr	Teildatei_waehlen	; Karten liegen in drei Behaeltern
 	IFD	LADEFEHLERTEST
 	; Diagnoseschalter LADEFEHLERTEST: der erste Load_subfile im Spiel
@@ -197,7 +205,13 @@ lsf_fertig:
 lsf_fehler:
 	moveq	#0,d0
 lsf_out:
-	bsr	Dateiblock		; fuer Kill_unclaimed_memory (MEMORY.S)
+	move.l	d0,d6			; the handle
+	move.w	d7,d0
+	move.l	(sp),d1			; Thalion's file type
+	bsr	Mem_schluessel		; d1 = key
+	move.l	d6,d0
+	bsr	Dateiblock		; Kill_unclaimed_memory, kept on Free_memory
+lsf_geteilt:
 	movem.l	(sp)+,d1-d7/a0-a3
 	rts
 
@@ -231,6 +245,10 @@ lsf_out:
 ;        the last)
 ; ***************************************************************************
 Eintrag_lesen:
+	bsr	Disk_pointer		; the disk while it works (AREAS.S, finding 279)
+	bsr.b	eles_los
+	bra	Busy_pointer_end
+eles_los:
 	addq.w	#1,Data_change_count	; new data (MEMORY.S, the ST's tile cache)
 	movem.l	d1/d4/d6/a0-a2,-(sp)
 eles_nochmal:
@@ -467,7 +485,10 @@ Eintrag_aus_datei:
 	tst.l	d0
 	beq.b	ead_out
 	move.l	d0,d3
+	move.l	d1,-(sp)
+	moveq	#0,d1			; no key: never kept
 	bsr	Dateiblock		; Out_of_memory gibt ihn dann frei
+	move.l	(sp)+,d1
 	move.l	d4,d2
 	add.l	d5,d2
 	cmp.l	d1,d2			; liegt der Eintrag in der Datei?
@@ -498,26 +519,54 @@ ead_out:
 	rts
 
 ; ***************************************************************************
-; Load_unique_subfile -- ein Teil einer Datei als **eigene Kopie** laden.
+; Load_unique_subfile -- an entry of a file as a copy of its own.
+;   IN : d0 = entry, d1 = file type (as Load_subfile)
+;   OUT: d0 = handle, 0 if it failed.  All other registers are preserved.
 ;
-;   IN : d0.w = Teil, d1.w = Dateinummer (wie Load_subfile)
-;   OUT: d0 = Speicher-Handle, null wenn es nicht geklappt hat
+; Thalion's callers: Dialogue_ModInit (DIALOGUE.S, the portrait of the
+; partner, given back by Dialogue_ModExit with Kill_memory) and the marked
+; entries of Load_batch_of_unique_subfiles.  As AM2_CPU 1.21 0:$23EE8 (the
+; same in 1.07): an entry in use is copied into a block of its own with the
+; same key, so whoever changes it changes nobody else's; a kept one is
+; taken back (nobody else has it); else it is loaded.
 ;
-; Einziger Aufrufer ist Thalions Dialogue_ModInit (DIALOGUE.S): das
-; Portrait des Gespraechspartners; Dialogue_ModExit gibt es mit Kill_memory
-; wieder her.  In AM2_CPU 1.20 (0:$25162) unterscheidet es sich von
-; Load_subfile (0:$250C8) nur am Anfang: Load_subfile nimmt einen schon
-; geladenen Block derselben Datei ueber Reallocate_memory wieder her, dieses
-; legt eine eigene Kopie an (0:$23E02, File_allocate).  Unsere
-; Speicherverwaltung teilt keine Bloecke -- Load_subfile liefert immer eine
-; eigene Kopie, also ist es dasselbe.
-;
-; Bis 2026-09-28 stand hier ein leerer Platzhalter: d0 kam unveraendert
-; zurueck, die Portraitnummer galt als Handle, und Dialogue_ModExit gab
-; einen fremden Block frei.
+; Until 2026-09-28 this was an empty placeholder: d0 came back unchanged,
+; the portrait number counted as a handle, and Dialogue_ModExit freed a
+; foreign block.
 ; ***************************************************************************
 Load_unique_subfile:
-	bra	Load_subfile
+	movem.l	d1-d3/a0-a1,-(sp)
+	move.w	d0,d3			; the entry
+	bsr	Mem_schluessel		; d1 = key (Z: no file type)
+	beq.b	lus_laden
+	bsr	Mem_finden		; a0 = entry, d0 = handle
+	beq.b	lus_laden
+	tst.l	MEM_ADR(a0)
+	bne.b	lus_kopie
+	bsr	Mem_zurueck		; kept: in use again
+	bra.b	lus_out
+lus_kopie:
+	MEMZ	mz_kopie
+	move.l	a0,a1			; a1 = the entry in use
+	move.l	MEM_LEN(a1),d0
+	bsr	Allocate_FAST		; d0 = handle; without memory no return
+	bsr	Dateiblock		; d1 = the same key
+	move.l	d0,d2			; d2 = the new handle
+	bsr	Block_adresse
+	move.l	MEM_ADR(a1),a0		; the original, not the ST's copy
+	move.l	d0,a1
+	move.l	d2,d0
+	bsr	Get_memory_length
+	bsr	Copy_memory		; a0 -> a1, d0 bytes
+	move.l	d2,d0
+	bra.b	lus_out
+lus_laden:
+	move.w	d3,d0
+	move.l	(sp),d1			; Thalion's file type
+	bsr	Load_subfile
+lus_out:
+	movem.l	(sp)+,d1-d3/a0-a1
+	rts
 
 ; ***************************************************************************
 ; Packkopf_aufloesen -- die Packschicht eines AMNP/AMPC-Eintrags abnehmen.
@@ -737,7 +786,20 @@ el_out:
 ; Fehler gehen wie in Datei_lesen an Disk_error_handler (Dateifehler).
 ; ***************************************************************************
 Datei_sichern:
+	bsr	Disk_pointer		; the disk while it works (AREAS.S, finding 279)
+	bsr.b	dsi_anfang
+	bra	Busy_pointer_end
+dsi_anfang:
 	movem.l	d1-d3/a0-a2,-(sp)
+	move.l	d0,d3
+	moveq	#0,d0
+	bsr	Mem_schluessel		; a file type: what is kept of the whole
+	beq.b	dsi_los			;  file goes (Mem_geschrieben)
+	move.l	#$FFFF0000,d2		; every entry of that container
+	bsr	Mem_geschrieben
+dsi_los:
+	move.l	d3,d0
+	movem.l	(sp),d1-d2		; d1-d2 of the caller again
 	move.l	a0,a2			; Daten festhalten
 	move.l	d0,d3			; Laenge
 dsi_nochmal:
@@ -857,7 +919,7 @@ Load_batch_of_unique_subfiles:
 lbu_l:
 	move.w	(a0)+,d2		; naechste Eintragsnummer
 	bclr	#15,d2			; eigene Kopie verlangt?
-	bne.b	lbu_neu			; ja: nie teilen
+	bne.b	lbu_eigen		; ja: nie teilen
 	moveq	#0,d5
 	tst.w	d4
 	beq.b	lbu_neu			; die erste kann keine Wiederholung sein
@@ -875,6 +937,11 @@ lbu_weiter:
 lbu_neu:
 	move.w	d2,d0
 	bsr	Load_subfile		; d1 bleibt die Dateinummer
+	move.b	d0,(a1)+
+	bra.b	lbu_next
+lbu_eigen:
+	move.w	d2,d0			; a copy of its own, even of one in use
+	bsr	Load_unique_subfile
 	move.b	d0,(a1)+
 lbu_next:
 	addq.w	#1,d4
@@ -910,7 +977,17 @@ lbu_out:
 ; (Eintrag_suchen, Fseek); before, the whole file was read and written anew.
 ; ***************************************************************************
 Save_subfile:
+	bsr	Disk_pointer		; the disk while it works (AREAS.S, finding 279)
+	bsr.b	ssf_anfang
+	bra	Busy_pointer_end
+ssf_anfang:
 	movem.l	d0-d7/a0-a3,-(sp)
+	bsr	Mem_schluessel		; d1 = key of the entry written
+	beq.b	ssf_los
+	moveq	#-1,d2			; this entry only
+	bsr	Mem_geschrieben		; what is kept of it goes (HULL/MEMORY.S)
+ssf_los:
+	movem.l	(sp),d0-d2		; d0-d2 of the caller again
 	move.w	d0,d7			; Eintrag
 	move.l	a0,a3			; Daten
 	move.w	d1,d6			; Dateinummer
@@ -1096,6 +1173,10 @@ lft_jetzt:	ds.b	1		; Eintrag_suchen nimmt einen zu viel
 ; Datei_name, und die Abfrage dazwischen koennte selbst etwas laden.
 ; ***************************************************************************
 Datei_lesen:
+	bsr	Disk_pointer		; the disk while it works (AREAS.S, finding 279)
+	bsr.b	dls_los
+	bra	Busy_pointer_end
+dls_los:
 	addq.w	#1,Data_change_count	; new data (MEMORY.S, the ST's tile cache)
 	movem.l	d2-d5/a0-a2,-(sp)
 dls_nochmal:
@@ -1211,7 +1292,19 @@ dls_out:
 ; ***************************************************************************
 Load_file:
 	movem.l	d1-d7/a0-a2,-(sp)
-	move.w	d0,d1			; Datei_lesen erwartet sie in d1
+	; Still in memory, in use or kept?  Then no load (AM2_CPU 0:$25B60,
+	; Reallocate_memory with entry 0).  A name in a0 (d0 = 0) has no key.
+	move.w	d0,d1
+	moveq	#0,d0
+	bsr	Mem_schluessel		; d1 = key of the whole file
+	move.l	d1,-(sp)		; kept for Dateiblock at lf_out
+	beq.b	lf_laden
+	bsr	Mem_suchen		; d0 = handle
+	bne	lf_geteilt
+	move.l	4+7*4(sp),a0		; a0 of the caller again (Mem_suchen)
+lf_laden:
+	move.l	(sp),d1
+	swap	d1			; d1.w = the file type; Datei_lesen
 	bsr	Datei_lesen		; d0 = Handle, d1 = Laenge
 	tst.l	d0
 	beq	lf_fehler
@@ -1307,7 +1400,10 @@ lf_rohfrei:
 lf_fehler:
 	moveq	#0,d0
 lf_out:
-	bsr	Dateiblock		; fuer Kill_unclaimed_memory (MEMORY.S)
+	move.l	(sp),d1			; the key
+	bsr	Dateiblock		; Kill_unclaimed_memory, kept on Free_memory
+lf_geteilt:
+	addq.l	#4,sp
 	movem.l	(sp)+,d1-d7/a0-a2
 	rts
 

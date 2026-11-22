@@ -15,6 +15,49 @@
 # older Falcon programs.  The ST engine goes under its own name instead and
 # is started directly; the game files are the same as main's.
 
+# T119, T153, T154 passed (user, 2026-11-18), T152 passed (user,
+# 2026-11-19); their lines went.
+
+# T159: passed (2026-11-20); contains T158. 2D map faster, tile pairs
+# (E46); T159ASL the same without pairs (NO_TILEPAIRS).  Main's current
+# state with its E44 hooks; light frame clock (FRAME_CLOCK, FC_LIGHT), each
+# writes its own .TXT at the exit through the game's menu.
+# T159	st	build/t159/T159SL.TOS	T159SL.TOS
+# T159	st	build/t159/T159ASL.TOS	T159ASL.TOS
+
+# T157: the sky of 3D cities in Timer B steps (Sky_steps, default 8);
+# second build 2026-11-20 on main's current state, with ZEIGERTAKT: plus E45
+# (TOS's Timer C and ACIA let Timer B in) and the central cache by use;
+# third build 2026-11-20: the sky steps' own handler writes first
+# (St_himmel_int, the band edges in the border);
+# STPAL.DAT with the sky colour alone in the city palettes 5, 13, 14.
+# passed (user, 2026-11-20): T157	st	build/t157/T157ST.TOS	T157ST.TOS
+# passed (user, 2026-11-20): T157	st	build/t157/STPAL.DAT	STPAL.DAT
+
+# T161: a 3D map entered in the dark takes STPAL.DAT's groups through
+# Thalion's Backup_pal (Grandfather's cellar: ceiling and floor two browns).
+# Release build of st 1239df0 plus the change, 1.07 en.
+# passed (user, 2026-11-22, ST and STE): T161	st	build/t161/T161ST.TOS	T161ST.TOS
+
+# T156: Drugged_FX colours on the ST; T50's state plus Drogen_farben.
+T156	st	build/t156/T156ST.TOS	T156ST.TOS
+
+# T160: passed (2026-11-20). ST intro, the lower border open while the screens switch (contains
+# T155, passed in its core: the clouds stay light).
+# T160	st	build/t160/INTROST.TOS	INTROST.TOS
+
+# T155: passed in its core (2026-11-19); folded into T160.
+# T155	st	build/t155/INTROST.TOS	INTROST.TOS
+
+# T151: ST intro, the zoom's fold as code of its own per call (planets,
+# Lyramion, meteor); I150.TOS is the T150 build for comparison.
+# passed (c7b45a9): T151	st	build/t151/INTROST.TOS	INTROST.TOS
+# passed (c7b45a9): T151	st	build/t150/INTROST.TOS	I150.TOS
+
+# T150: ST intro, the start menu's fade (text in register 15) and the
+# highlight of the entry under the pointer (register 9, colour 9 as 8).
+# passed (bde3d63): T150	st	build/t150/INTROST.TOS	INTROST.TOS
+
 # T114: Lyramion (pal 1) as the user set it in the palette editor: OKLab,
 # UI ramp 3 registers, colour 21 a register of its own.
 

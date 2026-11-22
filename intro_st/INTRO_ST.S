@@ -545,6 +545,11 @@ Mouse_vector:
 ; TOS's VBL no longer runs; we count _frclock ourselves, because TOS waits
 ; for it, after bombs even before the emergency exit (T16).
 ;
+; While Screens_switch works (Screens_busy, several frames) only the part
+; above runs: Timer B and the colours, so the lower border stays open
+; (T160); the display and Thalion's VBL wait, as they did when
+; Screens_switch held the whole VBL off.
+;
 ; Frame_base: the Shifter reloads the video counter from the base registers
 ; a few lines before the VBL, and it stands still until the first line is
 ; fetched.  So the counter read here is the base this frame shows, whatever
@@ -575,6 +580,8 @@ Vbl:
 	bsr	Dump_key		; DUMP_ST.S
 	endc
 	movem.l	(sp)+,d0-d7/a0-a1
+	tst.b	Screens_busy		; Screens_switch at work: no display,
+	bne.b	.busy			; no Thalion VBL (T160)
 	cmp.l	#THALION_VBL,VEK_LEVEL3.w
 	beq.b	.thalion		; display at the end of Thalion's VBL
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -583,6 +590,7 @@ Vbl:
 .thalion:
 	move.l	VEK_LEVEL3.w,-(sp)
 	rts
+.busy:	rte
 
 THALION_VBL	equ	Intro_h0_2522		; Thalion's level-3 handler
 
@@ -674,6 +682,7 @@ Meteor_begin:
 Clouds_begin:
 	SCENE	5
 	sf	Menu_st_ready		; Thalion unpacks the menu picture anew
+	sf	Overlay_menu
 	move.l	a0,-(sp)
 	bsr	Display_hold
 	lea	Screens_clouds,a0
@@ -1054,6 +1063,7 @@ Logo_begin:
 	movem.l	d0/a0,-(sp)
 	bsr	Display_hold
 	move.w	#1,Overlay_register
+	sf	Overlay_menu
 	lea	Screens_logo,a0
 	bsr	Screens_switch
 	movem.l	(sp)+,d0/a0
@@ -1430,15 +1440,25 @@ Clouds_column:
 ; Thalion now makes the menu's screens with the CPU ($F6C: 4 -> 5 planes
 ; into 6:$C8C0, $FB2: copied into 6:$C0): hold the picture.  Covered:
 ; move.l #Intro_h6_C8C0,d0.
+; The menu text's register already here: Thalion switches to five planes
+; at $F94, before Menu_begin ($FB2), and in between Colours_prepare lays
+; plane 4 over by the logo rule into Overlay_register, colour 16.  Left at
+; 1 (or 13 after the AMBERMOON zoom) that register showed colour 16 for
+; some VBL: with a save game (no intro, $D74) colours 16-31 are still 0,
+; and the clouds' white went black (user, 2026-11-19).  The menu picture
+; leaves 15 unused (header of SHOW_ST.S).
 Menu_hold:
 	SCENE	6
+	move.w	#MENU_TEXT_REG,Overlay_register
 	bsr	Display_hold
 	move.l	#Intro_h6_C8C0,d0
 	jmp	Intro_h0_F54
 
 ; Menu_begin -- K3 at $FB2: Thalion's copy of the shown menu screen into the
 ; other one, then both into the table (6:$C8C0 and 6:$C0, 320 x 256 x 5,
-; MODE_TEXT, the text in register 1).  From here Thalion's menu draws into
+; MODE_TEXT, the text in register 15, which the menu picture leaves unused:
+; with 1, the clouds' eed, Thalion's fade of the text faded the clouds too;
+; the highlight in 9, Text_bring, T150).  From here Thalion's menu draws into
 ; the shown screen: the entries with the CPU (Menu_texts), the highlight
 ; by blits.  Covered: movea.l Intro_h5_20,a0.
 Menu_begin:
@@ -1449,7 +1469,8 @@ Menu_begin:
 .k:	move.l	(a0)+,(a1)+
 	dbf	d7,.k
 	move.l	a0,-(sp)
-	move.w	#1,Overlay_register
+	move.w	#MENU_TEXT_REG,Overlay_register
+	st	Overlay_menu
 	lea	Screens_menu,a0
 	bsr	Screens_switch
 	move.l	(sp)+,a0
@@ -1733,6 +1754,7 @@ Library_missed:		ds.w	1
 Old_colours:		ds.w	16
 St_palette:		ds.w	16	; written to the ST at the next VBL
 Split_count:		ds.w	1	; colours Tb_border sets at line 200
+Screens_busy:		ds.w	1	; byte 0: Screens_switch at work (Vbl)
 Split_colours:		ds.w	2*4	; register offset, ST value
 Colour_table:		ds.w	$1000	; Amiga $0RGB -> ST register value
 Amiga_register:		ds.b	AR_SIZE

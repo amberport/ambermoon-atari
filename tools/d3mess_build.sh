@@ -1,8 +1,9 @@
 #!/bin/sh
 # d3mess_build.sh -- the program of test T73 (docs/05b): how fast the DSP host
-# port is (T73HOST.TOS, musik/HOSTMESS.S).  Where a 3D frame's time goes
-# (D3MESS, engine/src/HULL/D3_MESS.S) is measured with T74OLD/T74NEW since
-# 2026-11-04 (tools/floor_build.sh).
+# port is (T73HOST.TOS, musik/HOSTMESS.S).  Where a 3D frame's time goes is
+# measured with the frame clock (tools/frameclock_build.sh); D3MESS
+# (engine/src/HULL/D3_MESS.S) is built with VASM_EXTRA="-DZEIGERTAKT=1
+# -DD3MESS=1".
 #
 #   sh tools/d3mess_build.sh
 #

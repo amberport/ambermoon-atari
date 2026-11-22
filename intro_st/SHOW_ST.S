@@ -32,13 +32,20 @@
 ;   logo type (colours 16-31 all the same, or 17-31 = 1-15: the stars of
 ;   the logo scenes): only where planes 0-3 are 0 (a star behind the logo
 ;   stays hidden), in colour 16
-;   other (the menu text): everywhere, in colour 31
+;   other (PRESENTS): everywhere, in colour 31
+;   the menu (Overlay_menu, set by Menu_begin; MENU_NINE, MENU_TEXT):
+;   everywhere, in colour 31, also while Thalion's colours 16-31 still equal 0-15; where
+;   planes 0-3 are 14 under the text (Thalion's highlight blit, colour 30)
+;   in register 9 instead, which shows colour 30 there (rows the highlight
+;   cycle at 1:$200); the picture's colour 9 (333) shows as colour 8 (344)
 ; Overlay_register is 1 (near white in every five-plane palette of the
-; intro, eed, ddd; THALION uses it on 8 pixels) and 13 while the AMBERMOON
-; logo zooms (it leaves 13 and 14 unused; Zoom_clear, INTRO_ST.S).  DEVIATION
-; (goals 1 and 2), docs/17-deviations.md D3: those 8 THALION pixels show
-; the stars' white.  The menu's text colours 16-31 and the highlight are
-; one colour.
+; intro, eed, ddd; THALION uses it on 8 pixels), 13 while the AMBERMOON
+; logo zooms (it leaves 13 and 14 unused; Zoom_clear, INTRO_ST.S) and 15 in
+; the menu (its picture leaves 15 unused in every version, 1.01 to 1.21;
+; with 1 the clouds' colour eed faded with Thalion's text, T150).
+; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: those 8 THALION
+; pixels show the stars' white.  The menu's text colours 16-31 are one
+; colour (31) apart from 30, its background colour 9 shows as 8 (T150).
 ;
 ; **Held picture.**  Where Thalion changes the format of its screens with
 ; the CPU (logo -> space, any scene -> clouds, clouds -> menu), Display_hold
@@ -52,6 +59,13 @@
 ; ***************************************************************************
 
 ; The state of a picture: what the copper list and the registers show
+; The menu (Overlay_menu): the text in MENU_TEXT_REG (Thalion's colour 31),
+; the highlighted entry in MENU_HIGH_REG (colour 30), whose background
+; colour MENU_NINE shows as MENU_HIGH_AS (header).
+MENU_TEXT_REG	equ	15
+MENU_HIGH_REG	equ	9
+MENU_HIGH_AS	equ	8
+
 S_PLANES	equ	0		; 4 or 5; 0: nothing shown
 S_STEP		equ	2		; bytes from one row of a plane to the next
 S_VSTART	equ	4		; raster line of row 0
@@ -78,6 +92,7 @@ Display_setup:
 	clr.w	Shown_busy
 	clr.l	Shown_entry
 	move.w	#1,Overlay_register
+	sf	Overlay_menu
 	lea	Ptr_base,a0		; Pointer_colours: search every v once
 	moveq	#16-1,d0
 .pb:	move.w	#-1,(a0)+
@@ -635,8 +650,8 @@ Rows_convert:
 
 ; ***************************************************************************
 ; Overlay_apply -- plane 4 of the rows Rows_convert just did, laid over
-; the ST screen a3 in Overlay_register (header).  Groups without a plane-4
-; pixel cost a test.
+; the ST screen a3 in Overlay_register (header); the menu by Menu_overlay.
+; Groups without a plane-4 pixel cost a test.
 ;   Changes d0-d7/a0-a1.
 ; ***************************************************************************
 Overlay_apply:
@@ -648,6 +663,8 @@ Overlay_apply:
 	add.l	d0,a0
 	move.w	S_STEP(a6),d6
 	sub.w	#AMIGA_ROW,d6
+	tst.b	Overlay_menu
+	bne	Menu_overlay
 	move.w	Overlay_register,d3	; bits: set or clear in plane n
 	move.b	Overlay_logo,d4		; logo type: only where planes 0-3 are 0
 	subq.w	#1,d1
@@ -692,6 +709,72 @@ Overlay_apply:
 	rts
 
 ; ***************************************************************************
+; MENU_NINE, MENU_TEXT -- the menu's plane logic for one group of 16
+; pixels, planes 0-3 in d2-d5, plane 4 in d0 (not 0 for MENU_TEXT); d7 is
+; scratch.  MENU_NINE: the picture's colour MENU_HIGH_REG (planes 0-3 of
+; the background) -> MENU_HIGH_AS, so that register is the highlight's
+; alone (header, Colours_prepare).  MENU_TEXT, per pixel of plane 4 by
+; planes 0-3 under it:
+;   14 (Thalion's highlight blit, colour 30)  -> MENU_HIGH_REG
+;   anything else (the text, colour 31)       -> MENU_TEXT_REG
+; Used by Menu_overlay (rows already in the ST screen) and Text_bring
+; (TARGET_ST.S: straight from the buffer, each word written once).
+; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: the menu's colour 9
+; shows as colour 8.
+; ***************************************************************************
+	if	(MENU_HIGH_REG<>9)|(MENU_HIGH_AS<>8)|(MENU_TEXT_REG<>15)
+	fail	"MENU_NINE/MENU_TEXT: the plane logic is written for 9, 8 and 15"
+	endif
+MENU_NINE	macro			; 9 (1001) -> 8 (1000)
+	move.w	d3,d7
+	or.w	d4,d7
+	not.w	d7
+	and.w	d5,d7
+	and.w	d2,d7
+	eor.w	d7,d2
+	endm
+MENU_TEXT	macro			; 14 (1110) under the text -> 9 (1001), the rest -> 15
+	move.w	d2,d7
+	not.w	d7
+	and.w	d3,d7
+	and.w	d4,d7
+	and.w	d5,d7
+	and.w	d0,d7			; the highlight's pixels
+	or.w	d0,d2			; planes 0 and 3: set in both
+	or.w	d0,d5
+	eor.w	d7,d0			; the text's pixels
+	or.w	d0,d3			; planes 1 and 2: the text's only
+	or.w	d0,d4
+	not.w	d7
+	and.w	d7,d3
+	and.w	d7,d4
+	endm
+
+; ***************************************************************************
+; Menu_overlay -- the menu (Overlay_menu) on the conversion path
+; (Overlay_apply): d1 rows of plane 4 (a0, d6 bytes from the end of one
+; row to the next) over the ST rows a1, by MENU_NINE and MENU_TEXT.  The
+; target screens take Text_bring (TARGET_ST.S) instead.
+;   Changes d0-d5/d7/a0-a1.
+; ***************************************************************************
+Menu_overlay:
+	subq.w	#1,d1
+.row:	swap	d1
+	move.w	#AMIGA_ROW/2-1,d1	; groups (rows in the high word)
+.grp:	movem.w	(a1),d2-d5		; planes 0-3
+	MENU_NINE
+	move.w	(a0)+,d0		; plane 4: the text
+	beq.b	.put
+	MENU_TEXT
+.put:	movem.w	d2-d5,(a1)
+	addq.l	#8,a1
+	dbf	d1,.grp
+	add.w	d6,a0
+	swap	d1
+	dbf	d1,.row
+	rts
+
+; ***************************************************************************
 ; Colours_prepare -- St_palette for the next VBL from the colours Thalion's
 ; VBL wrote (Amiga_register), the overlay colour for five planes, and the
 ; colour change of the copper list for Tb_border.  Shown_amiga: the Amiga
@@ -713,8 +796,15 @@ Colours_prepare:
 	move.w	Amiga_register+AR_BPLCON0,d0
 	and.w	#$7000,d0
 	cmp.w	#$5000,d0		; five planes
-	bne.b	.copy
+	bne	.copy
+	; the menu: colour 31 in a register of its own (Menu_begin)
+	tst.b	Overlay_menu
+	beq.b	.type
+	sf	Overlay_logo
+	move.w	Amiga_register+AR_COLOR00+31*2,d0
+	bra.b	.over
 	; logo type: colours 16-31 all alike, or 17-31 = 1-15
+.type:
 	lea	Amiga_register+AR_COLOR00+16*2,a0
 	moveq	#15-1,d7
 	move.w	(a0)+,d0
@@ -739,6 +829,16 @@ Colours_prepare:
 	add.w	d0,d0
 	lea	Colour_work,a2
 	move.w	0(a1,d0.w),0(a2,d1.w)
+	; the menu: colour 30 (the highlight) in MENU_HIGH_REG; for the pointer
+	; it shows MENU_HIGH_AS's colour, so Nearest_register (the first of
+	; equals) never takes the cycling register
+	tst.b	Overlay_menu
+	beq.b	.copy
+	move.w	Amiga_register+AR_COLOR00+30*2,d0
+	and.w	#$0FFF,d0
+	add.w	d0,d0
+	move.w	0(a1,d0.w),MENU_HIGH_REG*2(a2)
+	move.w	Shown_amiga+MENU_HIGH_AS*2,Shown_amiga+MENU_HIGH_REG*2
 .copy:	movem.l	Colour_work,d0-d7
 	movem.l	d0-d7,St_palette
 	; the copper list's colour change: only at ST line 200, in Tb_border
@@ -1084,6 +1184,7 @@ Ptr_map:		ds.b	16	; v -> register | $10 (0 for v = 0)
 Ptr_key_att:		ds.b	1
 Display_busy:		ds.b	1
 Overlay_logo:		ds.b	1
+Overlay_menu:		ds.b	1	; the menu: overlay = colour 31 (Menu_begin)
 Pointer_on_screen:	ds.b	1
 Shown_direct:		ds.b	1	; the ST shows a target screen
 Display_held:		ds.b	1	; Display_hold: nothing converted

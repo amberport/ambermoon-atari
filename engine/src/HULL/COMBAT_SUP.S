@@ -94,6 +94,15 @@ zm_ytab		equ	Am2cpu_9_0EBDC	; .w je Zielzeile der Quellschritt
 	ENDC
 	ENDC
 
+	; The shape cache (ZK_ON, see "ST: zoomed shapes kept whole" below)
+	IFD	ZIEL_ST
+	IFND	COMBAT_ZOOM_OLD
+	IFND	COMBAT_SHAPES_OFF
+ZK_ON	= 1
+	ENDC
+	ENDC
+	ENDC
+
 	SECTION	Fast_BSS,bss
 zm_ziel:	ds.l	1		; rechte Zielgruppe der aktuellen Zeile
 zm_spalten:	ds.w	2*320+1		; je Zielspalte Byte und Bitnummer, -1 am Ende
@@ -211,6 +220,10 @@ zm_zl_gerade:
 	clr.w	zm_grenze		; die erste Zeile fragt
 	IFD	ZIEL_ST
 	jsr	St_zeilen_pruefen	; einmal, dann je Zeile schnell
+	IFD	ZK_ON
+	bsr	Zoom_shape_try		; Z: drawn whole from the cache
+	beq	Zoom_aus
+	ENDC
 	IFND	COMBAT_ZOOM_OLD
 	bsr	Zoom_rows_prepare		; the row conversion for this call
 	ENDC
@@ -352,7 +365,11 @@ zm_naechste:
 	subq.w	#1,zm_rest
 	bpl	zm_zeile
 Zoom_aus:
+	IFD	ZK_ON
+	bra	Zoom_shape_end		; the shape cache's end of a call
+	ELSE
 	rts
+	ENDC
 
 ; zm_schreiben -- die Gruppe aus d3..d7 nach a1: wo einer der Punkte
 ; gesetzt ist (Maske), die Ebenen 0..4 aus d3..d7, 5..7 aus der Bank; sonst
@@ -502,6 +519,13 @@ zst_ze_aus:
 ; Ebenen 0..3 aus d3..d6; sonst bleibt der Schirm.  Danach d3..d7 = 0.
 ; Nimmt d0/d1.
 zst_schreiben:
+	IFD	ZK_ON
+	tst.b	zk_capturing
+	beq.b	zsts_go
+	move.w	d7,d0			; the mask: every point not transparent
+	bsr	zk_cap
+zsts_go:
+	ENDC
 	tst.w	d7
 	beq.b	zsts_aus		; ganz durchsichtig
 	move.w	d7,d1
@@ -669,6 +693,17 @@ zr_end:
 ; without transparent points is written without masking.  Then d3..d7 = 0.
 ; Takes d0/d1.
 zr_write:
+	IFD	ZK_ON
+	tst.b	zk_capturing
+	beq.b	zrw_go
+	move.w	d7,d0			; the mask as below: d7 or the planes
+	or.w	d3,d0
+	or.w	d4,d0
+	or.w	d5,d0
+	or.w	d6,d0
+	bsr	zk_cap
+zrw_go:
+	ENDC
 	or.w	d3,d7
 	or.w	d4,d7
 	or.w	d5,d7
@@ -1099,6 +1134,430 @@ zckc_same:
 	movem.l	(sp)+,d0/a2-a3
 	rts
 	ENDC
+
+	IFD	ZK_ON
+; ***************************************************************************
+; ST: zoomed shapes kept whole (Falcon Tempo, 2026-11-17, ST's wish (2) of
+; the same day, E31 time).  In combat's idle animation Thalion redraws the
+; whole monster row every animation step, each monster zoomed again point by
+; point (Hatari, 449, eight imps: the zoom 35 % of the time).  Most of those
+; calls draw a picture they drew before.
+;
+; **What is kept:** the groups the point loop writes, as it writes them: per
+; group of 16 screen points its mask and its four plane words (zr_write and
+; zst_schreiben hand them to zk_cap while a call is captured).  Drawn again
+; (zk_replay) each group goes to the screen with the same rule as there: a
+; mask of 0 writes nothing, $FFFF writes the planes, any other mask merges
+; them.  So a picture from the cache is the point loop's picture by
+; construction; COMBAT_SHAPES_CHECK compares the two all the same.
+;
+; **The key** (ZK_KEY, kept in front of the picture): everything the groups
+; depend on besides the source's bytes, as it is at the time of the call:
+; the bit of the rightmost target column (where the groups fall), rows,
+; columns, the source row length, the groups a row; the source point of
+; each target column (zm_spalten); the source row of each target row (from
+; zm_ytab, as zm_naechste steps); per target row its set and the set's
+; ST_GEN (ST_TAB decides the registers).  Position, Work_screen and what is
+; on the screen are not part of the picture: the replay starts at zm_ziel.
+; The source itself is compared by St_cache_take in full on every call
+; (finding 271), under its own tag ZK_TAG.  A shape at another bit phase
+; (x & 15) is another entry: drawing stays a copy without shifting.
+;
+; **When:** only from a shape's second appearance on (zk_seen, a ring of the
+; last ZK_SEEN signatures): a monster stepping forward has a new size every
+; frame and must not push the idle animations out of the cache.  The second
+; time the call is drawn as always and captured; St_cache_take stores it
+; afterwards (Zoom_shape_store), never during the draw, which calls the
+; cache itself for its rows.  From the third time it is replayed.  Not the
+; silhouette, not a picture bigger than ZK_MAX bytes.
+;
+; Switches: COMBAT_SHAPES_OFF builds without this.  COMBAT_SHAPES_CHECK: on
+; every hit the cache's picture is drawn, set aside, the screen put back,
+; and the call drawn as always; at its end the screen rows are compared
+; (zkc_hits, zkc_diff, read in the debugger).
+; Counters in every build: zk_firsts, zk_stores, zk_hits.
+; ***************************************************************************
+
+ZK_TAG		= CC_TAG_ZOOM+1		; St_cache_take's tag of the shapes (>= $100)
+ZK_MAX		= 16000			; bytes of a cached picture with its key at most
+ZK_SEEN		= 64			; signatures remembered
+ZK_HEAD		= 10			; key: bit, rows, columns, row length, groups a row
+
+	SECTION	Fast_BSS,bss
+zk_buf:		ds.b	ZK_MAX		; valid word, key, groups: built for the cache
+zk_seen:	ds.l	3*ZK_SEEN	; source, d2, result bytes
+zk_capp:	ds.l	1		; capture: the next group
+zk_capend:	ds.l	1		; ... behind the last one
+zk_d2:		ds.l	1		; St_cache_take's key of this call
+zk_firsts:	ds.l	1		; shapes seen for the first time
+zk_stores:	ds.l	1		; pictures stored
+zk_hits:	ds.l	1		; pictures drawn from the cache
+zk_srcbytes:	ds.w	1		; St_cache_take's d0
+zk_size:	ds.w	1		; ... d1: valid word, key, groups
+zk_klen:	ds.w	1		; bytes of the key
+zk_wpr:		ds.w	1		; groups a row (zr_write calls)
+zk_seen_next:	ds.w	1		; the ring's next place (byte offset)
+zk_capturing:	ds.b	1		; <> 0: zk_cap keeps the groups
+	IFD	COMBAT_SHAPES_CHECK
+zkc_pending:	ds.b	1		; <> 0: Zoom_aus compares
+	even
+zkc_hits:	ds.l	1		; hits compared
+zkc_diff:	ds.l	1		; ... whose screen rows differed
+zkc_before:	ds.b	200*SCRROW	; the rows before the cache's picture
+zkc_after:	ds.b	200*SCRROW	; and with it
+	ENDC
+	even
+
+	SECTION	Program,code
+
+; Zoom_shape_try -- from zm_los, after St_zeilen_pruefen and the tables.
+;   OUT: Z set: the call is drawn (from the cache).  Z clear: draw it as
+;   always (and zk_capturing may be set).  All registers stay.
+Zoom_shape_try:
+	movem.l	d0-d7/a0-a6,-(sp)
+	sf	zk_capturing
+	tst.b	zm_silh
+	bne	zkt_no
+	move.l	zm_quelle,d0
+	btst	#0,d0
+	bne	zkt_no			; the cache wants it even
+	; ---- groups a row: as zr_write is called (an empty one at the end
+	; when the leftmost column is the first of its group) ----
+	move.w	zm_x,d0
+	move.w	d0,d1
+	add.w	zm_breite,d1
+	subq.w	#1,d1
+	lsr.w	#4,d1
+	move.w	d0,d2
+	lsr.w	#4,d2
+	sub.w	d2,d1
+	addq.w	#1,d1
+	and.w	#15,d0
+	bne.b	zkt_w1
+	addq.w	#1,d1
+zkt_w1:	move.w	d1,zk_wpr
+	; ---- sizes: key ZK_HEAD + 2 a column + 8 a row, groups 10 bytes ----
+	moveq	#0,d3
+	move.w	zm_hoehe,d3
+	mulu.w	d3,d1
+	mulu.w	#10,d1			; picture bytes
+	move.l	d3,d0
+	lsl.l	#3,d0
+	moveq	#0,d2
+	move.w	zm_breite,d2
+	add.l	d2,d0
+	add.l	d2,d0
+	add.l	#ZK_HEAD,d0		; key bytes
+	move.w	d0,zk_klen
+	add.l	d0,d1
+	addq.l	#2,d1			; the valid word
+	cmp.l	#ZK_MAX,d1
+	bhi	zkt_no
+	move.w	d1,zk_size
+	moveq	#0,d0
+	move.w	zm_qhoehe,d0
+	mulu.w	zm_zeilenlaenge,d0
+	cmp.l	#$7FFE,d0
+	bhi	zkt_no
+	move.w	d0,zk_srcbytes
+	; ---- St_cache_take's key: size, phase, place in the column ----
+	move.w	zm_hoehe,d2
+	swap	d2
+	move.w	zm_breite,d2
+	move.l	d2,d0
+	move.w	zm_x,d0
+	and.w	#15,d0
+	ror.l	#4,d0			; the phase in the top bits
+	clr.w	d0
+	eor.l	d0,d2
+	move.w	zm_y,d0
+	and.w	#$FF,d0
+	lsl.w	#8,d0
+	eor.w	d0,d2
+	move.l	d2,zk_d2
+	; ---- seen before?  The ring of signatures ----
+	move.l	zm_quelle,d0
+	move.w	zk_size,d1
+	lea	zk_seen,a2
+	moveq	#ZK_SEEN-1,d3
+zkt_seek:
+	cmp.l	(a2),d0
+	bne.b	zkt_snext
+	cmp.l	4(a2),d2
+	bne.b	zkt_snext
+	cmp.w	10(a2),d1
+	beq.b	zkt_seen
+zkt_snext:
+	lea	12(a2),a2
+	dbf	d3,zkt_seek
+	addq.l	#1,zk_firsts		; the first time: only remember it
+	lea	zk_seen,a2
+	move.w	zk_seen_next,d3
+	adda.w	d3,a2
+	move.l	d0,(a2)+
+	move.l	d2,(a2)+
+	clr.w	(a2)+
+	move.w	d1,(a2)
+	add.w	#12,d3
+	cmp.w	#12*ZK_SEEN,d3
+	bcs.b	zkt_s1
+	moveq	#0,d3
+zkt_s1:	move.w	d3,zk_seen_next
+	bra	zkt_no
+zkt_seen:
+	; ---- the key of this call into zk_buf+2 ----
+	lea	zk_buf+2,a2
+	move.w	zm_bit,(a2)+
+	move.w	zm_hoehe,(a2)+
+	move.w	zm_breite,(a2)+
+	move.w	zm_zeilenlaenge,(a2)+
+	move.w	zk_wpr,(a2)+
+	lea	zm_spalten,a3		; each target column's source point
+zkt_col:
+	move.w	(a3)+,d0
+	bmi.b	zkt_col_end
+	move.w	(a3)+,d1
+	lsl.w	#3,d0
+	addq.w	#7,d0
+	sub.w	d1,d0
+	move.w	d0,(a2)+
+	bra.b	zkt_col
+zkt_col_end:
+	move.l	a0,d0			; each target row's source row
+	sub.l	zm_quelle,d0
+	lea	zm_ytab,a3
+	move.w	zm_hoehe,d3
+	subq.w	#1,d3
+zkt_row:
+	move.w	d0,(a2)+
+	move.w	(a3)+,d1
+	muls.w	zm_zeilenlaenge,d1
+	add.l	d1,d0
+	dbf	d3,zkt_row
+	move.w	zm_y,d0			; each target row's set
+	move.w	zm_hoehe,d3
+	subq.w	#1,d3
+zkt_set:
+	jsr	St_zeilensatz_schnell
+	move.l	a0,(a2)+
+	move.w	ST_GEN(a0),(a2)+
+	addq.w	#1,d0
+	dbf	d3,zkt_set
+	move.l	a2,d0			; the key's length as reckoned?
+	sub.l	#zk_buf+2,d0
+	cmp.w	zk_klen,d0
+	bne	zkt_no			; (never: the column table is zm_breite long)
+	; ---- in the cache? ----
+	move.l	zm_quelle,a0
+	move.w	zk_srcbytes,d0
+	move.w	zk_size,d1
+	move.l	zk_d2,d2
+	move.w	#ZK_TAG,d3
+	lea	zk_invalid(pc),a1
+	jsr	St_cache_take
+	bne	zkt_no			; not cacheable
+	cmp.w	#1,(a3)+
+	bne.b	zkt_capture		; new room, or a rebuilt one
+	lea	zk_buf+2,a2
+	move.w	zk_klen,d0
+	lsr.w	#1,d0
+	subq.w	#1,d0
+zkt_cmp:
+	cmpm.w	(a2)+,(a3)+
+	dbne	d0,zkt_cmp
+	bne.b	zkt_capture		; another key under the same signature
+	; ---- a hit: a3 is the picture ----
+	addq.l	#1,zk_hits
+	IFD	COMBAT_SHAPES_CHECK
+	bsr	zkc_save
+	bsr	zk_replay
+	bsr	zkc_swap
+	st	zkc_pending
+	bra	zkt_no			; drawn as always, compared at Zoom_aus
+	ELSE
+	bsr	zk_replay
+	movem.l	(sp)+,d0-d7/a0-a6
+	move.w	#4,-(sp)		; Z set: drawn
+	rtr
+	ENDC
+zkt_capture:
+	lea	zk_buf+2,a2
+	adda.w	zk_klen,a2
+	move.l	a2,zk_capp
+	lea	zk_buf,a2
+	adda.w	zk_size,a2
+	move.l	a2,zk_capend
+	st	zk_capturing
+zkt_no:
+	movem.l	(sp)+,d0-d7/a0-a6
+	clr.w	-(sp)			; Z clear: draw as always
+	rtr
+
+; zk_invalid -- St_cache_take's converter: a room not yet filled.
+zk_invalid:
+	clr.w	(a3)
+	rts
+
+; zk_cap -- keep one group: d0 its mask, d3..d6 its planes.  All registers
+; stay but the flags.
+zk_cap:
+	move.l	a0,-(sp)
+	move.l	zk_capp,a0
+	cmpa.l	zk_capend,a0
+	bcc.b	zkc_over
+	move.w	d0,(a0)+
+	move.w	d3,(a0)+
+	move.w	d4,(a0)+
+	move.w	d5,(a0)+
+	move.w	d6,(a0)+
+	move.l	a0,zk_capp
+	move.l	(sp)+,a0
+	rts
+zkc_over:				; more groups than reckoned: never stored
+	move.l	zk_capend,a0
+	addq.l	#2,a0
+	move.l	a0,zk_capp
+	move.l	(sp)+,a0
+	rts
+
+; Zoom_shape_end -- Zoom_aus: a captured call into the cache; the check.
+;   Takes all registers (Thalion's entry restores them).
+Zoom_shape_end:
+	tst.b	zk_capturing		; the groups of this call were kept
+	beq.b	zke_1
+	bsr	Zoom_shape_store
+zke_1:
+	IFD	COMBAT_SHAPES_CHECK
+	tst.b	zkc_pending		; the cache's picture against this one
+	beq.b	zke_2
+	bsr	Zoom_shape_compare
+zke_2:
+	ENDC
+	rts
+
+; Zoom_shape_store -- at Zoom_aus, after a captured call: into the cache.
+;   Takes all registers (Thalion's entry restores them).
+Zoom_shape_store:
+	sf	zk_capturing
+	move.l	zk_capp,d0
+	cmp.l	zk_capend,d0
+	bne.b	zks_out			; not the groups the key promised
+	move.w	#1,zk_buf
+	move.l	zm_quelle,a0
+	move.w	zk_srcbytes,d0
+	move.w	zk_size,d1
+	move.l	zk_d2,d2
+	move.w	#ZK_TAG,d3
+	lea	zk_invalid(pc),a1
+	jsr	St_cache_take
+	bne.b	zks_out
+	lea	zk_buf,a2		; found or made: the picture into its room
+	move.w	zk_size,d0
+	lsr.w	#1,d0
+	subq.w	#1,d0
+zks_copy:
+	move.w	(a2)+,(a3)+
+	dbf	d0,zks_copy
+	addq.l	#1,zk_stores
+zks_out:
+	rts
+
+; zk_replay -- the picture behind the key at a3 onto the screen from
+;   zm_ziel, group by group as zr_write wrote it.  Takes d0/d1/d5/d6/a1-a3.
+zk_replay:
+	move.l	a3,a2
+	move.l	zm_ziel,a1
+	move.w	zm_hoehe,d6
+	subq.w	#1,d6
+zkr_row:
+	move.l	a1,a3
+	move.w	zk_wpr,d5
+	subq.w	#1,d5
+zkr_group:
+	move.w	(a2)+,d0
+	beq.b	zkr_empty
+	cmp.w	#-1,d0
+	beq.b	zkr_opaque
+	move.w	d0,d1
+	not.w	d1			; d1 = what stays
+	move.w	(a3),d0
+	and.w	d1,d0
+	or.w	(a2)+,d0
+	move.w	d0,(a3)
+	move.w	2(a3),d0
+	and.w	d1,d0
+	or.w	(a2)+,d0
+	move.w	d0,2(a3)
+	move.w	4(a3),d0
+	and.w	d1,d0
+	or.w	(a2)+,d0
+	move.w	d0,4(a3)
+	move.w	6(a3),d0
+	and.w	d1,d0
+	or.w	(a2)+,d0
+	move.w	d0,6(a3)
+	lea	-TROW(a3),a3
+	dbf	d5,zkr_group
+	bra.b	zkr_next
+zkr_opaque:
+	move.l	(a2)+,(a3)
+	move.l	(a2)+,4(a3)
+	lea	-TROW(a3),a3
+	dbf	d5,zkr_group
+	bra.b	zkr_next
+zkr_empty:
+	addq.l	#8,a2
+	lea	-TROW(a3),a3
+	dbf	d5,zkr_group
+zkr_next:
+	lea	SCRROW(a1),a1
+	dbf	d6,zkr_row
+	rts
+
+	IFD	COMBAT_SHAPES_CHECK
+; zkc_save -- the call's screen rows into zkc_before.  Keeps a3.
+zkc_save:
+	bsr.b	zkc_rows
+	lea	zkc_before,a1
+zkcs_l:	move.l	(a0)+,(a1)+
+	dbf	d0,zkcs_l
+	rts
+; zkc_swap -- the rows with the cache's picture into zkc_after, the rows
+; before back onto the screen.
+zkc_swap:
+	bsr.b	zkc_rows
+	lea	zkc_after,a1
+	lea	zkc_before,a2
+zkcw_l:	move.l	(a0),(a1)+
+	move.l	(a2)+,(a0)+
+	dbf	d0,zkcw_l
+	rts
+; zkc_rows -- a0 = the first screen row of the call, d0 = its longs - 1.
+zkc_rows:
+	move.l	Work_screen,a0
+	move.w	zm_y,d0
+	mulu.w	#SCRROW,d0
+	adda.l	d0,a0
+	move.w	zm_hoehe,d0
+	mulu.w	#SCRROW/4,d0
+	subq.w	#1,d0
+	rts
+; Zoom_shape_compare -- at Zoom_aus: the rows drawn as always against the
+; cache's.  Takes all registers.
+Zoom_shape_compare:
+	sf	zkc_pending
+	addq.l	#1,zkc_hits
+	bsr.b	zkc_rows
+	lea	zkc_after,a1
+zkcc_l:	cmpm.l	(a0)+,(a1)+
+	dbne	d0,zkcc_l
+	beq.b	zkcc_same
+	addq.l	#1,zkc_diff
+zkcc_same:
+	rts
+	ENDC
+
+	ENDC	; ZK_ON
 
 	ENDC	; COMBAT_ZOOM_OLD
 	ENDC	; ZIEL_ST

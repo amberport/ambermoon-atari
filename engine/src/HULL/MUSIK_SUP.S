@@ -123,6 +123,21 @@ mi_wahl:
 ; Ring, DSP-Code).  Die drei Einsprunge fuer MAIN.S und Bibliothek_vbl
 ; fuehren zum YM-Spieler (MUSIK_YM.S, seit 2026-10-10); ohne MUSIK_YM.BIN
 ; oder mit MUSIC=OFF in AMBER.INF bleibt es still.
+; MU_CLOCK routine: in the measuring build FRAME_CLOCK the music is section
+; 31 of the frame clock, inside the VBL's 21 (FRAME_CLOCK.S, 2026-11-20);
+; by hand, as FC_DIRECT is defined only later (D3_FRAME.S).  Before the
+; clock is bound it falls through to the plain path.
+MU_CLOCK	MACRO
+	tst.b	fc_bound
+	beq.s	.mc_plain\@
+	jsr	fc_in
+	dc.w	31
+	jsr	\1
+	jsr	fc_out
+	rts
+.mc_plain\@:
+	ENDM
+
 	IFD	ZIEL_ST
 	IFD	MUSIKMESS
 	fail	"MUSIKMESS misst den Falcon-Ton, im ST-Bau gibt es ihn nicht"
@@ -136,6 +151,9 @@ Musik_install:
 Musik_remove:
 	bra	ym_remove
 Musik_vbl:
+	IFD	FRAME_CLOCK
+	MU_CLOCK ym_vbl
+	ENDC
 	bra	ym_vbl
 	ELSE
 
@@ -222,6 +240,9 @@ Musik_remove:
 ; Musik_vbl -- every frame from Bibliothek_vbl (LIBRARY.S).  All registers
 ; stay.
 Musik_vbl:
+	IFD	FRAME_CLOCK
+	MU_CLOCK mu_vbl
+	ENDC
 	IFD	MUSIKMESS
 	bsr	mm_vor			; count, note the clock
 	bsr.s	mu_vbl

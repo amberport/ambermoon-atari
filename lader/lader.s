@@ -8,15 +8,21 @@
 ;
 ;   SAVES        erstes Wort <> 0 -> Merker.  Fehlt SAVES, ist er 0 (Thalion
 ;                bricht dort ab).
+;   ENGINE.TOS   first with the line "P" (user, 2026-11-21): the engine
+;                shows its start page (build, machine, game files,
+;                program address, settings) and ends at once, so the
+;                page comes before the intros, not after the menu.
 ;   FANTASY.TOS  ohne Befehlszeile.
 ;   INTRO.TOS    Befehlszeile "1" mit Merker, sonst "0" (-> Merkerbyte).
 ;                Zurueck kommt die Menuewahl: 0 WEITERSPIELEN,
 ;                1 NEUE QUEST STARTEN, 3 QUIT.
 ;   ENGINE.TOS   Befehlszeile "0" (WEITERSPIELEN, nur mit Merker) oder "1"
 ;                (NEUE QUEST); bei QUIT gar nicht.  Sonst -- INTRO.TOS fehlt,
-;                ein Ladefehler, eine unbekannte Wahl -- leer: ENGINE zeigt
-;                dann sein eigenes Startmenue (Absprache mit der 2D-Session,
-;                2026-09-30).
+;                ein Ladefehler, eine unbekannte Wahl -- the line "-": the
+;                engine then shows its own start menu (Absprache mit der
+;                2D-Session, 2026-09-30).  A line of one character tells
+;                the engine that the loader showed the start page; it
+;                then only writes START.TXT.
 ;   EXTRO.TOS    wenn ENGINE mit -5000 bis -5002 endet (Thalions End_seq):
 ;                Befehlszeile n = -Wert-5000 ("0"-"2"); danach die Frage,
 ;                ob das Ende noch einmal laufen soll (Nutzer, 2026-10-01).
@@ -34,7 +40,6 @@
 ; it reads the cookie _MCH: high word 3 is a Falcon, which starts FANTASY,
 ; INTRO, ENGINE and EXTRO; anything else, or no cookie jar at all (old ST
 ; TOS), is an ST, which starts FANTSYST, INTROST, ENGINEST and EXTROST.
-; The ST has no intros yet, so it goes straight to the engine's start menu.
 ; 68000 instructions only.
 
 Cconws		equ	9
@@ -75,6 +80,11 @@ start:
 	bsr	Merker_lesen
 
 	move.l	Namen,a0
+	move.l	8(a0),a4		; the engine, for its start page alone
+	lea	Zeile_seite,a5
+	bsr	Starten
+
+	move.l	Namen,a0
 	move.l	(a0),a4			; the fantasy intro
 	lea	Leere_zeile,a5
 	bsr	Starten
@@ -89,8 +99,8 @@ start:
 	bsr	Starten
 
 	; Die Wahl entscheidet, ob und wie das Spiel startet.  Ein Ladefehler
-	; ist negativ und faellt wie jede unbekannte Wahl auf die leere Zeile.
-	lea	Leere_zeile,a5
+	; ist negativ und faellt wie jede unbekannte Wahl auf die Zeile "-".
+	lea	Zeile_ohne_wahl,a5
 	cmp.l	#WAHL_QUIT,d0
 	beq	.ende
 	cmp.l	#WAHL_NEU,d0
@@ -297,6 +307,8 @@ Ordner:		dc.b	"AMBFILES",92,0	; 92 = Rueckstrich
 Leere_zeile:	dc.b	0,0		; Befehlszeile: Laenge 0
 Zeile_intro:	dc.b	1,"0",0		; die Ziffer setzt der Lader
 Zeile_engine:	dc.b	1,"0",0
+Zeile_seite:	dc.b	1,"P",0		; the engine's start page alone
+Zeile_ohne_wahl:	dc.b	1,"-",0		; the engine with its own start menu
 Zeile_extro:	dc.b	1,"0",0
 Text_nochmal:	dc.b	27,"E",13,10,"Das Ende noch einmal sehen? (J/N) ",0
 Text_fehler:	dc.b	13,10,"AMBER: Fehler beim Start von ",0

@@ -270,10 +270,6 @@ mousebg: ds.b	MPTR_H*TROW*2
 mousebg2: ds.b	MPTR_H*TROW*2
 mousebg3: ds.b	MPTR_H*TROW*2
 	even
-; Zwischenstueck fuer Update_mouse: die Zeilen, in denen alter und neuer
-; Fleck liegen, hoechstens 2*MPTR_H-1.
-zg_zwischen: ds.b	2*MPTR_H*SCRROW
-	even
 savepal: ds.b	1024			; VIDEL-Farbregister des Desktops
 savepal16: ds.b 32			; STE-vertraegliche Register
 	even

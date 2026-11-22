@@ -21,7 +21,8 @@
 ;               them first (Stars_remove), fetching takes them out of the
 ;               buffer copy (Stars_unmix).  "Valid" means planes 0-3.
 ;   MODE_TEXT   the menu: plane 4 holds Thalion's text and is laid over
-;               planes 0-3 in Overlay_register wherever it is set.  That
+;               planes 0-3 wherever it is set (Text_bring: the text in
+;               register 15, the highlight in 9, the picture's 9 as 8).  That
 ;               cannot be fetched back, so the buffer of such a screen is
 ;               always valid: nothing writes the target alone (no Blit_way).
 ;
@@ -148,14 +149,16 @@ Screens_setup:
 ; old table are fetched whole first, so Thalion's buffers hold everything
 ; again; then the new table goes into Screen_table and Screens_setup brings
 ; its screens into the target.  The display is judged anew at the next
-; VBL.  The VBL (level 4) is held off meanwhile; the intro switches only
-; while the lower part of the picture is black (docs/05c).
+; VBL.  Meanwhile (several frames) Screens_busy keeps the VBL to Timer B
+; and the colours: display and Thalion's VBL wait, the lower border stays
+; open.  Holding the whole VBL off shut the border for those frames, which
+; showed black under the picture with a save game, where the menu picture
+; is up before the menu (T160).  From the main flow only.
 ;   All registers are preserved.
 ; ***************************************************************************
 Screens_switch:
 	movem.l	d0-d7/a0-a6,-(sp)
-	move.w	sr,-(sp)
-	or.w	#$0400,sr
+	st	Screens_busy
 	bsr	Pointer_remove		; SHOW_ST.S: it may lie in a target
 	bsr	All_ensure
 	lea	Screen_table,a1
@@ -171,7 +174,7 @@ Screens_switch:
 .end:	clr.l	(a1)
 	bsr	Screens_setup
 	bsr	Display_forget		; SHOW_ST.S: judge the picture anew
-	move.w	(sp)+,sr
+	sf	Screens_busy
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
@@ -287,8 +290,9 @@ Screen_find:
 ; the target; they hold afterwards.  Rows_fetch -- the same rows from the
 ; target into the buffer.  Both clip to the screen.  A row costs about
 ; 1000 cycles (80 words).  Five planes: planes 0-3 as four; bringing takes
-; the stars out of the target rows first (MODE_STARS) or lays the text
-; over them afterwards (MODE_TEXT); fetching takes the stars out of the
+; the stars out of the target rows first (MODE_STARS) or, for the menu
+; (MODE_TEXT), goes through Text_bring, which writes each target word once
+; with the text laid over (T150); fetching takes the stars out of the
 ; buffer copy and leaves plane 4 of the buffer alone.
 ;   All registers are preserved.
 ; ***************************************************************************
@@ -296,7 +300,11 @@ Rows_bring:
 	movem.l	d0-d3/a0-a4,-(sp)
 	bsr	Rows_clip
 	ble	.out
-	bsr	Stars_remove
+	cmp.w	#MODE_TEXT,SC_MODE(a5)
+	bne.b	.copy
+	bsr	Text_bring
+	bra	.valid
+.copy:	bsr	Stars_remove
 	bsr	Rows_address
 	move.w	SC_LINE(a5),d3
 	sub.w	#AMIGA_ROW,d3		; behind plane 0 of a row to the next
@@ -313,9 +321,6 @@ Rows_bring:
 	endr
 	add.w	d3,a0
 	dbf	d2,.row
-	cmp.w	#MODE_TEXT,SC_MODE(a5)
-	bne.b	.valid
-	bsr	Text_overlay
 .valid:	subq.w	#1,d1
 	bsr	Rows_valid
 .out:	movem.l	(sp)+,d0-d3/a0-a4
@@ -361,39 +366,42 @@ Rows_address:
 	rts
 
 ; ***************************************************************************
-; Text_overlay -- (MODE_TEXT) plane 4 of the buffer rows d0 .. d0+d1-1
-; (clipped) over their target rows, in Overlay_register wherever it is set:
-; the menu's text.  Groups without a plane-4 pixel cost a test.
+; Text_bring -- (MODE_TEXT, the menu) rows d0 .. d0+d1-1 (clipped) of the
+; screen a5 from the buffer into the target, planes 0-3 with plane 4 laid
+; over them by MENU_NINE and MENU_TEXT (SHOW_ST.S), each group written once
+; with its final words.  Before T150 the rows were copied first and the
+; text laid over afterwards; the shown screen then showed the raw rows for
+; a moment, the picture's colour 9 in the highlight's register: the
+; shadows flashed in the highlight colour whenever the highlight moved.
 ;   All registers are preserved.
 ; ***************************************************************************
-Text_overlay:
-	movem.l	d0-d7/a0-a1,-(sp)
+Text_bring:
+	movem.l	d0-d7/a0-a4/a6,-(sp)
 	bsr	Rows_address
-	lea	4*AMIGA_ROW(a0),a0	; plane 4
 	move.w	SC_LINE(a5),d6
-	sub.w	#AMIGA_ROW,d6
-	move.w	Overlay_register,d3	; bits: set or clear in plane n
+	sub.w	#AMIGA_ROW,d6		; behind plane 0 of a row to the next
 	subq.w	#1,d1
-.row:	moveq	#AMIGA_ROW/2-1,d7
-.grp:	move.w	(a0)+,d0
-	beq.b	.next
-	move.w	d0,d5
-	not.w	d5
-	moveq	#0,d4			; plane
-.p:	btst	d4,d3
-	beq.b	.clr
-	or.w	d0,(a1)+
-	bra.b	.pn
-.clr:	and.w	d5,(a1)+
-.pn:	addq.w	#1,d4
-	cmp.w	#4,d4
-	blo.b	.p
-	bra.b	.g
-.next:	addq.l	#8,a1
-.g:	dbf	d7,.grp
+.row:	swap	d1
+	lea	AMIGA_ROW(a0),a2
+	lea	2*AMIGA_ROW(a0),a3
+	lea	3*AMIGA_ROW(a0),a4
+	lea	4*AMIGA_ROW(a0),a6
+	move.w	#AMIGA_ROW/2-1,d1	; groups (rows in the high word)
+.grp:	move.w	(a0)+,d2
+	move.w	(a2)+,d3
+	move.w	(a3)+,d4
+	move.w	(a4)+,d5
+	MENU_NINE
+	move.w	(a6)+,d0		; plane 4: the text
+	beq.b	.put
+	MENU_TEXT
+.put:	movem.w	d2-d5,(a1)
+	addq.l	#8,a1
+	dbf	d1,.grp
 	add.w	d6,a0
+	swap	d1
 	dbf	d1,.row
-	movem.l	(sp)+,d0-d7/a0-a1
+	movem.l	(sp)+,d0-d7/a0-a4/a6
 	rts
 
 ; Rows_valid -- the flags of rows d0 .. d0+d1 (count d1+1, after a dbf

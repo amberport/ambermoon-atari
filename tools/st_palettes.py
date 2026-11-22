@@ -134,6 +134,7 @@ HORIZON_HEIGHT = 20                     # Horizon_height; Lab_background is 144 
 WALL_W, WALL_H = 128, 80                # Wall_width, Wall_size = 80*8*2*planes
 FIRST_WALL = 101                        # map byte: 1..100 object group, from 101 wall
 CITY_BIT = 6                            # City_bit of Map_special
+SKY_COLOUR = 9                          # C3_raster_colour: the sky gradient of 3D cities
 # The 3D view, as the weighting counts it (an estimate, the 3D view itself
 # changes with every step): walls cover half of it, objects a tenth, the
 # rest is sky above the horizon line and floor below; the ST draws no
@@ -451,10 +452,13 @@ class Game:
                 for n in b[i + 1:i + 4]:
                     self.combat_bg.setdefault(n, b[i])
         self.usage = collections.defaultdict(list)
+        self.city = set()               # palettes of 3D cities (the sky gradient)
         if self.d:
             for nr, m in sorted(self.d.karten.items()):
                 kind = "2D" if m["type"] == ambmap.TYPE_2D else "3D"
                 self.usage["pal %d" % m["palette"]].append("%s map %d" % (kind, nr))
+                if m["type"] != ambmap.TYPE_2D and m["flags"] >> CITY_BIT & 1:
+                    self.city.add("pal %d" % m["palette"])
         for i, n in enumerate(self.events):
             if n:
                 self.usage["pal %d" % n].append("event picture %d" % (i + 1))
@@ -644,7 +648,7 @@ def st_to_four_bits(v):
 
 
 class Entry:
-    def __init__(self, names, pal, corr, counts=None, method=DEFAULT_METHOD):
+    def __init__(self, names, pal, corr, counts=None, method=DEFAULT_METHOD, city=False):
         self.names = names
         self.pal = pal
         self.counts = counts or collections.Counter()
@@ -652,6 +656,12 @@ class Entry:
         floor = method_floor(method)
         self.weights = floored(self.counts, floor) if floor is not None else None
         self.own = [g for n in names for g in corr.own.get(n, [])]
+        # A 3D city's palette: the sky colour keeps a register of its own,
+        # which the ST's Timer B steps through the sky (st_regs_bauen; St_bauen
+        # does the same at run time).  Shared, the walls would take the sky.
+        self.city = city
+        if city and not any(SKY_COLOUR in g for g in self.own):
+            self.own.append((SKY_COLOUR,))
         self.ramp = next((corr.ramp[n] for n in names if n in corr.ramp), RAMP_REGS)
         values = [pal[c] & 0xFFF for g in self.own for c in g]
         if len(set(values)) < len(values):
@@ -713,7 +723,8 @@ def entries(game, corr, method=None):
             raise SystemExit("st_palettes: %s are the same palette with different methods"
                              % " and ".join(n for n in names if n in corr.methods))
         out.append(Entry(names, pal, corr, counts,
-                         method or (chosen.pop() if chosen else DEFAULT_METHOD)))
+                         method or (chosen.pop() if chosen else DEFAULT_METHOD),
+                         city=any(n in game.city for n in names)))
     for e in out:
         moved = [n for n in e.names if n in corr.names()]
         if len(moved) > 1:

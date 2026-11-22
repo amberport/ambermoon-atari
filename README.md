@@ -37,15 +37,16 @@ That is how this project began.
 
 **Atari ST/STE**
 - **16 colours**, reduced from the original's 32.
+- **Sky gradients in the 3D cities:** eight raster bars.
 - **Uses what the machine has:** the STE's 4-bit palette and the blitter where present; `PLAIN_ST=YES` makes an STE behave like a plain ST.
 - **Big Alec's YM music**, the fantasy intro, the intro with its start menu, and the extro (without music).
-- **A palette editor:** every ST build writes `build/palette_editor/index.html` from your own game files. For each palette it shows Thalion's colours and pictures from the game as STE and ST show them; choose the method, the number of UI registers and colours with a register of their own by click, see the result at once, and download the resulting `tools/st_palettes.txt` for the next build.
 
 **On both machines**
 - **One folder for the Falcon and the ST:** one `AMBER.TOS` detects the machine.
+- **Caches:** loaded files stay in memory while there is room; a second visit loads faster.
 - **Shared save games:** save on the Falcon, go on playing on the ST, and back.
+- **Save games compatible with the Amiga version:** the format is Thalion's, unchanged; save games go from the Amiga to the Atari and back.
 - **One settings file `AMBER.INF`** (music, ST mode), and `MUSIK_YM.INF` to choose which YM piece plays where.
-- **A clean way out after a crash:** back to the desktop with its colours, mouse and sound settings.
 
 **For those who build it themselves**
 - **The build checks every place it takes from the original files:** another version of the game stops it with a message instead of giving a broken program.
@@ -58,7 +59,7 @@ That is how this project began.
 
 **Prebuilt binaries and installation guide:** [amberport/ambermoon-atari-packages](https://github.com/amberport/ambermoon-atari-packages). The rest of this section is about building the port from source.
 
-New in this version: the game is complete on the Falcon030, 3D is faster there, and the ST has better colours, see the [release notes](RELEASE-NOTES.md).
+New in this version: caches on both machines (a second visit loads faster), faster 3D on the ST and the sky of its 3D cities in raster bars, see the [release notes](RELEASE-NOTES.md).
 
 ### What you need
 
@@ -121,7 +122,7 @@ sudo apt install python3 binutils-m68k-linux-gnu
 
    ```text
    Done in 0:53. No warnings. YM music on; diagnostic switches: none (release build).
-   Built: Ambermoon Atari 0.9 (6c5aae5) for Ambermoon v1.07 26-3-1994 / English
+   Built: Ambermoon Atari 0.9.5 (fe0ea6e) for Ambermoon v1.07 26-3-1994 / English
    ```
 
    The rest of the output goes into `build/build.log` (`VERBOSE=1` shows all of it). If something is missing or fails, the build names the step and shows the last lines of the log.
@@ -154,14 +155,18 @@ The same folder runs on both machines, and a saved game from one continues on th
 
 ### Starting
 
-Run `AMBER.TOS` on either machine; it finds out which one it runs on. It leads through the fantasy intro, the intro with its start menu, the game and, once the game is finished, the extro.
+Run `AMBER.TOS` on either machine; it finds out which one it runs on. It shows a start page, then leads through the fantasy intro, the intro with its start menu, the game and, once the game is finished, the extro.
 
-The game shows its build at the start:
+The start page names the build, the machine and the game files:
 
 ```text
-Ambermoon Atari 0.9 (6c5aae5)
-for Ambermoon v1.07 26-3-1994 / English
+Ambermoon Atari 0.9.5 (fe0ea6e)
+Machine: ST(E)
+Game files: Ambermoon v1.07
+            26-3-1994 / English
 ```
+
+The same text goes into `AMBFILES\START.TXT`; please add that file to bug reports.
 
 If `AMBFILES\` holds the game files of another version, it says which version it was built for and which it found, and ends after a key, instead of showing wrong texts.
 
@@ -180,19 +185,15 @@ The ST always plays the YM music; there only `MUSIC=OFF` counts.
 
 ### Known limitations
 
-State: 2026-11-15.
+State: 2026-11-22.
 
-- **ST, 3D on 8 MHz is still slow.** Some of Thalion's 3D code is now our own (walls, enlarged objects, point grid and sort, listed in [docs/17-deviations.md](docs/17-deviations.md)), which gains about one VBL per frame; most of a 3D frame is still Thalion's code.
+- **STE at 8 MHz against an Amiga 500:** 3D and 2D maps run about as fast; combat is up to a quarter slower while the monsters animate (measured in Hatari and FS-UAE).
 - **YM music: 18 pieces instead of 32.** Big Alec's YM version covers 18 of Thalion's pieces; with YM, the other places stay silent, intro and extro too. Grandfather's house, where the game starts, is one of them. `AMBFILES\MUSIK_YM.INF` says which YM piece plays for which of Thalion's pieces and can be changed.
-- **ST: the intro's start menu** does not yet highlight the entry under the pointer.
-- **ST: the "drugged" effect** shows no colours; only the mouse pointer shakes.
-- **ST: the palettes are not fine-tuned everywhere yet**; the build writes a palette editor page for corrections.
+- **ST: the palettes are not fine-tuned everywhere yet.**
 - **Falcon030: 3D still has room for more speed.** With a CT60 (68060) and its TT-RAM the game runs smoothly.
-- **Speed work is measured**, in Hatari and on the real machines; the numbers are in `docs/`.
-- **Mega STE at 16 MHz:** the intro and the fantasy intro run at 8 MHz for now and set the clock back at the end; not tested on the hardware yet.
-- **YM music for the intro and the extro** is being worked on and is not part of 0.9 yet: first tests went well, but not well enough.
-- **Not tested yet:** a whole game through to the end; save games taken from the Amiga version to the Atari (the Atari's save games load on the Amiga); parts of combat (spells, flight, the death of a party member); the smallest memory it runs with (4 MB on a real Falcon).
-- **Some names are still German.** Many file, routine and variable names in our code and tools, and some notes, are German; they are becoming English step by step.
+- **Mega STE at 16 MHz:** the game runs at the clock you set; only the fantasy intro and the intro switch to 8 MHz and set the clock back at the end.
+- **YM music for the intro and the extro** is being worked on and is not part of 0.9.5 either: first tests went well, but not well enough.
+- **Not tested yet:** a whole game played through (the end itself runs: from a save game near it into the extro); the party's own spells in combat (the monsters' spells, flight, victory and the death of a party member are tested); the smallest memory it runs with (4 MB on a real Falcon).
 
 ### Possible improvements
 
@@ -202,7 +203,6 @@ Ideas, nothing of it is promised or measured:
 - **STE: DMA sound instead of YM**, so the ST plays Thalion's original music with the Amiga samples. It costs much processor time; probably too much for 3D on 8 MHz.
 - **ST: faster 3D**, by more of our own code in place of Thalion's 3D routines or by more precomputation in our layer.
 - **Faster machines:** Mega STE at 16 MHz with cache, TT030.
-- **Save games exchanged with the Amiga version:** the format is Thalion's, unchanged; it only needs testing.
 
 ---
 
@@ -292,7 +292,7 @@ What started as an experiment has become a working port.
 
 ### Atari Falcon
 
-On the Atari Falcon the game is complete. It has not been played through to the end yet.
+On the Atari Falcon the game is complete. It has not been played through in one go yet; the end itself, from a save game near it into the extro, is tested.
 
 Current minimum requirements:
 
@@ -322,7 +322,6 @@ This reduction is one of the most visible differences from the Amiga and Falcon,
 
 Not finished yet are in particular:
 
-- the highlighting in the intro's start menu
 - further performance optimisations
 - fine-tuning of the palettes
 - fine-tuning of individual hardware-specific routines
@@ -369,7 +368,7 @@ Where such differences show up, they have to be investigated case by case and co
 
 The port is still under development.
 
-The complete game has **not yet been played through from start to finish and comprehensively tested** in this version.
+The complete game has **not yet been played through from start to finish and comprehensively tested** in this version. The end of the game, from a save game near it into the extro, is tested.
 
 During the port, however, many areas and functions of the game were tested specifically and intensively.
 

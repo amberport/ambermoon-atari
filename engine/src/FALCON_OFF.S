@@ -76,6 +76,7 @@ DTA_LEN = 26			; .l Dateilaenge im DTA-Satz
 Malloc  = $48
 Mfree   = $49
 Mxalloc = $44			; wie Malloc, aber mit Wahl der Speicherart
+EINVFN  = -32			; GEMDOS: no such function (Mxalloc before GEMDOS 0.19)
 Mshrink = $4A
 Pterm0  = 0
 Pterm   = $4C			; mit Rueckgabewert (Wort)

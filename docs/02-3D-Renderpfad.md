@@ -8,6 +8,9 @@ Speicherroutinen (Rasterer) nehmen wir seit 2026-09-28 als Thalions
 wir für Falcon und ST selbst (`src/HULL/D3_SUP.S`).
 **Teil B** ist die Aufwandsrechnung aus der Nachbauzeit; ihre Messungen
 gelten weiter, ihre Annahmen über das Pufferformat nicht mehr.
+**Part C** (2026-11-18, English, the user's decision E33)
+is the architecture of the 3D renderer's data: who prepares which form of
+Thalion's 3D graphics, when, and where speed can be gained.
 
 Adressen in der Form `Hunk:Versatz` beziehen sich auf `AM2_CPU` der
 deutschen Fassung 1.20.
@@ -253,21 +256,30 @@ Blitterfassung). Unsere Namen zeigen auf die CPU-Fassungen.
 `Blitter_or_CPU` = `$FF` braucht es trotzdem: Die Kantenroutine fragt den
 Merker selbst noch einmal ab.
 
-### Our loops in place of Thalion's (D8, D9)
+### Our routines in place of Thalion's (D8, D9, D12; E31 phase 2)
 
-Two inner loops are ours, for speed; everything around them stays
-Thalion's code from the piece. The build writes, at one instruction of 6
-bytes with an absolute operand, a `jmp` to our routine of the same length
-(`EINGRIFFE` in `tools/am2cpu_code.py`; it stops if another instruction is
-there or the place is never reached). Thalion's loop stays in the program
-behind its own entry, for the checks and as the way back.
+Since 2026-11-18 (E31 phase 2, user: one clear approach) each of Thalion's
+`AM2_CPU` routines we touch is replaced whole and by name: our routine
+carries Thalion's name, and the build emits Thalion's piece unchanged under
+`<name>_thalion` (`UMBENENNEN` in `tools/am2cpu_3d.py`, read by
+`tools/am2cpu_code.py`). Thalion's callers in `3D_MAP.S` (`jsr put_dpoly`,
+`jsr draw_zoomshape`, `jsr Draw_floor`, `jsr Draw_ceiling`) reach ours; no
+byte of Thalion's code is changed (`EINGRIFFE` is empty). Up to the part
+that is ours, our routine does what Thalion's does, instruction for
+instruction; it uses Thalion's pieces only at the names in `EINSPRUENGE`.
+Thalion's whole routine is the way back (`D3_THALION`) and the other half of
+`D3CHECK`. The way back of each loop alone and the double runs of each loop
+went with E34 phase 4 (2026-11-19, docs/05b); the names of Thalion's loops
+stay in `EINSPRUENGE` for the map.
 
-| Place | Instruction | Ours | Thalion's loop | Back | Check |
-|---|---|---|---|---|---|
-| 0:`$29B4C` in `put_dpoly` | `tst.w seethru_flag` | `Wall_columns` (`D3_WALLS.S`, ST's) | `put_dpoly_opaque` | `WALLS_THALION` | `WALLCHECK` |
-| 0:`$2A8E4` in `Draw_floor` | `movea.l MPB_ptr,a3` | `Floor_texels` (`D3_FLOOR.S`) | `Floor_texels_thalion` | `FLOOR_THALION` | `FLOORCHECK` |
-| 0:`$29A76` in `put_dpoly` | `move.l a0,$E930` | `Floor_hook_wall` (`D3_FLOOR.S`), back at `put_dpoly_head` | none, the instruction is redone | `FLOOR_THALION` | `FLOORSKIPCHECK` |
-| 0:`$2A03C` in `draw_zoomshape` | `move.w d1,$E27A` | `Floor_hook_zoom` (`D3_FLOOR.S`), back at `draw_zoomshape_head` | none, the instruction is redone | `FLOOR_THALION` | `FLOORSKIPCHECK` |
+| Thalion's routine | Ours (file) | Thalion's pieces ours uses | Thalion's loop in ours' place (named) |
+|---|---|---|---|
+| `put_dpoly` | `put_dpoly`, `Wall_columns` (`D3_WALLS.S`) | `put_dpoly_nearclip`, `_project`, `_edges`, `_seethru` | `put_dpoly_opaque` |
+| `draw_zoomshape` | `draw_zoomshape`, `Zoom_small`, `Zoom_columns`, `Zoom_copy` (`D3_ZOOM.S`) | `draw_zoomshape_steps` | `draw_zoomshape_small`, `_hscale`, `_hdone` |
+| `Draw_floor`, `Draw_ceiling` | the same, `Floor_texels` (`D3_FLOOR.S`) | none | `Floor_texels_thalion` |
+
+Until 2026-11-18 the build wrote, at one instruction of 6 bytes in Thalion's
+routine, a `jmp` to our loop (five places in `EINGRIFFE`).
 
 **Floor and ceiling** (`D3_FLOOR.S`, docs/17 D9, test T74): the same
 arithmetic, carry for carry, but the 8 points of a longword are gathered in
@@ -275,8 +287,9 @@ a register through a table of 16 longwords (aligned to a cache line at
 run time), instead of a byte line of 144 points and the 64 KB table: about
 9 bus accesses for 8 points instead of about 23. 68000 code, so the ST
 build assembles it; it runs only where Thalion draws floors.
-`FLOORCHECK` draws every floor and ceiling both ways from the same buffer
-and compares all 144 lines, and before that runs invented line tables
+`FLOORCHECK` (removed with E34 phase 4) drew every floor and ceiling both
+ways from the same buffer and compared all 144 lines, and before that ran
+invented line tables
 (u and v anywhere) through both. Hatari, 2026-11-04, "Keller Brunnen", 20
 viewing angles: 218 calls and 436 invented tables, 0 differing longwords.
 Counter-check: with colours 1 to 3 wrong in our table it reported 53 of 105
@@ -291,16 +304,20 @@ blocks: docs/05b, "T74 passed".
 
 **Hidden groups** (`D3_FLOOR.S`, part of D9, E16 step 3, test T81).
 Thalion's `M3_DisUpd` draws floor and ceiling before `Draw_dungeon`, so the
-walls are not known yet and then paint over a fifth to a third of the
-floor's groups of 8 points. Ours waits: `Floor_texels` keeps the surface in
+walls are not known yet and then paint over part of the floor. Ours skips
+the groups of 8 points a wall covers whole, a fifth to a third of them in the
+views of the Hatari run; the walls paint over more, a group only partly
+covered is still drawn. Ours waits: `Floor_texels` keeps the surface in
 a slot (lines, texture, a copy of the line table) and draws it at the first
-drawing call of `Draw_faces`' pass 2, the two hooks above (the second
-instruction of each piece; `FRAME_CLOCK.S` binds the first). There
+drawing call of `Draw_faces`' pass 2: our `put_dpoly` and `draw_zoomshape`
+call `Floor_wall`/`Floor_zoom` while a surface waits (until E31 phase 2 two
+hooks in Thalion's routines). There
 `fl_cover` runs `put_dpoly`'s head (`put_dpoly_nearclip`, `_project`,
 `_edges`) for the wall being drawn and every opaque wall pass 2 still has
 on its list, walking `wall_list0` and `wall_cliptab` as pass 2 does. Opaque
-is what `Get_wall_address` says: colour word ≤ 256 unsigned. The hooks find
-pass 2's d7/a1/a4 on the stack and check the return addresses
+is what `Get_wall_address` says: colour word ≤ 256 unsigned. `Floor_wall`
+and `Floor_zoom` find pass 2's d7/a1/a4 on the stack (from `fl_caller`, the
+stack pointer at the entry of our routine) and check the return addresses
 (`Draw_faces`..`rotate_y`, `make_3dzoom2`..`check_vface`); anything else
 draws the surfaces whole. Per column only walls reaching from above `scry`
 to below it count, so their union is one interval; with D10's coarse walls
@@ -312,11 +329,10 @@ at once: the step of `add.w`/`addx.l`/`addx.w` doubled three times, one
 0 differ). A ceiling with `Horizon_flag` is drawn at once (the horizon
 writes over it); a second surface of one kind in a frame draws the waiting
 one whole first; a frame whose pass 2 draws nothing gets its surfaces in
-`Show_MOVEP_screen` (`Floor_flush`, `D3_SUP.S`). `FLOORCHECK` and
-`FLOOR_THALION` draw at once and whole, as before.
-`FLOORSKIPCHECK` draws every surface whole, keeps it, draws it again with
-the skips, writes a changing poison longword into each skipped group, and
-counts: open groups that differ from the whole draw (`fsk_diff`), poison
+`Show_MOVEP_screen` (`Floor_flush`, `D3_SUP.S`).
+`FLOORSKIPCHECK` (removed with E34 phase 4) drew every surface whole, kept
+it, drew it again with the skips, wrote a changing poison longword into
+each skipped group, and counted: open groups that differ from the whole draw (`fsk_diff`), poison
 left after the frame (`fsk_bad`: a skipped group no wall painted), a full
 list (`fsk_lost`). Hatari, 2026-11-15, T115 A, T115 E, Spannenberg standing:
 755 frames, 475,810 groups skipped (263 to 459 a surface of up to 1,296),
@@ -382,6 +398,178 @@ Fade_colour, Blitterfassung von Insert_horizon).
    schnelleres `put_dpoly` für den ST hinter derselben Schnittstelle.
 
 `D3_SUP.S` (Schirm, Weichen) hängt nicht daran und bleibt.
+
+# Part C: The renderer's data (E33, adopted 2026-11-18)
+
+> **State:** adopted by the user on 2026-11-18 (docs/05b, E33: "los").
+> Stages 1 to 3 are committed and passed on the hardware (T85, T86,
+> 2026-11-19); stage 4 decided that the Falcon makes no forms (E34 1).
+> WALLTAB (docs/05b, E32, a prototype since removed) and the shrunk-object
+> loop of 2026-11-18 are the measurements it rests on.
+
+## C1. Why a rule is needed
+
+Since E31 the 3D renderer is one, for both machines, and ours: Thalion's
+`3D_MAP.S` decides what is drawn, our `put_dpoly`, `draw_zoomshape`,
+`Draw_floor`/`Draw_ceiling` and the geometry (D8, D9, D10, D12, D13) draw it
+into Thalion's buffer (A2), and `Show_MOVEP_screen` puts the buffer on the
+screen. What the loops read is not settled by one rule:
+
+- On the Falcon they read Thalion's blocks as loaded (walls with their
+  overlays, objects).
+- On the ST, `Claim_pointer` hands out, during a 3D frame, ST's colour copy
+  of a block instead (E12, way B, `ST_LIB.S`): the same planes with every
+  point's colour turned into its ST register through the set's `ST_TAB`
+  (16 entries). The copy is made when the block is first claimed in a
+  frame, made again when the set changes, parked across maps.
+- A faster wall loop (WALLTAB) needs a form of its own (colour codes, 30 KB
+  a texture). Attached to E12's copy, the memory list would carry a form
+  only the renderer understands; attached to Thalion's block, it would miss
+  E12's recolouring.
+
+So three things sit in a mechanism of the memory list: which data the
+renderer reads, when they are made, and how they are coloured.
+
+## C2. The rule
+
+**Who reads the data prepares them.**
+
+1. **Data our renderer reads** (walls with their overlays, objects; floor
+   and ceiling textures where Thalion draws them): the renderer makes and
+   keeps its own form of each of Thalion's blocks **where a form pays**.
+   Thalion's block stays as loaded. Measured for stage 3 (2026-11-18): it
+   pays for walls; for objects and the horizon it does not, they stay
+   planar (C7).
+2. **Data Thalion's code reads** (the fill colours `Sky_colour` and
+   `Floor_colour`, which `3D_MAP.S` reads itself): only the value Thalion is
+   given can change, so these stay with the library (E12 on the ST). The
+   preshifted horizon is read by `Insert_horizon`, a 42-byte piece of
+   `AM2_CPU` that only copies; it stays Thalion's, and E12 keeps the
+   horizon's colour copy.
+3. **Colours are tables, not copies.** On the ST the set (`ST_TAB`) stays
+   ST's; the renderer folds it into the tables its loops write through.
+   A new set rebuilds a table, not the forms.
+
+## C3. The pieces
+
+| Piece | What | Owner |
+|---|---|---|
+| Thalion's blocks | walls (overlays painted in at load), objects, horizon; never changed | Thalion, loaded by the library |
+| Memory list and its hooks | `MEM_FREE_HOOK`, `MEM_KILL_HOOK`, `MEM_FULL_HOOK`, `MEM_ADDRESS` (`vorspann.i`, `MEMORY.S`) | main |
+| The renderer's forms | one store, keyed by Thalion's block (handle and its generation); the form per kind of graphic and per machine | Falcon Tempo (new `D3_TEX.S`) |
+| The renderer's tables | colour folded into the loops' tables (WALLTAB's pair table, the objects' tables) | Falcon Tempo |
+| The loops | walls, objects, floor; each with its way back and its check (A7 table) | Falcon Tempo |
+| Colour sets | `ST_TAB` per set of 3D rows; palettes | ST |
+| Thalion-read data on the ST, and objects | horizon copy, sky and floor colour, the objects' colour copies (E12's hook) | ST |
+| Output | `Show_MOVEP_screen`: Falcon colour banks; the ST's output | Falcon Tempo / ST |
+
+## C4. When forms are made and when they go
+
+- **Made: while the view stands** (user, 2026-11-18). Each frame start
+  checks Thalion's lists of the map's graphics (`Wall_handles`,
+  `Object_handles`; 24 walls at most in the game, 14 in the middle). At
+  the end of a frame whose view stood, and never the first frame of a map,
+  the renderer goes through the handles: the first one without a form
+  gets one; that frame makes no other. A wall without a form is drawn as
+  before (way 2 below), so entering a map costs nothing and a moving view
+  never waits. The price: on the ST a standing frame takes about 135 ms
+  (about 7 VBL) longer while it makes a form, and a map's walls are all
+  fast after one standing frame each (Spannenberg: 16, about 5 s of
+  standing). On the Falcon a form costs about 15 ms. *First rule, given
+  up before it was used:* all forms at once in the map's first frame;
+  measured on the STE at 1.8 s (13 walls) to 2.2 s (16) more for entering
+  a map.
+- **Gone:** when the memory list frees, kills or invalidates the block
+  (its hooks call the renderer: main's OK, the lines travel on
+  falcon-tempo), the form goes back to TOS at once. The overlays are
+  painted before the first frame, so a form never sees a half-painted
+  wall. *Parking, given up after T87 (E34 step 3, 2026-11-19):* from
+  stage 2 the forms of a map left were parked and found again by the
+  content of Thalion's block, so that a way back (town -> house -> town)
+  would make none anew. On the STE only 7 forms fitted beside ST's parks
+  and the reserve; in 5 minutes with map changes 4 of 25 forms asked for
+  were found again, and 14 were made over a park before the way back
+  reached it. Without parking the 5 KB copy of the source goes too, so a
+  form is 30 KB and 8 fit where 7 did.
+- **Memory:** the forms' memory comes from TOS, outside the handle table.
+  A form is made only while TOS keeps the reserve the machine names free:
+  on the ST `TEX_RESERVE` (`ST_LIB.S`, the larger of `SAB_RESERVE` and
+  `CC_RESERVE`, 576 KB); the Falcon makes no forms (stage 4). When
+  Thalion's memory runs short, `D3_tex_give` gives back one form per call,
+  the last made; on the ST `St_speicher_abgeben` calls it, in the order it
+  chooses between ST's parks and our forms.
+- **Three ways on the ST, so the game never depends on the forms** (ST's
+  answer, the user's wish): (1) the renderer's form; (2) else E12's copy
+  (today's speed, about 5 KB a wall); (3) else the old way, the frame in
+  colour numbers and `St_movep_schirm` maps it. Forms and E12's copies both
+  write ST registers into Thalion's buffer, so (1) or (2) is chosen per
+  block (`D3_tex_owns`); only (3) holds for a whole frame, as E12 decides
+  today (no memory, or the 144 rows have more than one set).
+
+## C5. Per machine
+
+- **ST (68000, 16 colours through the set):** walls in a form of colour
+  codes; the loops write registers through tables that carry the set. The
+  buffer holds registers as with E12 today, so ST's output stays. Objects
+  are drawn planar from E12's colour copy. E12 then colours the data of C2
+  point 2, the objects, and the walls the renderer has no form of (C4,
+  way 2).
+- **Falcon (68030, colour banks):** the loops read Thalion's blocks (D8,
+  D12); no colour table is needed. A form of its own comes only where a
+  measurement on the hardware shows a gain. The wall forms showed none
+  (T86, 2026-11-19: walls 1121-1211 Timer C steps a frame against D8's
+  1129-1144, and the making costs), so the Falcon's library calls no
+  `D3_tex_frame` (E34 1).
+
+## C6. Where speed can be gained later
+
+The rule leaves these free, each to be decided by measurement, each with a
+way back and `D3CHECK`:
+
+- the form of each kind of graphic (codes as words or bytes, rotated copies,
+  run lists of opaque points);
+- the loops for each form (pairs, segments, rows gathered in registers);
+- the tables (folded colours, light levels);
+- the memory a form may take, against the time it saves;
+- the Falcon's own forms, once measured on the hardware.
+
+## C7. Stages
+
+1. **The store** (`D3_TEX.S`): keys, the frame-start check, the hooks
+   (wish to main), the memory from TOS. No form yet; the build stays
+   byte-identical in its output. *Built 2026-11-18 (docs/05b, E33); the
+   hooks' lines travel on falcon-tempo with main's OK.*
+2. **ST walls:** WALLTAB's code form; the pair table carries the set; the
+   points above and below the block and the see-through walls read codes
+   too. E12 stops colouring walls (wish to ST). `D3CHECK` against
+   Thalion's way, then the STE bar. *Built 2026-11-18: 0 differences in
+   Hatari on both machines (docs/05b, E33); the ST's part waits for ST's
+   call in `St_abschrift_bild`.*
+3. **Objects, both machines, planar** (changed 2026-11-18 by measurement,
+   the user's OK): the planned code form for objects and a horizon of the
+   renderer's own were dropped. STE, scene A (objects close): of the object
+   items, Thalion's mask and vertical copy (134k cycles a frame) do not
+   depend on the source's form, and a code form would bring the shrunk
+   objects from about 55k to an estimated 20-25k at 3-7 times the object's
+   memory; the horizon is only copied. Instead our planar loops replace
+   Thalion's behind the head of `draw_zoomshape` (D12): `Zoom_small`
+   (shrunk), `Zoom_columns` (enlarged, across), `Zoom_copy` (enlarged:
+   mask and copy down, the mask made on the way, all-set and empty groups
+   of eight fast). E12 keeps colouring objects and the horizon on the ST.
+   The code form for shrunk objects is kept in mind (docs/05b "For later").
+4. **Falcon:** measure on the hardware whether a form helps there.
+   *Measured 2026-11-19 (T86): no gain; the Falcon makes no forms, the
+   switch `WALLTAB` and `TEX_BEGIN` went (E34 1).*
+
+## C8. What changes against today
+
+- On the ST the colour copies of walls (E12) give way to the renderer's
+  forms; E12 keeps the copies of objects and the horizon, the fill colours,
+  the sets and the output. That moves part of E12 from ST to Falcon Tempo.
+- The memory list gets calls into the renderer from its hooks (main).
+- Memory: a code form of a wall is 30 KB (the codes; until E34 step 3
+  also a 5 KB copy of Thalion's block, by which a park was found again)
+  against E12's 5 KB copy; how small it can be made is a point of C6.
 
 # Teil B: Aufwandsrechnung aus der Nachbauzeit
 

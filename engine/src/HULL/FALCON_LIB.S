@@ -43,6 +43,10 @@
 	FAIL	"FALCON_LIB.S is for the Falcon build (PLANES = 8)"
 	ENDC
 
+; The Falcon calls no D3_tex_frame (D3_TEX.S), so its frames have no forms
+; of the renderer, and the walls go through D8's loops (E34 1, T86: the
+; forms gained nothing on the 68030 and cost their making; docs/05b).
+
 	SECTION	Program,code
 
 ; ***************************************************************************
@@ -1104,4 +1108,3 @@ Dr_anzahl:	ds.w	1		; places in Dr_puffer, 0 = nothing to write
 Dr_rl:		ds.l	1		; Letzte_RL when Dr_puffer was filled
 Dr_puffer:	ds.l	PLAETZE*32	; per place: VIDEL address, 31 colours
 	SECTION	Program,code
-

@@ -47,12 +47,46 @@
 ; frueheren 32 Handles reichten dafuer nicht.
 
 MEM_MAX  = 199			; gleichzeitig vergebene Handles
-MEM_ADR  = 0			; .l Adresse, ausgerichtet
+MEM_ADR  = 0			; .l address, aligned; 0: empty or kept
 MEM_ROH  = 4			; .l Adresse, wie Mxalloc sie gab
 MEM_LEN  = 8			; .l angeforderte Laenge
 MEM_ZAHL = 12			; .b wie oft festgehalten (Claim_pointer)
-MEM_ART  = 13			; .b 1: Dateiblock (Load_file, Load_subfile)
-MEM_SZ   = 16
+MEM_ART  = 13			; .b bits ART_DATEI, ART_UNGUELTIG
+MEM_ALTER = 14			; .l when it was kept (mem_uhr)
+MEM_KEY  = 18			; .l container << 16 + entry; 0: none
+MEM_SZ   = 22
+ART_DATEI     = 0		; bit: a file block (Load_file, Load_subfile)
+ART_UNGUELTIG = 1		; bit: no longer like its file (Invalidate_memory)
+
+; **Freed file blocks stay, as in AM2_CPU** (1.21 0:$24068, the same code
+; in 1.07; user 2026-11-17, "B").  An entry of the table is in one of three
+; states:
+;
+;   empty   MEM_ADR = 0, MEM_ROH = 0
+;   in use  MEM_ADR <> 0 (a fake handle: MEM_ROH = 0)
+;   kept    MEM_ADR = 0, MEM_ROH <> 0: freed, but its memory still holds
+;           the file entry MEM_KEY
+;
+; Thalion's library does the same with its block headers (byte 17 bit 0
+; allocated, bit 1 invalid, byte 20 file type, word 22 entry):
+;
+; - Free_memory keeps a valid file block instead of giving it back, and
+;   lets go of its handle (0:$24CB4): the old handle reaches nothing, here
+;   because Mem_eintrag sees MEM_ADR = 0.  A claimed block is left alone,
+;   an invalid one or one without a file type really goes.
+; - Load_subfile and Load_file first ask Reallocate_memory (0:$23EB4): an
+;   entry in use gives the same handle again, a kept one comes back
+;   without loading.  So equal monsters in a combat share one graphic, as
+;   COMBAT.S expects (Recolour_monsters groups by Part_gfx_handle).
+; - Kill_memory really gives back (claimed: only invalid), and
+;   Invalidate_memory marks a block that no longer matches its file.
+; - Without memory the kept blocks go, oldest first (0:$243F2 by age).
+;
+; Ours on top: kept blocks leave MEM_RESERVE of ST-RAM free (vorspann.i,
+; E44); below it the oldest revisit item goes, a kept block or the machine's
+; own, by one clock (mem_uhr, Mem_alt_weg).  Writing a file (Save_subfile,
+; Datei_sichern) drops what is kept of it (Mem_geschrieben); and the key
+; names the container part, not only Thalion's file type (Mem_schluessel).
 
 ; **Two zero bytes behind every block** (ST's wish, 2026-11-14, user: "los,
 ; wunsch 1 und 2"; T45).  Some map texts of 1.01 de and 1.07 en lack their
@@ -65,6 +99,14 @@ MEM_SZ   = 16
 ; (save games) writes more.  A text in the middle of its block still runs
 ; on into the next text, as the data say.
 MEM_NULL = 2
+
+; Diagnostic switch MEMZAEHLER (VASM_EXTRA="-DMEMZAEHLER=1"): counts what
+; the memory list does into Mem_zaehler (below), for the debugger.
+MEMZ	macro
+	IFD	MEMZAEHLER
+	addq.l	#1,\1
+	ENDC
+	endm
 
 ; ***************************************************************************
 ; Allocate_CHIP, Allocate_FAST, Allocate_memory -- request memory, get a
@@ -155,33 +197,42 @@ sh_echt:
 	ENDC
 	movem.l	d1-d2/a0-a1,-(sp)
 	move.l	d0,d2			; Laenge merken
-	; Einen freien Platz in der Tabelle suchen
-	lea	memtab,a0
-	moveq	#0,d1
-am_such:
-	tst.l	MEM_ADR(a0)
-	beq.b	am_frei
-	lea	MEM_SZ(a0),a0
-	addq.w	#1,d1
-	cmp.w	#MEM_MAX,d1
-	blo.b	am_such
-	moveq	#0,d0			; kein Platz mehr
-	bra.b	am_out
-am_frei:
+	bsr	Mem_platz		; a0 = an empty entry, d1 = its place
+	bmi.b	am_kein_platz		;  (a kept block may have made it)
+am_versuch:
 	; 256 bytes extra as for the screen memory, so the block starts on a
 	; 256-byte boundary (once thought to become a video base; the screens
 	; now come only from Bildpuffer_anlegen, the alignment stays).
-	move.w	mem_modus,-(sp)		; 0 ST-RAM, 3 TT-RAM first (above)
-	move.l	d2,-(sp)
-	add.l	#256+MEM_NULL,(sp)	; alignment, then the zero (MEM_NULL)
-	move.w	#Mxalloc,-(sp)
-	Gemdos
-	lea	8(sp),sp
+	move.l	d2,d0
+	add.l	#256+MEM_NULL,d0	; alignment, then the zero (MEM_NULL)
+	move.w	d1,-(sp)		; the table place
+	move.w	mem_modus,d1		; 0 ST-RAM, 3 TT-RAM first (above)
+	jsr	Mxalloc_or_Malloc
+	move.w	(sp)+,d1
 	tst.l	d0
 	bne.b	am_hat
-	moveq	#0,d0			; kein Speicher
+	; No memory: the revisit items go back, oldest first, kept blocks
+	; and the machine's own (Mem_alt_weg), then the machine's working
+	; caches (MEM_FULL_HOOK, vorspann.i); after each a new try.
+	; Meanwhile the memory chip, as AM2_CPU shows it while its memory list
+	; makes room (AREAS.S, finding 279); once per request.
+	tst.b	mem_chip
+	bne.b	am_chip_da
+	st	mem_chip
+	jsr	Memory_pointer
+am_chip_da:
+	bsr	Mem_alt_weg
+	bne.b	am_versuch
+	MEM_FULL_HOOK			; d2 = the length; d0 = 0: nothing freed
+	tst.l	d0
+	bne.b	am_versuch
+	MEMZ	mz_kein_speicher
+	bsr.b	Mem_chip_weg
+am_kein_platz:
+	moveq	#0,d0			; kein Speicher, oder kein Platz mehr
 	bra.b	am_out
 am_hat:
+	bsr.b	Mem_chip_weg
 	addq.w	#1,Data_change_count	; new memory (the ST's tile cache)
 	move.l	d0,MEM_ROH(a0)		; zum Freigeben
 	add.l	#255,d0
@@ -192,11 +243,361 @@ am_hat:
 	clr.b	0(a1,d2.l)		;  bytes, the length may be odd
 	clr.b	1(a1,d2.l)
 	clr.w	MEM_ZAHL(a0)		; Zaehler und Art
+	clr.l	MEM_KEY(a0)		; no file entry (Dateiblock sets it)
 	moveq	#0,d0			; oberes Wort raeumen -- trap #1 laesst
 	move.w	d1,d0			;  dort den Rest der Adresse stehen
 	addq.w	#1,d0			; Handles zaehlen ab eins
 am_out:
 	movem.l	(sp)+,d1-d2/a0-a1
+	rts
+
+; The memory chip down again, if this request put it up.  All registers stay.
+Mem_chip_weg:
+	tst.b	mem_chip
+	beq.b	mcw_out
+	sf	mem_chip
+	jmp	Busy_pointer_end
+mcw_out:
+	rts
+
+; ***************************************************************************
+; Mem_platz -- an empty entry of the table.  With none left, the oldest
+; kept block goes back and leaves its entry.
+;   OUT: a0 = the entry, d1.w = its place (0 to MEM_MAX-1); d1 = -1 (N
+;        set) if every entry is in use.  Changes d0.
+; mem_hoch follows the highest place given out, so that the searches
+; (Mem_finden) do not walk the empty end of the table.
+; ***************************************************************************
+Mem_platz:
+	lea	memtab,a0
+	moveq	#0,d1
+mp_l:	move.l	MEM_ADR(a0),d0
+	or.l	MEM_ROH(a0),d0
+	beq.b	mp_da
+	lea	MEM_SZ(a0),a0
+	addq.w	#1,d1
+	cmp.w	#MEM_MAX,d1
+	blo.b	mp_l
+	bsr	Mem_aeltester_weg	; full: a kept one makes room
+	bne.b	Mem_platz
+	moveq	#-1,d1
+	rts
+mp_da:	cmp.w	mem_hoch,d1
+	blo.b	mp_raus
+	move.w	d1,mem_hoch
+	addq.w	#1,mem_hoch
+mp_raus:
+	tst.w	d1			; N clear: found
+	rts
+
+; ***************************************************************************
+; Mem_weg -- give the memory of an entry back to TOS (none for a fake
+; handle) and empty the entry; also a kept one.
+;   IN : a0 = the entry.  All registers are preserved.
+; ***************************************************************************
+Mem_weg:
+	move.l	d0,-(sp)
+	tst.l	MEM_ADR(a0)
+	bne.b	mw_frei
+	move.l	MEM_LEN(a0),d0		; a kept one: no longer counted
+	sub.l	d0,mem_behalten
+mw_frei:
+	move.l	MEM_ROH(a0),d0
+	beq.b	mw_leeren		; vorgetaeuscht: nichts bei TOS
+	move.l	d0,-(sp)
+	move.w	#Mfree,-(sp)
+	Gemdos
+	addq.l	#6,sp
+mw_leeren:
+	clr.l	MEM_ADR(a0)
+	clr.l	MEM_ROH(a0)
+	clr.l	MEM_LEN(a0)
+	clr.w	MEM_ZAHL(a0)		; and MEM_ART
+	clr.l	MEM_KEY(a0)
+	move.l	(sp)+,d0
+	rts
+
+; ***************************************************************************
+; Mem_halten -- keep a freed file block (in use, not claimed, valid, with
+; a file entry): its handle goes, its memory stays.  While the largest free
+; block of ST-RAM is below MEM_RESERVE, the oldest revisit items go back
+; (Mem_alt_weg), this one last: it is the newest (E44).
+;   IN : a0 = the entry.  All registers are preserved.
+; ***************************************************************************
+Mem_halten:
+	move.l	d0,-(sp)
+	clr.l	MEM_ADR(a0)		; the handle reaches nothing now
+	addq.l	#1,mem_uhr		; stamps start at 1 (0: none, MEM_OLD_HOOK)
+	move.l	mem_uhr,MEM_ALTER(a0)
+	move.l	MEM_LEN(a0),d0
+	add.l	d0,mem_behalten
+	IFD	MEMZAEHLER
+	move.l	mem_behalten,d0
+	cmp.l	mz_behalten_max,d0
+	bls.b	mh_grenze
+	move.l	d0,mz_behalten_max
+	ENDC
+mh_grenze:
+	bsr	Mem_frei
+	cmp.l	#MEM_RESERVE,d0
+	bcc.b	mh_out
+	bsr	Mem_alt_weg
+	bne.b	mh_grenze
+mh_out:	move.l	(sp)+,d0
+	rts
+
+; ***************************************************************************
+; Mem_frei -- the largest free block of ST-RAM (Mxalloc -1, mode 0; Malloc
+; -1 on TOS 1.00-1.04).
+;   OUT: d0.l = its length.  All other registers are preserved.
+; Only ST-RAM: the screens, TOS and on the ST everything live there.  A
+; CT60's TT-RAM is far larger than what the game loads; there a request
+; that fails still makes room (Speicher_holen).
+; ***************************************************************************
+Mem_frei:
+	move.w	d1,-(sp)
+	moveq	#-1,d0
+	moveq	#0,d1			; ST-RAM
+	jsr	Mxalloc_or_Malloc
+	move.w	(sp)+,d1
+	rts
+
+; ***************************************************************************
+; Mem_zurueck -- a kept block is in use again, at the same place (its
+; handle is the place plus one, as before).
+;   IN : a0 = the kept entry.  All registers are preserved.
+; ***************************************************************************
+Mem_zurueck:
+	move.l	d0,-(sp)
+	move.l	MEM_LEN(a0),d0
+	sub.l	d0,mem_behalten
+	move.l	MEM_ROH(a0),d0
+	add.l	#255,d0			; aligned as in Speicher_holen
+	and.l	#-256,d0
+	move.l	d0,MEM_ADR(a0)
+	clr.b	MEM_ZAHL(a0)
+	addq.w	#1,Data_change_count	; memory in use again (the ST's tile cache)
+	move.l	(sp)+,d0
+	rts
+
+; ***************************************************************************
+; Mem_alt_weg -- the oldest revisit item goes back to TOS (E44, user
+; 2026-11-19): the kept file block kept longest ago, or the machine's oldest
+; own one (MEM_OLD_HOOK, the ST's parks), whichever is older by mem_uhr.
+;   OUT: d0 = 1, or 0 (Z set) if nothing was left.
+;   All other registers are preserved.  The machine's layer may call it
+;   outside interrupts (the ST: its central cache before it grows).
+;
+; Mem_aeltester_weg -- the same among the kept blocks only: Mem_platz
+; needs an entry of the table, which a park of the machine does not free.
+; ***************************************************************************
+Mem_alt_weg:
+	movem.l	d1/a0-a1,-(sp)
+	bsr.b	Mem_aeltester		; a1 = the oldest kept, d1 = its stamp
+	MEM_OLD_HOOK			; d0 = the machine's oldest stamp, 0: none
+	tst.l	d0
+	beq.b	maw_block
+	cmp.l	d1,d0			; no kept block: d1 = -1, the machine's goes
+	bcc.b	maw_block
+	MEM_OLD_GO_HOOK
+	MEMZ	mz_alt_eigen
+	moveq	#1,d0
+	bra.b	maw_out
+Mem_aeltester_weg:
+	movem.l	d1/a0-a1,-(sp)
+	bsr.b	Mem_aeltester
+maw_block:
+	moveq	#0,d0
+	move.l	a1,d1
+	beq.b	maw_out
+	move.l	a1,a0
+	bsr	Mem_weg
+	MEMZ	mz_alt_weg
+	moveq	#1,d0
+maw_out:
+	movem.l	(sp)+,d1/a0-a1
+	tst.l	d0
+	rts
+
+; Mem_aeltester -- the kept block with the smallest stamp.  OUT: a1 = its
+; entry, d1.l = its stamp; a1 = 0 and d1 = -1 if none is kept.  Changes a0.
+Mem_aeltester:
+	move.l	d2,-(sp)
+	sub.l	a1,a1
+	moveq	#-1,d1
+	lea	memtab,a0
+	move.w	mem_hoch,d2
+	bra.b	mae_next
+mae_l:	tst.l	MEM_ADR(a0)
+	bne.b	mae_weiter
+	tst.l	MEM_ROH(a0)
+	beq.b	mae_weiter
+	cmp.l	MEM_ALTER(a0),d1	; kept: older than the oldest so far?
+	bls.b	mae_weiter
+	move.l	MEM_ALTER(a0),d1
+	move.l	a0,a1
+mae_weiter:
+	lea	MEM_SZ(a0),a0
+mae_next:
+	dbf	d2,mae_l
+	move.l	(sp)+,d2
+	rts
+
+; ***************************************************************************
+; Mem_address -- the block of a handle as loaded: no claim, no MEM_ADDRESS
+; hook (E33, Falcon Tempo's wish of 2026-11-18, main's OK: the renderer
+; makes its own forms from Thalion's block, and on the ST Claim_pointer
+; hands out E12's copy during a 3D frame; D3_TEX.S).
+;   IN : d0.b = handle
+;   OUT: d0.l = its address (MEM_ADR), 0 for none.
+;   All other registers are preserved.
+; ***************************************************************************
+Mem_address:
+	move.l	a0,-(sp)
+	bsr	Mem_eintrag		; a0 = the entry, Z: none
+	beq.b	mad_none
+	move.l	MEM_ADR(a0),d0
+	move.l	(sp)+,a0
+	rts
+mad_none:
+	moveq	#0,d0
+	move.l	(sp)+,a0
+	rts
+
+; ***************************************************************************
+; Mem_schluessel -- the key of a file entry, as MEM_KEY holds it.
+;   IN : d0.w = entry (0 for a whole file), d1.b = file type
+;   OUT: d1.l = container << 16 + entry; 0 (Z set) if the type is 0, which
+;        is Thalion's "Memory block (NOT A FILE)" and our "name in a0".
+;   All other registers are preserved.
+; The key names the container the entry is read from, not Thalion's file
+; type: for the nine types in two or three parts the part follows Map_nr
+; (Teildatei_waehlen), and 2Wall3D and 3Wall3D hold other graphics under
+; the same entry.  AM2_CPU keys by type and entry only (0:$23FE2) and could
+; hand out the wrong part's data; this key cannot.
+; ***************************************************************************
+Mem_schluessel:
+	and.l	#$FF,d1
+	beq.b	msl_out
+	bsr	Teildatei_waehlen	; d1 = the container's file number
+	swap	d1
+	move.w	d0,d1
+	tst.l	d1
+msl_out:
+	rts
+
+; ***************************************************************************
+; Mem_finden -- the entry that holds a file entry, in use or kept; an
+; invalid one does not count (as 0:$23FE2).
+;   IN : d1.l = key (Mem_schluessel), not 0
+;   OUT: d0.l = its handle, 0 (Z set) if there is none; a0 = the entry.
+;   All other registers are preserved.
+; Mem_suchen -- the same, and a kept block is in use again (Reallocate_
+; memory, 0:$23EB4).
+; ***************************************************************************
+Mem_finden:
+	move.l	d2,-(sp)
+	lea	memtab,a0
+	move.w	mem_hoch,d2
+	bra.b	mf_next
+mf_l:	cmp.l	MEM_KEY(a0),d1
+	beq.b	mf_treffer
+mf_weiter:
+	lea	MEM_SZ(a0),a0
+mf_next:
+	dbf	d2,mf_l
+	moveq	#0,d0
+	bra.b	mf_out
+mf_treffer:
+	btst	#ART_UNGUELTIG,MEM_ART(a0)
+	bne.b	mf_weiter
+	moveq	#0,d0			; the handle: place plus one
+	move.w	mem_hoch,d0
+	sub.w	d2,d0
+mf_out:	move.l	(sp)+,d2
+	tst.l	d0
+	rts
+
+Mem_suchen:
+	bsr.b	Mem_finden
+	beq.b	msu_nix
+	tst.l	MEM_ADR(a0)
+	bne.b	msu_geteilt
+	bsr	Mem_zurueck		; kept: in use again, no load
+	MEMZ	mz_zurueck
+	tst.l	d0
+	rts
+msu_geteilt:
+	MEMZ	mz_geteilt		; in use: the same handle again
+	tst.l	d0
+	rts
+msu_nix:
+	MEMZ	mz_geladen
+	tst.l	d0
+	rts
+
+; ***************************************************************************
+; Mem_geschrieben -- a file was written: what is kept of it goes back, and
+; a block of it in use that was not the one written no longer counts as
+; the file (invalid).  Thalion's library does not need this (Thalion kills
+; what was written), but our layer writes the working files from other
+; blocks too (Get_saved_game).
+;   IN : d1.l = key, d2.l = mask (-1: this entry; $FFFF0000: the whole
+;        file type), a0 = the data written.  All registers are preserved.
+; ***************************************************************************
+Mem_geschrieben:
+	movem.l	d0/d3/a0-a1,-(sp)
+	move.l	a0,a1			; a1 = the data written
+	lea	memtab,a0
+	move.w	mem_hoch,d3
+	bra.b	mg_next
+mg_l:	move.l	MEM_KEY(a0),d0
+	beq.b	mg_weiter
+	and.l	d2,d0
+	cmp.l	d1,d0
+	bne.b	mg_weiter
+	move.l	MEM_ADR(a0),d0
+	beq.b	mg_kept
+	cmp.l	d0,a1
+	beq.b	mg_weiter		; the block written: like the file
+	bset	#ART_UNGUELTIG,MEM_ART(a0)
+	bra.b	mg_weiter
+mg_kept:
+	tst.l	MEM_ROH(a0)
+	beq.b	mg_weiter
+	bsr	Mem_weg
+mg_weiter:
+	lea	MEM_SZ(a0),a0
+mg_next:
+	dbf	d3,mg_l
+	movem.l	(sp)+,d0/d3/a0-a1
+	rts
+
+; ***************************************************************************
+; Mxalloc_or_Malloc -- a block of d0.l bytes of the kind d1.w (Mxalloc mode:
+; 0 ST-RAM, 3 TT-RAM first).  Mxalloc came with GEMDOS 0.19; TOS 1.00-1.04
+; (ST, Stacy) answer EINVFN (-32), which Speicher_holen took for an address,
+; and the first load went to address 0 (finding 277).  Then Malloc with the
+; same size: such a TOS knows no TT-RAM, every block is ST-RAM, the screens
+; too.  An accelerator whose own driver adds fast RAM to such a TOS is not
+; covered (Malloc might then give fast RAM for the screens).
+; Out: d0 = address or 0.  All other registers are preserved.
+; ***************************************************************************
+Mxalloc_or_Malloc:
+	move.l	d0,-(sp)		; the size, for Malloc
+	move.w	d1,-(sp)		; Mxalloc(size, mode)
+	move.l	d0,-(sp)
+	move.w	#Mxalloc,-(sp)
+	Gemdos
+	addq.l	#8,sp
+	cmp.l	#EINVFN,d0
+	beq.b	.malloc
+	addq.l	#4,sp
+	rts
+.malloc:
+	move.w	#Malloc,-(sp)		; Malloc(size): the size is on the stack
+	Gemdos
+	addq.l	#6,sp
 	rts
 
 ; ***************************************************************************
@@ -275,16 +676,20 @@ fp_out:	move.l	(sp)+,a0
 	rts
 
 ; ***************************************************************************
-; Dateiblock -- ein Handle als Dateiblock kennzeichnen.  d0 = Handle (0
-; geht).  Load_file und Load_subfile rufen es fuer das, was sie Thalion
-; geben.  Im Original traegt der Blockkopf dafuer Dateiart und Nummer
-; (Byte 20, Reallocate_memory).  Alle Register bleiben.
+; Dateiblock -- mark a handle as a file block holding a file entry.
+;   IN : d0 = handle (0 is fine), d1.l = key (Mem_schluessel; 0: none, the
+;        block is then never kept)
+;   All registers are preserved.
+; Load_file, Load_subfile and File_allocate call it for what they give
+; Thalion.  In the original the block header holds file type and entry
+; (byte 20, word 22; 0:$24136).
 ; ***************************************************************************
 Dateiblock:
 	move.l	a0,-(sp)
 	bsr	Mem_eintrag
 	beq.b	db_out
-	move.b	#1,MEM_ART(a0)
+	bset	#ART_DATEI,MEM_ART(a0)
+	move.l	d1,MEM_KEY(a0)
 db_out:	move.l	(sp)+,a0
 	rts
 
@@ -312,25 +717,28 @@ cac_l:	clr.b	MEM_ZAHL(a0)
 ; tragen (Byte 20) und keinen Zaehler haben (Byte 19).  Bei uns tragen das
 ; MEM_ART und MEM_ZAHL.  Alle Register bleiben.  (Until 2026-10-21 it also
 ; emptied our container cache, Cache_verwerfen; Load_subfile has none now.)
+; The kept blocks go too, and these blocks really go back (Mem_weg), they
+; are not kept.
 ; ***************************************************************************
 Kill_unclaimed_memory:
-	movem.l	d0-d1/a0,-(sp)
+	movem.l	d0/a0,-(sp)
 	MEM_KILL_HOOK			; the ST: its copies go (vorspann.i)
 	lea	memtab,a0
-	moveq	#1,d0			; Handle
+	move.w	#MEM_MAX-1,d0
 kum_l:	tst.l	MEM_ROH(a0)		; belegt und echt angefordert?
 	beq.b	kum_weiter
-	tst.b	MEM_ART(a0)
+	tst.l	MEM_ADR(a0)
+	beq.b	kum_weg			; kept: goes
+	btst	#ART_DATEI,MEM_ART(a0)
 	beq.b	kum_weiter
 	tst.b	MEM_ZAHL(a0)
 	bne.b	kum_weiter
-	bsr	Free_memory		; d0 = Handle
+kum_weg:
+	bsr	Mem_weg
 kum_weiter:
 	lea	MEM_SZ(a0),a0
-	addq.w	#1,d0
-	cmp.w	#MEM_MAX,d0
-	bls.b	kum_l
-	movem.l	(sp)+,d0-d1/a0
+	dbf	d0,kum_l
+	movem.l	(sp)+,d0/a0
 	rts
 
 ; ***************************************************************************
@@ -349,28 +757,23 @@ kum_weiter:
 ; Neustart auch solche Eintraege ab).
 ; ***************************************************************************
 Create_fake_handle:
-	movem.l	d1/a1,-(sp)
-	lea	memtab,a1
-	moveq	#0,d1
-cfh_such:
-	tst.l	MEM_ADR(a1)
-	beq.b	cfh_frei
-	lea	MEM_SZ(a1),a1
-	addq.w	#1,d1
-	cmp.w	#MEM_MAX,d1
-	blo.b	cfh_such
+	movem.l	d1/a0-a1,-(sp)
+	move.l	a0,a1			; a1 = the graphic
+	bsr	Mem_platz		; a0 = an empty entry, d1 = its place
+	bpl.b	cfh_frei
 	moveq	#0,d0			; kein Platz
 	bra.b	cfh_out
 cfh_frei:
-	move.l	a0,MEM_ADR(a1)		; die Grafik selbst
-	clr.l	MEM_ROH(a1)		; nichts anzufordern -> nichts freizugeben
-	clr.l	MEM_LEN(a1)
-	clr.w	MEM_ZAHL(a1)
+	move.l	a1,MEM_ADR(a0)		; die Grafik selbst
+	clr.l	MEM_ROH(a0)		; nichts anzufordern -> nichts freizugeben
+	clr.l	MEM_LEN(a0)
+	clr.w	MEM_ZAHL(a0)
+	clr.l	MEM_KEY(a0)
 	moveq	#0,d0
 	move.w	d1,d0
 	addq.w	#1,d0			; Handles zaehlen ab eins
 cfh_out:
-	movem.l	(sp)+,d1/a1
+	movem.l	(sp)+,d1/a0-a1
 	rts
 
 ; ***************************************************************************
@@ -389,6 +792,7 @@ Destroy_fake_handle:
 	clr.l	MEM_ROH(a0)
 	clr.l	MEM_LEN(a0)
 	clr.w	MEM_ZAHL(a0)
+	clr.l	MEM_KEY(a0)
 dfh_out:
 	movem.l	(sp)+,d0/a0
 	rts
@@ -398,36 +802,42 @@ dfh_out:
 ;   IN : d0.b = handle (an unused one does nothing)
 ;   All registers are preserved.
 ;
+; As AM2_CPU (1.21 0:$24068, 1.07 the same):
+;   not in use      nothing (also an old handle of a kept block)
+;   still claimed   nothing (Claim_pointer without Free_pointer)
+;   a valid file block (Dateiblock)  kept (Mem_halten): a later load of
+;                   the same entry takes it back without loading
+;   else            really back to TOS (Mem_weg)
 ; Ein vorgetaeuschtes Handle (MEM_ROH = 0, Create_fake_handle) hat nichts
-; bei TOS angefordert; dann wird nur der Eintrag geleert.  Vorher bekam TOS
-; hier Mfree(0), sobald Kill_all_memory beim Neustart darueber lief.
+; bei TOS angefordert; dann wird nur der Eintrag geleert.
 ; ***************************************************************************
 Free_memory:
 	movem.l	d0-d1/a0,-(sp)
 	bsr	Mem_eintrag
 	beq.b	fm_out
+	tst.b	MEM_ZAHL(a0)
+	bne.b	fm_fest
 	MEM_FREE_HOOK			; the ST: a copy of it goes (vorspann.i)
-	move.l	MEM_ROH(a0),d0
-	beq.b	fm_leeren		; vorgetaeuscht: nichts bei TOS
-	move.l	d0,-(sp)
-	move.w	#Mfree,-(sp)
-	Gemdos
-	addq.l	#6,sp
-fm_leeren:
-	clr.l	MEM_ADR(a0)
-	clr.l	MEM_ROH(a0)
-	clr.l	MEM_LEN(a0)
-	clr.w	MEM_ZAHL(a0)
+	tst.l	MEM_KEY(a0)
+	beq.b	fm_weg			; no file entry
+	btst	#ART_UNGUELTIG,MEM_ART(a0)
+	bne.b	fm_weg			; no longer like its file
+	bsr	Mem_halten
+	bra.b	fm_out
+fm_weg:	bsr	Mem_weg
 fm_out:
 	movem.l	(sp)+,d0-d1/a0
 	rts
+fm_fest:
+	MEMZ	mz_frei_fest
+	bra.b	fm_out
 
 ; ***************************************************************************
-; Kill_memory -- drop a block without writing it back; here the same as
+; Kill_memory -- drop a block without keeping it (0:$240B0): back to TOS
+; at once; a claimed one only becomes invalid and goes with its
 ; Free_memory.
 ;   IN : d0.b = handle
 ;   All registers are preserved.
-;
 ;
 ; Thalions OpenedChest_ModExit (EVENTS.S) unterscheidet:
 ;
@@ -435,14 +845,25 @@ fm_out:
 ;     ... jsr Save_subfile / jsr Free_pointer / jsr Free_memory
 ;     .No: move.b Chest_data_handle,d0 / jsr Kill_memory
 ;
-; Auf dem Amiga kann Thalions Speicherverwaltung einen Block auslagern und
-; spaeter wieder einlesen; "kill" heisst, der Inhalt ist verloren.  Bei uns
-; wird nichts ausgelagert, also ist es dasselbe wie Free_memory.  Bis
-; 2026-09-26 ein Platzhalter ohne Wirkung (MAIN_STUBS.S) -- der haette den
-; Block liegen lassen.  d0 = Handle (.b).
+; The chest changed in memory was not written back: it must not stay as
+; the file's entry.  Thalion kills what no longer matches its file (the
+; saves file, the dialogue portrait, the party's character data after
+; Save_subfile).
 ; ***************************************************************************
 Kill_memory:
-	bra	Free_memory
+	movem.l	d0-d1/a0,-(sp)
+	bsr	Mem_eintrag
+	beq.b	km_out
+	tst.b	MEM_ZAHL(a0)
+	bne.b	km_fest
+	MEM_FREE_HOOK			; the ST: a copy of it goes (vorspann.i)
+	bsr	Mem_weg
+km_out:	movem.l	(sp)+,d0-d1/a0
+	rts
+km_fest:
+	bset	#ART_UNGUELTIG,MEM_ART(a0)
+	MEMZ	mz_kill_fest
+	bra.b	km_out
 
 ; ***************************************************************************
 ; Der Dateizwischenspeicher des Originals -- File_allocate,
@@ -459,44 +880,57 @@ Kill_memory:
 ;     .Load: move.l #Max_zoom*(Max_zoom+2),d0 / moveq.l #0,d2
 ;     jsr File_allocate                                ; nein: neu anlegen
 ;
-; **Bei uns gibt es diesen Zwischenspeicher nicht**: Free_memory gibt den
-; Speicher sofort an TOS zurueck, und Load_subfile laedt jedes Mal neu.
-; "Nichts mehr da" ist aber eine Antwort, die auch das Original gibt, und
-; Thalion baut dann die Tabelle neu auf (Init_zoom_table, einmal je Karte).
-; Deshalb:
+; Since 2026-11-17 we keep them too (the head of this file):
 ;
-; File_allocate      d0 = Laenge, d1 = Dateiart, d2 = Eintrag -> d0 = Handle.
-;                    Nur Speicher; die Kennzeichnung braucht niemand.  Haelt
-;                    an wie Allocate_CHIP, denn Thalion prueft das Handle
-;                    nicht.  d1, d2 und a0 bleiben (das Original sichert d1/a0).
-; Reallocate_memory  d0 = Eintrag, d1 = Dateiart -> d0 = 0 (nicht mehr da).
+; File_allocate      d0 = Laenge, d1 = Dateiart, d2 = Eintrag -> d0 = Handle,
+;                    marked with its entry (0:$24136).  Haelt an wie
+;                    Allocate_CHIP, denn Thalion prueft das Handle nicht.
+; Reallocate_memory  d0 = Eintrag, d1 = Dateiart -> d0 = Handle, 0 if the
+;                    entry is neither in use nor kept.
 ; Invalidate_memory  d0 = Handle.  Das Original sperrt den Block gegen
 ;                    Wiederverwendung, weil er seiner Datei nicht mehr gleicht
-;                    (Overlays aufgemalt).  Bei uns wird nie wiederverwendet:
-;                    endgueltig leer.
+;                    (Overlays aufgemalt, Monster umgefaerbt).
 ; ***************************************************************************
 
-; File_allocate -- memory for a file entry; no file cache here.
+; File_allocate -- memory for a file entry.
 ;   IN : d0.l = length, d1 = file type, d2 = entry
 ;   OUT: d0 = handle.  Without memory it does not return (Allocate_FAST).
 ;   All other registers are preserved.
 File_allocate:
-	bra	Allocate_FAST		; Thalion's zoom table (3D_MAP.S): processor
-
-; Reallocate_memory -- is the entry still in the file cache?  Never here.
-;   IN : d0 = entry, d1 = file type
-;   OUT: d0 = 0 (not there)
-;   All other registers are preserved.
-Reallocate_memory:
-	moveq	#0,d0
+	bsr	Allocate_FAST		; Thalion's zoom table (3D_MAP.S): processor
+	movem.l	d0-d1,-(sp)
+	move.w	d2,d0
+	bsr	Mem_schluessel		; d1 = key (0: no file type)
+	move.l	(sp),d0			; the handle
+	bsr	Dateiblock
+	movem.l	(sp)+,d0-d1
 	rts
 
-; Invalidate_memory -- the block no longer matches its file; nothing to do
-; without a file cache (on the ST its recoloured copies go).
+; Reallocate_memory -- is the entry still in memory, in use or kept?
+;   IN : d0 = entry, d1 = file type
+;   OUT: d0 = its handle (a kept one is in use again), 0 if not there
+;   All other registers are preserved.
+Reallocate_memory:
+	movem.l	d1/a0,-(sp)
+	bsr	Mem_schluessel
+	beq.b	ram_nix
+	bsr	Mem_suchen		; d0 = handle or 0
+	bra.b	ram_out
+ram_nix:	moveq	#0,d0
+ram_out:	movem.l	(sp)+,d1/a0
+	rts
+
+; Invalidate_memory -- the block no longer matches its file: it is never
+; shared or kept again (on the ST its recoloured copies go).
 ;   IN : d0.b = handle
 ;   All registers are preserved.
 Invalidate_memory:
 	MEM_FREE_HOOK			; the ST: a copy of it goes (vorspann.i)
+	move.l	a0,-(sp)
+	bsr	Mem_eintrag
+	beq.b	im_out
+	bset	#ART_UNGUELTIG,MEM_ART(a0)
+im_out:	move.l	(sp)+,a0
 	rts
 
 ; ***************************************************************************
@@ -589,25 +1023,66 @@ sm_out:
 ; ***************************************************************************
 ; Alles zurueckgeben, was noch aussteht -- beim Beenden.
 ; ***************************************************************************
+; Every entry goes, in use, claimed or kept, and the memory goes back to
+; TOS (Mem_weg); nothing is kept.  The machine's own goes first, all of it
+; (MEM_KILL_HOOK; the ST: copies, parks and the central cache's pieces):
+; Restart_game comes here on every load of a save game, and what a game
+; before had grown must not stay in the middle of memory, outside the
+; order of Mem_alt_weg (T47/T50 on the STE, 2026-11-19: after a load, back
+; from Spannenberg's tavern the town was loaded again).
 Kill_all_memory:
-	movem.l	d0-d1/a0,-(sp)
-	moveq	#1,d0
-kam_l:	bsr	Free_memory
+	movem.l	d0/a0,-(sp)
+	MEM_KILL_HOOK
+	lea	memtab,a0
+	moveq	#1,d0			; the handle, for the hook
+kam_l:	tst.l	MEM_ADR(a0)
+	beq.b	kam_kept
+	MEM_FREE_HOOK			; the ST: a copy of it goes (vorspann.i)
+	bra.b	kam_weg
+kam_kept:
+	tst.l	MEM_ROH(a0)
+	beq.b	kam_weiter		; empty
+kam_weg:
+	bsr	Mem_weg
+kam_weiter:
+	lea	MEM_SZ(a0),a0
 	addq.w	#1,d0
 	cmp.w	#MEM_MAX,d0
 	bls.b	kam_l
-	movem.l	(sp)+,d0-d1/a0
+	clr.w	mem_hoch
+	clr.l	mem_behalten
+	movem.l	(sp)+,d0/a0
 	rts
 
 	SECTION	Fast_BSS,bss
 Notweg:	ds.b	1			; gesetzt: Out_of_memory steht offen
 	even
+mem_hoch:	ds.w	1		; places of memtab given out so far
+mem_uhr:	ds.l	1		; the clock of the revisit items (MEM_ALTER, E44)
+mem_behalten:	ds.l	1		; bytes kept now (MEMZAEHLER's statistics)
+	IFD	MEMZAEHLER
+; Mem_zaehler -- what the memory list did (MEMZ), in this order, for the
+; debugger: m Mem_zaehler 40
+Mem_zaehler:
+mz_geladen:	ds.l	1		; a load found nothing in memory
+mz_geteilt:	ds.l	1		; ... an entry in use: the same handle
+mz_zurueck:	ds.l	1		; ... a kept entry: taken back
+mz_kopie:	ds.l	1		; Load_unique_subfile copied one in use
+mz_frei_fest:	ds.l	1		; Free_memory on a claimed block: left
+mz_kill_fest:	ds.l	1		; Kill_memory on a claimed block: invalid
+mz_alt_weg:	ds.l	1		; kept blocks given back
+mz_kein_speicher: ds.l	1		; no memory even without kept blocks
+mz_behalten_max: ds.l	1		; most bytes kept at once
+mz_alt_eigen:	ds.l	1		; the machine's revisit items given back
+	ENDC
 ; Data_change_count -- counts what may bring new graphics into memory: a
 ; new block here, a load or an unpack in FILES_SUP.S, a drawing target in
 ; ST_LIB.S.  The ST's tile cache (St_kachel) compares it; the Falcon only
 ; counts.
 Data_change_count:	ds.w	1
 mem_modus:	ds.w	1		; Mxalloc mode of the next block (0, 3)
+mem_chip:	ds.b	1		; Speicher_holen put the memory chip up (Mem_chip_weg)
+	even
 	IFD	SPEICHERTEST
 Speichertest_zaehler:	ds.w	1	; zaehlt die Anforderungen herunter
 Speichertest_scharf:	ds.b	1	; gesetzt: schon einmal gestellt
