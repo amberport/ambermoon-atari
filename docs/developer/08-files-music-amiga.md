@@ -29,6 +29,23 @@ Nothing moves in our memory, but the handles stay, because more than a
 hundred call sites use them, and the claim counters behave as in the
 original: Thalion's `Out_of_memory` lives on them.
 
+**Loaded entries are shared and kept, as in `AM2_CPU`** (finding 278).
+Each block of a file entry carries its key `MEM_KEY` (container << 16 +
+entry). `Load_subfile` and `Load_file` first ask `Reallocate_memory`: an
+entry already in use gives the same handle again, so the eight equal
+monsters of a combat share one graphic and `COMBAT.S` recolours it once;
+an entry freed before comes back without reading the disk. That is
+because `Free_memory` keeps a valid file block instead of giving it back
+(its handle lets go, its memory stays as a *kept* entry). The disk pointer
+shows only when the disk is read (finding 279). Kept blocks are the first
+revisit items to go when memory runs short, oldest first, and they leave
+`MEM_RESERVE` free (E44, one clock `mem_uhr` for the kept blocks and the
+ST's parks: `Mem_alt_weg`). Writing a file (`Save_subfile`,
+`Datei_sichern`) drops what is kept of it (`Mem_geschrieben`), so a later
+load reads what was written. On TOS 1.00 to 1.04, which have no
+`Mxalloc`, every request goes to `Malloc` (`Mxalloc_or_Malloc`, finding
+277).
+
 **Save games** as in the original: working files in `AMBFILES\`,
 `SAVE.00`–`SAVE.10` as Thalion ships them are plain and all "new game",
 what the game saves into `SAVE.01`–`SAVE.10` is JH-encrypted, `SAVES`

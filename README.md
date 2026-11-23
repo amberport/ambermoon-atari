@@ -185,13 +185,14 @@ The ST always plays the YM music; there only `MUSIC=OFF` counts.
 
 ### Known limitations
 
-State: 2026-11-22.
+State: 2026-11-23.
 
 - **STE at 8 MHz against an Amiga 500:** 3D and 2D maps run about as fast; combat is up to a quarter slower while the monsters animate (measured in Hatari and FS-UAE).
 - **YM music: 18 pieces instead of 32.** Big Alec's YM version covers 18 of Thalion's pieces; with YM, the other places stay silent, intro and extro too. Grandfather's house, where the game starts, is one of them. `AMBFILES\MUSIK_YM.INF` says which YM piece plays for which of Thalion's pieces and can be changed.
 - **ST: the palettes are not fine-tuned everywhere yet.**
 - **Falcon030: 3D still has room for more speed.** With a CT60 (68060) and its TT-RAM the game runs smoothly.
 - **Mega STE at 16 MHz:** the game runs at the clock you set; only the fantasy intro and the intro switch to 8 MHz and set the clock back at the end.
+- **ST/STE with a 68020/68030 accelerator:** the game takes the processor from the `_CPU` cookie. A card whose driver sets no `_CPU` (for example under TOS 1.04) is taken for a 68000, and the game may crash there.
 - **YM music for the intro and the extro** is being worked on and is not part of 0.9.5 either: first tests went well, but not well enough.
 - **Not tested yet:** a whole game played through (the end itself runs: from a save game near it into the extro); the party's own spells in combat (the monsters' spells, flight, victory and the death of a party member are tested); the smallest memory it runs with (4 MB on a real Falcon).
 

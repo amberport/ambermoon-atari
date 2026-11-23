@@ -1063,6 +1063,23 @@ der Schalter heißt `ZIEL_ST`, und statt einer einzigen Naht in
   braucht (etwa Zeichnen über den Blitter). Das zeigt die Messung
   (Phase 2).
 
+**An ST or STE with a 68020/030** (an accelerator, or Hatari's STE with a
+68030; user 2026-11-23, T162). The ST programs run on it; 0.9.5 did not
+(engine and intro crashed, the fairy ran). Two things differ from the
+68000, both read from the cookie `_CPU` (none: a 68000, as `Code_changed`
+assumes; so TOS 1.04 with a card whose driver sets no `_CPU` stays open):
+- **Exception frames end in a format word from the 68010 on.** Where our
+  code builds a frame by hand for an `rte` that is not ours, it builds it
+  in the processor's format: the Timer C wrapper of E45 (`St_tc_vor`,
+  `ST_LIB.S`; without it TOS's `rte` took the interrupted SR for the format,
+  bus errors at `$484`) and `Exec_supervisor` of the ST intro and extro
+  (Thalion's routine ends in `rte`; address error at `$72F60001`).
+- **Code written at run time needs the instruction cache cleared from the
+  68020 on**: the sky steps' handler `St_himmel_int`, which moves its own
+  source operand on (`St_icache_leeren`), and the intro's zoom code
+  (`Zoom_generate`, `Icache_clear`). The 3D renderer's code writes already
+  go through `Code_changed`.
+
 **Ein Quellbaum, kein Fork**, damit die Falcon-Fixes mitkommen:
 1. Ein Bauschalter, etwa `ZIEL=FALCON|ST`. Thalions Code und der gemeinsame
    Teil der Bibliothek sind gleich. Je Ziel eigene Dateien: `FALCON.S` /

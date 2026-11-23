@@ -5035,6 +5035,10 @@ sri_ende:
 St_himmel_int:
 shi_w:	move.w	str_puffer,ST_PALETTE.w	; shi_setzen: the colour, register r
 	add.l	#STR_SATZ,shi_w+2	; the next step's colour
+	tst.b	st_icache
+	beq.b	shi_c
+	bsr	St_icache_leeren	; 68020+: the changed source is fetched
+shi_c:
 	move.l	a0,-(sp)
 	move.l	str_zeiger,a0
 	subq.w	#1,str_rest
@@ -5069,6 +5073,51 @@ shi_setzen:
 	add.w	#$823E,d0		; (ST_PALETTE-2) & $FFFF: register r
 	move.w	d0,shi_w+6		; the target, short absolute
 	move.l	#St_himmel_int,VEC_TIMERB.w
+	tst.b	st_icache
+	beq.b	shs_c
+	bsr	St_icache_leeren
+shs_c:	rts
+
+; ***************************************************************************
+; St_cpu_lesen -- the processor from the cookie _CPU, for code that differs
+; from the 68000 (an STE or Mega STE with an accelerator, Hatari's STE with
+; a 68020/030; user 2026-11-23).  No cookie jar or no _CPU: a 68000, as
+; Code_changed assumes.  Sets st_ab_68010 (exception frames carry a format
+; word) and st_icache (instruction cache: 0 none, 1 68020/030, 2 68040/060).
+; Supervisor.  Keeps all registers.
+; ***************************************************************************
+St_cpu_lesen:
+	move.l	d0,-(sp)
+	sf	st_ab_68010
+	sf	st_icache
+	jsr	Cpu_kennung		; d0 = _CPU, -1 without it
+	tst.l	d0
+	bmi.b	scl_x
+	cmp.l	#10,d0
+	scc	st_ab_68010
+	cmp.l	#20,d0
+	bcs.b	scl_x
+	move.b	#1,st_icache
+	cmp.l	#40,d0
+	bcs.b	scl_x
+	move.b	#2,st_icache
+scl_x:	move.l	(sp)+,d0
+	rts
+
+; St_icache_leeren -- the instruction cache cleared after code was changed
+; (as Code_changed, from the flag instead of the cookie: also in Timer B).
+; Only with st_icache set.  Supervisor.  Keeps all registers.
+St_icache_leeren:
+	move.l	d0,-(sp)
+	cmp.b	#2,st_icache
+	beq.b	sil_040
+	dc.w	$4E7A,$0002		; movec cacr,d0
+	or.w	#$0008,d0		; CI: clear the instruction cache
+	dc.w	$4E7B,$0002		; movec d0,cacr
+	bra.b	sil_x
+sil_040:
+	dc.w	$F4F8			; cpusha bc (68040, 68060)
+sil_x:	move.l	(sp)+,d0
 	rts
 
 ; ***************************************************************************
@@ -5095,6 +5144,9 @@ shi_setzen:
 ; keyboard buffer).  A request of the ACIA meanwhile stays pending and comes
 ; at the unmask.  For that return the wrapper builds a second frame with
 ; the interrupted SR (supervisor bit set), so TOS's rte comes back here.
+; From the 68010 on a frame ends in a format word; without it TOS's rte on a
+; 68020/030 took the interrupted SR for the format and left the stack wrong
+; (bus errors at $484, user 2026-11-23, Hatari STE with a 68030).
 ;
 ; Hooked in Open_screen, unhooked in Close_screen (also on the emergency
 ; exit).  Cost about 100 cycles a Timer C tick, some 400 a frame.  Way back:
@@ -5105,6 +5157,7 @@ VEC_TIMERC	= $114
 VEC_ACIA	= $118
 
 St_tos_vor_an:
+	bsr	St_cpu_lesen		; before any of our handlers runs
 	IFND	TOS_IPL6
 	tst.b	stv_da
 	bne.b	stva_x
@@ -5141,9 +5194,15 @@ St_tc_vor:
 	beq.b	stc_ohne		; ACIA masked already: nothing to give back
 	bclr	#6,MFP+MFP_IMRB		; the ACIA waits for TOS's Timer C
 	move.w	#$2500,sr		; Timer B may come in now
+	tst.b	st_ab_68010
+	bne.b	stc_f8
 	pea	stc_zurueck(pc)		; a second frame: TOS's rte comes back
 	move.w	4(sp),-(sp)		; the interrupted SR
-	or.w	#$2000,(sp)		; in supervisor mode
+	bra.b	stc_sr
+stc_f8:	move.w	#$0114,-(sp)		; 68010+: format 0, Timer C's vector offset
+	pea	stc_zurueck(pc)
+	move.w	6(sp),-(sp)		; the interrupted SR
+stc_sr:	or.w	#$2000,(sp)		; in supervisor mode
 	move.l	stv_tos_tc,-(sp)
 	rts				; into TOS's Timer C
 stc_zurueck:
@@ -6419,6 +6478,8 @@ str_zeiger:	ds.l	1		; St_raster_int: naechste Grenze
 str_rest:	ds.w	1		; Grenzen in diesem Bild
 str_warte:	ds.b	1		; lines the interrupt waits out (TBDR reload)
 stv_da:		ds.b	1		; set: the wrappers hang in (E45)
+st_ab_68010:	ds.b	1		; St_cpu_lesen: set, frames carry a format word
+st_icache:	ds.b	1		; St_cpu_lesen: 0 none, 1 68020/030, 2 68040/060
 st_farb_belegt:	ds.b	1		; > 0: Platz_setzen, St_stand, st_regs_bauen run
 	even
 sdf_drog:	ds.b	1		; set: str_aktiv is a shifted list (Drogen_farben)

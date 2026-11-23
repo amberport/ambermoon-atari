@@ -124,6 +124,7 @@ Zoom_ours:
 	blo.b	.nocode
 	movem.l	d5/a5,-(sp)
 	bsr	Zoom_generate
+	bsr	Icache_clear		; 68020+: the new code, not the cached
 	movem.l	(sp)+,d5/a5
 	st	Zoom_coded
 .nocode:

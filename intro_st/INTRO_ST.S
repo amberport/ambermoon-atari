@@ -152,17 +152,33 @@ Ld_hex:		dc.b	"00000000",13,10,"Key starts the intro.",13,10,0
 ; Machine_check -- Z set on an ST, STE or Mega STE with a colour monitor.
 ; Sets Is_ste (STE palette, four bits a channel) and Is_mste.  As in the
 ; fairy (FANTASY_ST.S Machine_check): the opened border needs the ST GLUE.
+; From _CPU (an accelerator, Hatari's STE with a 68030; user 2026-11-23):
+; Cpu_ab_68010 for Exec_supervisor's frame, Cpu_cache for Icache_clear.
+; No _CPU: a 68000.
 ; ***************************************************************************
 Machine_check:
 	sf	Is_ste
 	sf	Is_mste
+	sf	Cpu_ab_68010
+	sf	Cpu_cache
 	move.l	COOKIES.w,d0
 	beq.b	.monitor
 	move.l	d0,a0
 .find:	move.l	(a0)+,d0
 	beq.b	.monitor
 	move.l	(a0)+,d1
-	cmp.l	#'_MCH',d0
+	cmp.l	#'_CPU',d0
+	bne.b	.mch
+	cmp.l	#10,d1
+	scc	Cpu_ab_68010		; exception frames with a format word
+	cmp.l	#20,d1
+	bcs.b	.find
+	move.b	#1,Cpu_cache		; 68020/030: an instruction cache
+	cmp.l	#40,d1
+	bcs.b	.find
+	move.b	#2,Cpu_cache		; 68040/060
+	bra.b	.find
+.mch:	cmp.l	#'_MCH',d0
 	bne.b	.find
 	cmp.l	#MCH_MSTE,d1
 	seq	Is_mste
@@ -170,6 +186,7 @@ Machine_check:
 	cmp.w	#MCH_STE,d1
 	bhi.b	.no
 	seq	Is_ste
+	bra.b	.find			; _CPU may come later
 .monitor:
 	move.w	#Getrez,-(sp)
 	trap	#14
@@ -443,11 +460,34 @@ Gfx_loadview:
 	rts
 
 ; Supervisor(a5 = routine): the routine ends with rte.  We are in the
-; supervisor already; the exception frame for its rte is built here (68000
-; frame: the ST family has no 68010+).
+; supervisor already; the exception frame for its rte is built here, from
+; the 68010 on with a format word (as amiga/AMIGA_RAHMEN.S on the Falcon).
+; Without it Thalion's rte on a 68030 left the stack two bytes off (address
+; error at $72F60001, user 2026-11-23).
 Exec_supervisor:
-	move.w	sr,-(sp)
+	tst.b	Cpu_ab_68010
+	beq.b	.f6
+	subq.l	#2,sp
+	move.l	2(sp),(sp)		; the return one word deeper
+	clr.w	4(sp)			; behind it format 0
+.f6:	move.w	sr,-(sp)
 	jmp	(a5)
+
+; Icache_clear -- after Zoom_generate wrote code: the instruction cache of a
+; 68020 and up cleared (Cpu_cache).  Supervisor.  Keeps all registers.
+Icache_clear:
+	tst.b	Cpu_cache
+	beq.b	.out
+	move.l	d0,-(sp)
+	cmp.b	#2,Cpu_cache
+	beq.b	.c040
+	dc.w	$4E7A,$0002		; movec cacr,d0
+	or.w	#$0008,d0		; CI: clear the instruction cache
+	dc.w	$4E7B,$0002		; movec d0,cacr
+	bra.b	.x
+.c040:	dc.w	$F4F8			; cpusha bc
+.x:	move.l	(sp)+,d0
+.out:	rts
 
 ; WaitTOF: until the next VBL.
 Gfx_waittof:
@@ -1768,6 +1808,8 @@ Ab_clock:		ds.b	1	; Mega STE clock switched to 8 MHz (setup)
 Old_mste_clock:		ds.b	1
 Is_ste:			ds.b	1
 Is_mste:		ds.b	1
+Cpu_ab_68010:		ds.b	1	; Machine_check: frames carry a format word
+Cpu_cache:		ds.b	1	; Machine_check: 0 none, 1 68020/030, 2 68040/060
 Menu_st_ready:		ds.b	1	; Menu_st holds this scene's picture
 	even
 	include	"amiga_notaus_bss.i"

@@ -105,22 +105,30 @@ start:
 
 ; ***************************************************************************
 ; Machine_check -- Z set on an ST, STE or Mega STE with a colour monitor.
-; Sets Is_ste (STE palette, four bits a channel).  As in the intro.
+; Sets Is_ste (STE palette, four bits a channel), and Cpu_ab_68010 from
+; _CPU for Exec_supervisor's frame.  As in the intro.
 ; ***************************************************************************
 Machine_check:
 	sf	Is_ste
+	sf	Cpu_ab_68010
 	move.l	COOKIES.w,d0
 	beq.b	.monitor
 	move.l	d0,a0
 .find:	move.l	(a0)+,d0
 	beq.b	.monitor
 	move.l	(a0)+,d1
-	cmp.l	#'_MCH',d0
+	cmp.l	#'_CPU',d0
+	bne.b	.mch
+	cmp.l	#10,d1
+	scc	Cpu_ab_68010		; exception frames with a format word
+	bra.b	.find
+.mch:	cmp.l	#'_MCH',d0
 	bne.b	.find
 	swap	d1
 	cmp.w	#MCH_STE,d1
 	bhi.b	.no
 	seq	Is_ste
+	bra.b	.find			; _CPU may come later
 .monitor:
 	move.w	#Getrez,-(sp)
 	trap	#14
@@ -361,10 +369,15 @@ Gfx_loadview:
 	rts
 
 ; Supervisor(a5 = routine): the routine ends with rte.  We are in the
-; supervisor already; the exception frame for its rte is built here (68000
-; frame: the ST family has no 68010+).
+; supervisor already; the exception frame for its rte is built here, from
+; the 68010 on with a format word (as in the intro, user 2026-11-23).
 Exec_supervisor:
-	move.w	sr,-(sp)
+	tst.b	Cpu_ab_68010
+	beq.b	.f6
+	subq.l	#2,sp
+	move.l	2(sp),(sp)		; the return one word deeper
+	clr.w	4(sp)			; behind it format 0
+.f6:	move.w	sr,-(sp)
 	jmp	(a5)
 
 ; WaitTOF: until the next VBL.
@@ -612,6 +625,7 @@ Amiga_register:		ds.b	AR_SIZE
 Amiga_cia_a:		ds.b	2
 Old_sync:		ds.b	1
 Is_ste:			ds.b	1
+Cpu_ab_68010:		ds.b	1	; Machine_check: frames carry a format word
 	even
 	include	"amiga_notaus_bss.i"
 			ds.b	EXEC_ENTRIES*6

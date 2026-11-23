@@ -233,25 +233,31 @@ What each check says and what it does not: `docs/16-Pruefwerkzeuge.md`.
 | `LADEFEHLERTEST` | the first `Load_subfile` in the game fails |
 | `ABSTURZTEST` | an `illegal` about 250 VBL (five seconds) after `Init_program`, four bombs (`Absturz_pruefen` in `MAIN.S`, from `Switch_screens`); the emergency exit must then give back the desktop with its colours, its mouse and no sound |
 | `ENTPACKPRUEF`, `RASTERPRUEF` | self-tests of unpacking and raster list |
+| `D3_THALION` | the way back for the whole 3D renderer at once: each of our routines takes Thalion's (`<name>_thalion`, chapter 7); the other half of a measurement with `FRAME_CLOCK` |
+| `D3CHECK`, `D3CHECK_PROBE=n` | every 3D frame is drawn ours and Thalion's way and the two buffers compared byte for byte (`D3_FRAME.S`); counters `d3c_*` in the map (frames compared, frames and longwords that differed, first and last difference, both buffers of the first bad frame; `d3c_ways`, Thalion's ways taken). `D3CHECK_PROBE=n` flips one bit of our buffer in frame n: exactly one frame must differ. `tools/d3check_build.sh` builds `D3CHK.TOS` (Falcon), `D3CHKST.TOS` (ST) and `D3CHKSX.TOS` (ST with `TEX_ST`), `probe` also `D3PRB.TOS`. Use `COARSE_WALLS=NO` in `AMBER.INF`: D10 is not pixel exact |
+| `SEETHRU_ALL` | with `D3CHECK`: every wall see-through, so the check compares the see-through loops |
 | `COARSE_WALLS` | D10 built on: coarse 3D walls while the view moves (a line `COARSE_WALLS=` in `AMBER.INF` still decides) |
-| `WALLS_THALION` | Thalion's loop for opaque walls again instead of `D3_WALLS.S` (the way back from D8) |
-| `WALLCHECK`, `WALLCHECK_COARSE` | each wall is drawn both ways and the differences counted (`wchk_*`, read in the debugger); the second for D10's pairs |
 | `COARSE_ALWAYS` | every frame coarse, for measuring |
-| `ZOOM_THALION` | Thalion's horizontal scaling of enlarged 3D objects again instead of `Zoom_columns` (the way back from D12) |
-| `ZOOMCHECK` | each enlarged object is scaled both ways and the points compared; before the first, `ZOOMCHECK_RANDOM` invented objects (default 5000) through Thalion's whole `draw_zoomshape` (`zchk_*`) |
-| `GEOM_THALION` | Thalion's `rotate_y` and `Quicksort` again instead of `Rotate_grid` and `Sort_faces` (the way back from D13) |
-| `GEOMCHECK` | each rotation and sort runs both ways and the output is compared; before the first call `GEOMCHECK_ROT` invented grids (2000) and `GEOMCHECK_SORT` invented lists (300) (`geo_*`) |
-| `FRAME_CLOCK` | a clock for the 3D frame, both engines (`HULL/FRAME_CLOCK.S`, included from `D3_WALLS.S`; T115): at the first wall it binds 13 routines of the frame, then counts each section's own time and the work per frame in Timer C steps, per window of 10 s; a window ends early at another map or field and keeps place, direction and how many frames turned or moved; at the exit (`Exit_program`, `MAIN.S`) it is written as text to `FRAMECLK.TXT` |
-| `FLOOR_THALION` | Thalion's texel loop of floor and ceiling again instead of `Floor_texels` (the way back from D9, `D3_FLOOR.S`) |
-| `FLOORCHECK` | every floor and ceiling is drawn both ways from the same buffer and all 144 lines compared; before the first, `FLOORCHECK_RANDOM` rounds of invented line tables (default 2) through both; the screen shows Thalion's result (`fchk_*`) |
-| `FLOORSKIPCHECK` | floor and ceiling behind the walls (T81, chapter 7): each surface is drawn whole, kept, drawn again with the skipped groups, and a changing poison longword is written into each skipped group; counts open groups that differ from the whole draw (`fsk_diff`), poison left after the frame, a skipped group no wall painted (`fsk_bad`), and a full list (`fsk_lost`); all must stay 0 |
-| `D3MESS`, `D3MESS_FIRST=n` | Falcon only, needs `ZEIGERTAKT` (`HULL/D3_MESS.S`): Caps Lock on starts a block at the next 3D frame, off ends it and writes `D3Mn.MES` (n from `D3MESS_FIRST`, default 1, up to 9) into the program's folder: where MFP Timer A found the PC, about 505 times a second, and the frame times; read with `mess_auswerten.py` and the map of the same build (chapter 11). `tools/floor_build.sh` builds the three programs of T74 with it |
+| `TEX_ST` | ST: ST's calls into the renderer's forms (`D3_TEX.S`, E33): walls from forms. Not yet in the delivered ST build (chapter 7); set by the test builds of T85, T89 and `D3CHKSX` |
+| `FRAME_CLOCK`, `FC_LIGHT` | a clock for the frame, both engines (`HULL/FRAME_CLOCK.S`): at the start it binds the routines of its sections (3D items, 2D map build and block routines, the VBL in its parts: raster, pointer, Thalion's VblQ, music), then counts each section's own time and the work per frame in Timer C steps, per window of 10 s, with a histogram of the frame times; a window ends early at another map (in 3D also another field) and keeps place, direction and how many frames turned or moved; at the exit it is written as text to a file named after the program (`T89SL.TOS` writes `T89SL.TXT`). `FC_LIGHT` stamps only frame, waiting and VBL, so its frame times are those of play (the full build's wrappers put words on the stack, which turns off E46's tile pairs). `tools/frameclock_build.sh NAME...` builds the measuring programs of T82, T85, T89 |
+| `D3MESS`, `D3MESS_FIRST=n` | Falcon only, needs `ZEIGERTAKT` (`HULL/D3_MESS.S`): Caps Lock on starts a block at the next 3D frame, off ends it and writes `D3Mn.MES` (n from `D3MESS_FIRST`, default 1, up to 9) into the program's folder: where MFP Timer A found the PC, about 505 times a second, and the frame times; read with `mess_auswerten.py` and the map of the same build (chapter 11) |
+| `MEMZAEHLER` | counts what the memory list does into `Mem_zaehler` (`MEMORY.S`), for the debugger |
+| `NO_TILEPAIRS` | ST: the 2D map without E46's tile pairs (`st_paar`, `ST_LIB.S`), the way back |
+| `TOS_IPL6` | ST: keeps TOS's MFP vectors, so TOS's handlers do not let Timer B in (E45's way back) |
+| `PARKCHECK`, `CC_GIERIG` | ST, tests: the checksums of the parks' keys computed on every key; the central cache takes every piece TOS has (Hatari only) |
 | `COMBAT_ZOOM_OLD` | ST: the combat zoom without `zr_row`, only the old `zst_punkt` (T79, `COMBAT_SUP.S`) |
 | `COMBAT_ZOOM_CHECK` | ST: every row of the combat zoom drawn both ways and compared; the screen keeps `zst_punkt`'s result (`zck_rows`, `zck_diff`). `tools/combat_zoom_build.sh` builds the three programs of T79 |
+| `COMBAT_SHAPES_OFF`, `COMBAT_SHAPES_CHECK` | ST: the combat without the cache of zoomed monsters (T84), or with each replay compared against the point loop (`zkc_hits`, `zkc_diff`). `tools/shapes_build.sh` builds the programs of T84 |
 
 `RASTER_VERFAHREN` is no
 switch: `FALCON_OFF.S` fixes it to `RASTER_RAUM`, the colour banks
 (chapter 6).
+
+Until 2026-11-19 each loop of the renderer had a way back and a double run
+of its own (`WALLS_THALION`, `WALLCHECK`, `ZOOM_THALION`, `ZOOMCHECK`,
+`GEOM_THALION`, `GEOMCHECK`, `FLOOR_THALION`, `FLOORCHECK`,
+`FLOORSKIPCHECK`); `D3_THALION` and `D3CHECK` took their place (E34
+phase 4, docs/05b).
 
 A diagnostic build overwrites `ATARI/` like a normal one: set it aside,
 build normally, then copy it back under a name of its own.

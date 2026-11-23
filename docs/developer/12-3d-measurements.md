@@ -4,7 +4,8 @@ This chapter collects what was measured in 3D on the A500, the STE, the
 Falcon 030 and the CT60. It is the evidence behind the speed deviations of
 `docs/17-deviations.md` (D8, D9, D10, D12, D13): what a frame costs, where
 the time goes on each machine, and what each deviation gained. State:
-2026-11-15.
+2026-11-15, with the measurements of E31 to E34 since then in their own
+section (state 2026-11-20).
 
 The working notes with every detail stay where they were written:
 `docs/05c-ST.md` (ST, the sections "Speed inventory" to "D13" and the
@@ -24,7 +25,7 @@ VBL is 160 k cycles.
 |---|---|---|---|
 | Hatari profiler (`profile on`, `profile cycles`) | STE, Falcon build | cycles per routine, callers, inclusive cycles; the frame count from the calls of `Schirmwechsel`/`Switch_screens` | **Falcon: the bus is missing.** Hatari's 68030 is too fast on every memory access (below). On the STE it agrees with the hardware |
 | bar `ZEIGERTAKT` | hardware, both | VBLs per frame, top left, read by eye | whole VBL only; 10 against 11 is narrow |
-| frame clock `FRAME_CLOCK` (T115, T117) | hardware, both | `FRAMECLK.TXT` at exit: per window of 10 s the VBL per frame, the work per frame, the own time of 13 sections of the frame in Timer C steps of 26 µs, and (T117) each frame's time in whole VBL with a histogram | the stamps cost about 2 %; only the 13 bound routines are split out, everything else is the caller's own part |
+| frame clock `FRAME_CLOCK` (T115, T117; since T82 also 2D and the VBL in its parts) | hardware, both | a text file at exit, named after the program (until T82 `FRAMECLK.TXT`): per window of 10 s the VBL per frame, the work per frame, the own time of each section in Timer C steps of 26 µs, and (T117) each frame's time in whole VBL with a histogram. `FC_LIGHT` stamps only frame, waiting and VBL | the stamps cost about 2 %; only the bound routines are split out, everything else is the caller's own part |
 | `D3MESS` (T74, T80) | hardware, Falcon | `D3Mn.MES`: where MFP Timer A found the PC, about 505 times a second, between Caps Lock on and off; `tools/mess_auswerten.py` turns the samples into VBL per part of the frame (`D3_TEILE`) | a sample, not a count; parts are grouped by labels of the map of the same build |
 | FS-UAE debugger (2026-11-13) | A500 | VBLs per frame from a breakpoint on Thalion's Wait_VBL of `AM2_BLIT` with CIA-A TOD; 4000 PC samples for the shares | the Amiga has no frame clock of ours; `AM2_BLIT` is mapped only around the wall loop |
 | `bench/BENCH.TOS` (2026-09) | hardware, Falcon 030 and CT60 | cycles per pixel of test loops, before Thalion's rasterisers were taken over | test loops, not the game (`docs/02-3D-Renderpfad.md` part B) |
@@ -243,6 +244,11 @@ spread rest is Thalion's game logic and stays.
 | **D13** | rotation by sums, stable merge sort | Hatari STE, scene A / B | 12.20 → 11.90, 11.11 → 10.87 VBL; sort 75 k → 37 k, rotation 30 k → 9 k; scene D 9.62 = 9.62 | same (`GEOMCHECK`, 0 differences) |
 | | | Falcon | not measured | same in Hatari |
 
+The column "Picture" names the check of its time: each loop had a double
+run of its own (`WALLCHECK`, `ZOOMCHECK`, `GEOMCHECK`, `FLOORCHECK`,
+`FLOORSKIPCHECK`). Since 2026-11-19 one check compares whole frames
+against Thalion's, `D3CHECK` (chapters 7 and 9).
+
 D11 (the capped `Timer`) is a bug fix on the 2D map, not a speed step.
 
 **Tried and dropped, by measurement:**
@@ -258,14 +264,53 @@ D11 (the capped `Timer`) is a bug fix on the 2D map, not a speed step.
 - *The STE's blitter for the walls:* estimated at about the gain of D8,
   with a risk for Timer B and not one code base for both machines.
 
+## Since 2026-11-15: one renderer, forms, the VBL (E31 to E34)
+
+From here on the renderer is measured as a whole, ours against Thalion's,
+with the frame clock (`D3_THALION` gives Thalion's side in the same
+build). The details are in `docs/05b-Falcon-Tempo.md`, under E31, E33 and
+E34.
+
+- **Ours against Thalion's on the Falcon 030** (T82, hardware,
+  2026-11-19, VBL a frame, the work in brackets): standing at T115 A ours
+  8.08 (7.62), Thalion's 10.30 (10.10); turning there 8.03 against 9.43.
+  So D8, D9, D12 and D13 together save about 2 VBL a frame standing there.
+  The ST part of T82 (Mega STE, 8 and 16 MHz) agreed with Hatari's ratios
+  to two places.
+- **Wall forms on the Falcon gain nothing** (T86, hardware, 2026-11-19):
+  the wall columns (section 18) took 1121 to 1211 Timer C steps a frame
+  from the forms against 1129 to 1144 with D8, and making them cost frames
+  of 10 and 11 VBL instead of 8 at the start. Hatari had shown +30 %: the
+  emulator's bus again. So the Falcon makes no forms (E34 1).
+- **ST walls from the forms, a wall close in front** (E34 step 5,
+  `Tc_uniform`; Hatari STE, VBL a frame standing, before / after): crypt
+  facing the door 12.04 / 8.02, Spannenberg facing north 13.08 / 9.11;
+  oblique views gain up to 1.4 VBL or stay. On the STE (T89, 2026-11-20)
+  Spannenberg facing west standing 8.12 to 8.17 against Hatari's 8.02:
+  the hardware meets Hatari to about 0.1. Walking there 8 to 15, mostly 9
+  to 12. Measured with `TEX_ST`, which the delivered ST build does not set
+  yet (chapter 7).
+- **What is left on the ST in 3D** (E34 step 6, Hatari, measured, nothing
+  built): in the worst oblique views the walls are about 40 % of the
+  frame, nearly all in the pair loop (66 cycles a row moving, 78 ORing),
+  with no overdraw (140 columns a frame of 144). Every variant reckoned
+  costs as much or more; the loops are near the 68000's floor.
+- **The Falcon's VBL** (T89FL, hardware, 2026-11-20, `MUSIC=DSP`, Timer C
+  steps a VBL of 767): 3D standing 94 to 108 (12 to 14 % of the machine),
+  of which the music's hand-over to the DSP 72 to 86, the pointer 4, the
+  rest of the VBL 12, Thalion's VblQ 4, the raster 2; 2D standing 77 to 95.
+  So the VBL's share is the music, about 10 % of the machine, 1.5 times
+  Hatari's figure.
+
 ## Open and limits
 
 - **A500 walking is not measured.** Whether the A500 stays steadier while
   walking, as the user feels, is assumed, not shown.
 - **Why the 030 gains only a quarter of Hatari's figure with D9** is open;
   the samples lie evenly over the loop, with no single hot instruction.
-- **D10, D12 and D13 have no hardware figures on the Falcon**, D10 none
-  on the STE either; only Hatari, and Hatari's Falcon does not show the
+- **D10, D12 and D13 have no hardware figures of their own on the
+  Falcon** (T82 measures the renderer as a whole), D10 none on the STE
+  either; only Hatari, and Hatari's Falcon does not show the
   bus.
 - **T115 against T117 on the Falcon** at T115 A: 8.15 against 9.0 VBL with
   the same kind of build. Not explained.

@@ -56,7 +56,15 @@ for the frame and removes the HDOBs again.
 **The mouse pointer** is a hardware sprite on the Amiga. Here it is part
 of the picture: drawn into the back screen before every swap, and in every
 VBL moved within the shown screen (save background, draw, restore;
-finding 269). It takes the bank of its line (266).
+finding 269). It takes the bank of its line (266). Every pixel of it writes
+all planes, so it is drawn whole: its 16 shift positions are made the
+first time each is needed, after a change of shape (`Zeiger_position`,
+findings 280, 282; on the ST only the mask, because its image changes per
+line with the colour set, `POINTER_PER_LINE`), and a move composes the new
+spot's background in a free buffer and writes the screen once instead of
+copying it back and forth (`Fleck_mischen`, finding 281). While the
+library loads a file or makes room in memory, it shows Thalion's disk or
+memory chip pointer, as `AM2_CPU` does (finding 279).
 
 **Clipping:** the block routines clip against the topmost clip area, as
 the original does (`Block_beschneiden`, finding 254); `Put_unmasked_icon`
@@ -199,17 +207,29 @@ the palette is reduced** (`ST_LIB.S`, `docs/12-ST-Port.md`):
    4 planes.
 3. **Timer B** reloads the 16 registers of the next area at every border
    (`St_raster_int`), once per border and frame. Here it is "in time"
-   after all; with 16 colours there is no other way.
+   after all; with 16 colours there is no other way. TOS's own MFP
+   handlers (Timer C, keyboard) let Timer B in, so a border is never a
+   line late (E45, `St_tos_vor_an`; switch `TOS_IPL6` keeps TOS's
+   vectors).
 4. Back through `Get_block` goes through a representative: register *r*
    becomes a colour whose table entry is *r* again.
-5. Gradients stay flat (decision of 2026-10-02).
-6. The tables come precomputed: the ST build reduces every palette of the
+5. Gradients stay flat (decision of 2026-10-02), except the sky of 3D
+   cities (T157): the 72 lines above the horizon are cut into `Sky_steps`
+   steps (default 8), each a Timer B record that writes only the sky's
+   register with the mean of its part of `Current_sky`. Only the sky that
+   shows counts: lines hidden by Thalion's horizon picture weigh nothing.
+   The sky colour keeps a register of its own in its area's palette, or
+   walls in the sky lines would take it.
+6. `Drugged_FX` shifts the colours on the ST too (T156): each register
+   takes its representative colour's offset, drawn anew a frame and set
+   at the next VBL (`Drogen_farben`).
+7. The tables come precomputed: the ST build reduces every palette of the
    game the same way and writes `STPAL.DAT`, which the engine loads once
    at start (`St_load_palettes`, `St_from_file`); hand corrections per
    machine are in `tools/st_palettes.txt`. Only a palette not in the file
    is computed at run time (`St_bauen`, about a second on 8 MHz). This is
    deviation D1 from goal 2 (`docs/17-deviations.md`).
-7. **Per palette, `tools/st_palettes.txt` can steer the build's grouping**
+8. **Per palette, `tools/st_palettes.txt` can steer the build's grouping**
    (format in its head):
    - `method`: `unweighted` (as `St_bauen`, the default) or `weighted N`
      (by how many points of each colour the game shows, every colour at
@@ -230,6 +250,26 @@ the palette is reduced** (`ST_LIB.S`, `docs/12-ST-Port.md`):
    browser; the ST build checks that its computation gives what
    `STPAL.DAT` holds.
 
+   Without an `st` line the plain ST shows the upper three bits of the
+   STE value. Where the channels of a colour differ by one Amiga step,
+   that step becomes nothing or two: Thalion's UI ramp is a warm grey
+   (`main`: `222 443 665 887 AA9 CCB`, red and green equal, blue one step
+   lower), which turns olive on the ST (`221 332 443`). The editor's
+   button "UI ramp neutral on the ST" writes `st` lines with grey of the
+   same lightness (`main`: `111 222 333 444 555`).
+
 Colour words: the ST has 3 bits per channel, the STE 4, with the lowest
 bit stored as bit 3 of each nibble (`st_ste_wort`). The program detects
 the STE by the cookie `_MCH`.
+
+**The 2D map on the ST** has a tile cache of its own (`St_kachel`, 1024
+places since T158): a tile converted once through the table is copied
+afterwards, with the hit taken inline in `Unmasked_icon` and
+`Masked_icon` (T159). Underlay and overlay of a place in Thalion's map
+loop are kept as one finished tile (`st_paar`, E46): only for that loop,
+known by its return addresses, at the same place and in the same frame
+(`Frame_stamp`), with no tile rebuilt between; any other caller draws as
+before. Way back: `-DNO_TILEPAIRS=1`.
+
+**3D on the ST:** chapter 7, "On the ST" (colour copies of the 3D
+graphics, the renderer's wall forms).

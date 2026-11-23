@@ -83,8 +83,17 @@ release. It holds:
   table), `waitblit`;
 - **our extensions**: file number 45 for `Button_graphics`, and the
   **switch block** per machine (`IFD ZIEL_ST`): `Schirm_ebenen` (8 on the
-  Falcon, 4 on the ST), `SCHIRM_RAND`, `MACHINE_NAME` and the memory hooks
-  `MEM_ADDRESS`, `MEM_FREE_HOOK`, `MEM_KILL_HOOK` (chapter 5).
+  Falcon, 4 on the ST), `SCHIRM_RAND`, `MACHINE_NAME`, `POINTER_PER_LINE`
+  (the pointer image per line on the ST, preshifted per position on the
+  Falcon), `MEM_RESERVE` (the free memory the revisit items leave, E44:
+  576 KB on the ST, 256 KB on the Falcon) and the six memory hooks
+  through which `MEMORY.S` calls the machine: `MEM_ADDRESS` (the address
+  `Claim_pointer` hands out), `MEM_FREE_HOOK` (a handle's block goes),
+  `MEM_KILL_HOOK` (all of them), `MEM_FULL_HOOK` (memory ran short after
+  the kept blocks went: give some back), `MEM_OLD_HOOK` and
+  `MEM_OLD_GO_HOOK` (the machine's oldest revisit item, its age and its
+  going). Each keeps every register except a stated `d0`; none may call
+  the memory list. What each machine puts there: chapter 5.
   `Screen_depth` stays 5 on both.
 
 A constant there means what Thalion meant, not what the Falcon has:

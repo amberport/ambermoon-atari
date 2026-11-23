@@ -14,6 +14,11 @@ from the game, and lets the user steer the grouping (user, 2026-11-08):
                 which no other colour joins ("own C C ..." line; e.g. the
                 dark brown of the bridge in Lyramion, which the methods put
                 with the green of the meadow)
+  register value  a click on a register's STE or ST value sets it by hand
+                ("ste R RGB", "st R RGB" lines); "UI ramp neutral on the ST"
+                sets the plain ST's UI registers to grey of the same
+                lightness (user, 2026-11-17: Thalion's warm grey ramp turns
+                olive on the ST's eight levels per channel)
 
 The rest is grouped by the method.  The page computes all of it itself
 (st_group.js, inlined), so every click shows the result at once: the colour
@@ -235,10 +240,12 @@ def put_icon(pic, w, icon, x, y):
 
 
 def item_examples(d):
-    """For "main": the inventory layout with items in its slots, and every
-    item icon on the slot colour, as the game shows them."""
+    """For "main": the inventory layout with items in its slots and its
+    control buttons (Inv2_CIL), and every item icon on the slot colour, as
+    the game shows them."""
     icons = item_icons()
     pic = stp.layout_picture(d, stp.LAYOUT_INV)
+    put_buttons(pic, "inv", stp.am2cpu_bytes("Button_up"), button_graphics())
     slots = [(x, y, ICON) for x, y in BODY_SLOTS] + \
             [(x, y, 24) for x, y in BACKPACK_SLOTS]
     pick = colour_cover(icons, len(slots))
@@ -255,7 +262,8 @@ def item_examples(d):
                  k // SHEET_COLUMNS * SHEET_CELL + 2)
     used = set().union(*icons) - {0}
     return [("inventory layout with %d item icons in its slots, chosen to show "
-             "the most colours (%d of the %d the icons use)"
+             "the most colours (%d of the %d the icons use), and the control "
+             "buttons of the backpack (Inv2_CIL)"
              % (len(slots), len(shown), len(used)), pic, 320, 200),
             ("all %d item icons (Object_icons) on the slot colour %d"
              % (len(icons), SLOT_COLOUR), sheet, w, h)]
@@ -266,12 +274,16 @@ def item_examples(d):
 # three planes, unmasked) and, two lines lower, its symbol from
 # Button_graphics (Control_icons, 32 x 13, three planes, masked), both with
 # colour offset 24.  The symbols of a 2D and a 3D map are M2_CIL
-# (MAP/2D_MAP.S) and M3_CIL (MAP/3D_MAP.S), numbered as in GAME_OFF.S.
+# (MAP/2D_MAP.S) and M3_CIL (MAP/3D_MAP.S), those of the backpack Inv2_CIL
+# (INVENTOR.S: stats, use, exit / drop item, gold, food / view item,
+# transfer gold, food), numbered as in GAME_OFF.S.  Thalion's colours 24..31
+# are mostly the UI ramp 26..31, which these buttons show best.
 ICON_POS = [(x, y) for y in (143, 160, 177) for x in (208, 240, 272)]
 BUTTON_W, BUTTON_H, CICON_H, CICON_SIZE = 32, 17, 13, 13 * 12
 HOURGLASS = 72
 CILS = {"2D": [9, 10, 11, 12, HOURGLASS, 13, 14, 15, 16],
-        "3D": [1, 2, 3, 4, HOURGLASS, 5, 6, 7, 8]}
+        "3D": [1, 2, 3, 4, HOURGLASS, 5, 6, 7, 8],
+        "inv": [52, 54, 30, 58, 59, 60, 55, 56, 57]}
 BUTTONS_SIZE = 78 * CICON_SIZE
 
 
@@ -580,6 +592,7 @@ td,th{border:1px solid #444;padding:2px 4px;font:12px monospace;text-align:cente
 th{text-align:left;white-space:nowrap}
 table.pal td{width:20px;height:20px;padding:0}
 table.pal tr.thal td.pick{cursor:pointer}
+table.reg td.pick{cursor:pointer}
 table.pal tr.thal td{position:relative;font:bold 11px sans-serif;color:#fff;
  text-shadow:0 0 2px #000,0 0 2px #000}
 table.pal td.sel{outline:3px solid #fff;outline-offset:-3px}
@@ -641,13 +654,17 @@ value go along).  The rest is grouped by the method.  Every change is
 computed at once by the page, the same way the build computes STPAL.DAT
 (<span id=checked></span>); the pictures, the whole world and the 3D
 textures show it, their buttons switch between Thalion, STE and ST.  In a
-world, click the overview for the cut at full size.  Brown cells are set by
-hand in st_palettes.txt (colour, ste, st lines); hand colour lines name
-register numbers, which own and UI registers shift.</p>
+world, click the overview for the cut at full size.  Click a register value
+(STE or ST row of the register table) to set it by hand; "UI ramp neutral on
+the ST" sets the plain ST's UI registers to grey of the same lightness
+(Thalion's warm grey turns olive on the ST's eight levels).  Brown cells are
+set by hand (colour, ste, st lines); hand lines name register numbers,
+which own and UI registers shift: the page says when that moves colours
+under a hand value.</p>
 <dl>@LEGEND@</dl>
 <p>Each palette starts as <b>in the file</b>; without lines it has the
 <b>default</b>.  The box at the bottom holds the method, ramp and own lines
-that differ from the default; "Download" gives the whole st_palettes.txt
+that differ from the default and the register values by hand; "Download" gives the whole st_palettes.txt
 with them.  Put it into tools/st_palettes.txt and build again
 (tools/build_st.sh).</p>
 <p id=state></p>
@@ -685,6 +702,21 @@ const hex3 = v => v.toString(16).toUpperCase().padStart(3, "0");
 const sameLines = (a, b) => a.method === b.method && a.ramp === b.ramp &&
   JSON.stringify(a.own) === JSON.stringify(b.own);
 const copyLines = l => ({method: l.method, ramp: l.ramp, own: l.own.map(g => g.slice())});
+const HANDKINDS = ["ste", "st"];          // register values by hand, set on the page too
+const copyHand = h => ({ste: Object.assign({}, h.ste), st: Object.assign({}, h.st)});
+const sameHand = (a, b) => HANDKINDS.every(k => JSON.stringify(Object.entries(a[k]).sort()) ===
+                                                JSON.stringify(Object.entries(b[k]).sort()));
+const changed = s => !sameLines(s.cur, s.file) || !sameHand(s.hand, s.handFile);
+const regColours = (r, reg) => r.tab.map((t, i) => i && t === reg ? i : 0).filter(Boolean).join(" ");
+// The plain ST's grey of the same lightness as an STE value (relative
+// luminance, sRGB), as $0RGB with three equal digits 0..7.
+function stGrey(v) {
+  const lin = c => (c /= 15) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  const [r, g, b] = [8, 4, 0].map(x => lin((v >> x) & 15));
+  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const e = y <= 0.0031308 ? 12.92 * y : 1.055 * y ** (1 / 2.4) - 0.055;
+  return Math.min(7, Math.round(e * 7)) * 0x111;
+}
 
 // The lines of the file for one palette, as st_palettes.py's Entry takes
 // them: the method of the first name that has one, the own lines of all
@@ -723,9 +755,19 @@ function linesOf(name, l, notes) {
   for (const g of l.own) out.push(lineText(name + " own " + g.join(" "), notes.own[g.join(" ")]));
   return out;
 }
+function handLines(name, hand, notes) {
+  const out = [];
+  for (const k of HANDKINDS)
+    for (const reg of Object.keys(hand[k]).map(Number).sort((a, b) => a - b))
+      out.push(lineText(name + " " + k + " " + reg + " " + hex3(hand[k][reg]), notes[k + " " + reg]));
+  return out;
+}
 function allLines() {
   const out = [];
-  for (const slug of D.palettes) out.push(...linesOf(S[slug].name, S[slug].cur, S[slug].notes));
+  for (const slug of D.palettes) {
+    const s = S[slug];
+    out.push(...linesOf(s.name, s.cur, s.notes), ...handLines(s.name, s.hand, s.notes.hand));
+  }
   return out.concat(others);
 }
 
@@ -766,11 +808,16 @@ function build(slug) {
   const reg = el("table", {class: "reg"});
   const rh = el("tr", {}, el("th", {}, "register"));
   const rste = el("tr", {}, el("th", {}, "STE")), rst = el("tr", {}, el("th", {}, "ST"));
-  for (let r = 1; r < 16; r++) { rh.append(el("td", {}, String(r))); rste.append(el("td")); rst.append(el("td")); }
+  for (let r = 1; r < 16; r++) {
+    rh.append(el("td", {}, String(r)));
+    rste.append(el("td", {class: "pick", onclick: () => setHand(slug, "ste", r)}));
+    rst.append(el("td", {class: "pick", onclick: () => setHand(slug, "st", r)}));
+  }
   reg.append(rh, rste, rst);
+  const hw = el("p", {class: "err"});
   const cmp = el("table", {class: "pal"});
   const det = el("details", {}, el("summary", {}, "all methods with these UI and own registers"), cmp);
-  sec.append(info, ctl, err, tab, reg, det);
+  sec.append(info, ctl, err, tab, reg, hw, det);
   // pictures, painted when the section comes into view
   const pics = [];
   for (const ex of P.examples) {
@@ -786,7 +833,7 @@ function build(slug) {
     sec.append(el("p", {}, v.caption), box);
     views.push({v, box, draw: null});
   }
-  s.dom = {sec, info, ctl, err, rows, rste, rst, cmp, pics, views};
+  s.dom = {sec, info, ctl, err, hw, rows, rste, rst, cmp, pics, views};
   new IntersectionObserver((ents, obs) => {
     if (!ents.some(x => x.isIntersecting)) return;
     obs.disconnect();
@@ -831,8 +878,50 @@ function controls(slug) {
   make.disabled = !s.sel.size;
   const clear = el("button", {onclick: () => { s.sel.clear(); refresh(slug, false); }}, "unmark");
   clear.disabled = !s.sel.size;
+  const r = s.result, nui = r && !r.error ? new Set(r.tab.slice(RAMP0)).size : 0;
+  const neutral = el("button", {title: "the plain ST's UI registers in grey of the same " +
+    "lightness as the STE (Thalion's warm grey turns olive on the ST's eight levels); " +
+    "click a register value below to set it yourself", onclick: () => {
+    for (let reg = 1; reg <= nui; reg++) {
+      s.hand.st[reg] = stGrey(s.result.ste[reg]);
+      s.handFor.st[reg] = regColours(s.result, reg);
+    }
+    handChanged(slug);
+  }}, "UI ramp neutral on the ST");
+  neutral.disabled = !nui;
+  const drop = el("button", {title: "drop the STE and ST register values set by hand",
+    onclick: () => { s.hand = Object.assign(s.hand, {ste: {}, st: {}}); s.handFor = {ste: {}, st: {}};
+                     handChanged(slug); }}, "computed register values");
+  drop.disabled = !HANDKINDS.some(k => Object.keys(s.hand[k]).length);
   d.ctl.append(mbox, el("label", {}, "UI registers: ", sel), make, clear,
-               el("span", {}, "own registers: "), groups.childNodes.length ? groups : "none");
+               el("span", {}, "own registers: "), groups.childNodes.length ? groups : "none",
+               neutral, drop);
+}
+
+// A register value by hand ("ste" or "st" line); empty takes it back.
+function setHand(slug, kind, reg) {
+  const s = S[slug], r = s.result;
+  if (!r || r.error) return;
+  const st = kind === "st", now = st ? r.st[reg] : r.ste[reg];
+  const t = prompt("Register " + reg + " (colours " + (regColours(r, reg) || "none") + ") on the " +
+                   (st ? "plain ST: three digits 0..7, e.g. 333" : "STE: three hex digits, e.g. A84") +
+                   ". Empty: the computed value.", hex3(now));
+  if (t === null) return;
+  const v = t.trim();
+  if (!v) { delete s.hand[kind][reg]; delete s.handFor[kind][reg]; }
+  else if (/^[0-9A-Fa-f]{3}$/.test(v) && (!st || /^[0-7]{3}$/.test(v))) {
+    s.hand[kind][reg] = parseInt(v, 16);
+    s.handFor[kind][reg] = regColours(r, reg);
+  } else {
+    s.dom.err.textContent = "Not taken: " + v + " is not " + (st ? "three digits 0..7" : "three hex digits") + ".";
+    return;
+  }
+  s.dom.err.textContent = "";
+  handChanged(slug);
+}
+function handChanged(slug) {
+  refresh(slug, true);
+  update();
 }
 
 // a change of the lines: refused (and said why) if it leaves no register
@@ -892,13 +981,28 @@ function refresh(slug, pictures) {
     a.textContent = r.error ? "" : hex3(r.ste[reg]);
     b.textContent = r.error ? "" : hex3(r.st[reg]);
     const kind = r.error ? "" : reg <= nui ? "uireg" : ownRegs.has(reg) ? "own" : "";
-    a.className = (s.hand.ste[reg] !== undefined ? "hand " : "") + kind;
-    b.className = (s.hand.st[reg] !== undefined ? "hand " : "") + kind;
+    a.className = "pick " + (s.hand.ste[reg] !== undefined ? "hand " : "") + kind;
+    b.className = "pick " + (s.hand.st[reg] !== undefined ? "hand " : "") + kind;
+    const cols = r.error ? "" : regColours(r, reg) || "none";
+    a.title = "register " + reg + " on the STE, colours " + cols + ": click to set by hand";
+    b.title = "register " + reg + " on the ST, colours " + cols + ": click to set by hand";
   }
+  // A hand value names a register number; other UI or own registers move
+  // the colours under it.
+  const moved = [];
+  if (!r.error)
+    for (const k of HANDKINDS)
+      for (const reg of Object.keys(s.hand[k])) {
+        const was = s.handFor[k][reg], now = regColours(r, +reg);
+        if (was !== undefined && was !== now)
+          moved.push(k + " " + reg + " was set for colours " + (was || "none") + ", it now holds " + (now || "none"));
+      }
+  d.hw.textContent = moved.length ? "Hand register values moved: " + moved.join("; ") +
+    ". Set them again or take the old lines back." : "";
   d.info.textContent = r.error ? "" :
     (r.weighted ? "weighted by the counted points" : "unweighted") + "; registers: " + nui +
     " UI, " + s.cur.own.length + " own, " + (new Set(r.tab.slice(1)).size - nui - s.cur.own.length) +
-    " by the method" + (sameLines(s.cur, s.file) ? "; as in the file" : "; changed against the file");
+    " by the method" + (changed(s) ? "; changed against the file" : "; as in the file");
   // all methods
   d.cmp.textContent = "";
   for (const m of methodsFor(slug)) {
@@ -1021,10 +1125,29 @@ function applyFile(name, when, text) {
   for (const slug of D.palettes) {
     const P = PV.d[slug], x = fromFile(P, f);
     P.names.forEach(n => known.add(n));
+    x.notes.hand = {};
     S[slug] = Object.assign(S[slug] || {sel: new Set()},
-                            {name: x.name, notes: x.notes, hand: x.hand, file: x.lines, cur: copyLines(x.lines)});
+                            {name: x.name, notes: x.notes, hand: x.hand, handFile: copyHand(x.hand),
+                             file: x.lines, cur: copyLines(x.lines)});
     if (!methods.includes(x.lines.method)) methods.push(x.lines.method);
+    const r = compute(slug, x.lines), at = {ste: {}, st: {}};
+    if (!r.error) for (const k of HANDKINDS) for (const reg of Object.keys(x.hand[k])) at[k][reg] = regColours(r, +reg);
+    S[slug].handFor = at;
+    S[slug].handForFile = JSON.parse(JSON.stringify(at));
   }
+  // The page writes the ste and st lines of its palettes itself (handLines);
+  // the comment of such a line goes along.
+  const slugOf = {};
+  for (const slug of D.palettes) for (const n of PV.d[slug].names) slugOf[n] = slug;
+  keepText = keepText.split(/^/m).filter(line => {
+    const t = line.split("#")[0].trim().split(/\s+/), off = t[0] === "pal" || t[0] === "combat" ? 1 : 0;
+    const name = off ? t[0] + " " + parseInt(t[1], 10) : t[0], rest = t.slice(1 + off);
+    if (!(name in slugOf) || rest.length !== 3 || !HANDKINDS.includes(rest[0])) return true;
+    const reg = Number(rest[1]), hand = S[slugOf[name]].hand[rest[0]];
+    if (!/^\d+$/.test(rest[1]) || hand[reg] !== parseInt(rest[2], 16)) return true;   // unreadable: kept
+    if (line.includes("#")) S[slugOf[name]].notes.hand[rest[0] + " " + reg] = line.split("#").slice(1).join("#").trim();
+    return false;
+  }).join("");
   others = [];
   for (const [n, e] of Object.entries(f.names))
     if (!known.has(n))
@@ -1044,16 +1167,16 @@ function applyFile(name, when, text) {
 function update() {
   const l = allLines();
   document.getElementById("lines").value = l.join("\n");
-  const changed = D.palettes.filter(slug => !sameLines(S[slug].cur, S[slug].file)).length;
-  document.getElementById("count").textContent = l.length + " lines (method, ramp, own), " +
-    changed + " palettes changed against the file";
+  const n = D.palettes.filter(slug => changed(S[slug])).length;
+  document.getElementById("count").textContent = l.length + " lines (method, ramp, own, ste, st), " +
+    n + " palettes changed against the file";
 }
 function refreshAll() { for (const slug of D.palettes) if (S[slug].dom) refresh(slug, true); update(); }
 function wholeFile() {
   let t = keepText.replace(/\n*$/, "\n");
   const l = allLines();
   if (l.length && !/^# Methods/m.test(t))
-    t += "\n# Methods (default " + D.default + "), UI and own registers, chosen in the palette editor\n";
+    t += "\n# Methods (default " + D.default + "), UI and own registers, register values, chosen in the palette editor\n";
   if (l.length) t += l.join("\n") + "\n";
   return t;
 }
@@ -1080,11 +1203,20 @@ document.getElementById("pick").onchange = e => {
   e.target.value = "";
 };
 document.getElementById("asfile").onclick = () => {
-  for (const slug of D.palettes) { S[slug].cur = copyLines(S[slug].file); S[slug].sel.clear(); }
+  for (const slug of D.palettes) {
+    const s = S[slug];
+    s.cur = copyLines(s.file); s.sel.clear();
+    Object.assign(s.hand, copyHand(s.handFile));
+    s.handFor = JSON.parse(JSON.stringify(s.handForFile));
+  }
   refreshAll();
 };
 document.getElementById("todefault").onclick = () => {
-  for (const slug of D.palettes) { S[slug].cur = {method: D.default, ramp: RAMP_REGS, own: []}; S[slug].sel.clear(); }
+  for (const slug of D.palettes) {
+    const s = S[slug];
+    s.cur = {method: D.default, ramp: RAMP_REGS, own: []}; s.sel.clear();
+    Object.assign(s.hand, {ste: {}, st: {}}); s.handFor = {ste: {}, st: {}};
+  }
   refreshAll();
 };
 document.getElementById("copy").onclick = () => {

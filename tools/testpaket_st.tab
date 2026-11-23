@@ -34,6 +34,13 @@
 # passed (user, 2026-11-20): T157	st	build/t157/T157ST.TOS	T157ST.TOS
 # passed (user, 2026-11-20): T157	st	build/t157/STPAL.DAT	STPAL.DAT
 
+# T162: the ST programs on an ST/STE with a 68020/030 (exception frames
+# with a format word, instruction cache after code written at run time).
+# Release build of st b7b6350 plus the change, 1.07 en; started directly.
+# passed (user, 2026-11-23): T162	st	build/t162/T162ST.TOS	T162ST.TOS
+# passed (user, 2026-11-23): T162	st	build/t162/T162IN.TOS	T162IN.TOS
+# passed (user, 2026-11-23): T162	st	build/t162/T162EX.TOS	T162EX.TOS
+
 # T161: a 3D map entered in the dark takes STPAL.DAT's groups through
 # Thalion's Backup_pal (Grandfather's cellar: ceiling and floor two browns).
 # Release build of st 1239df0 plus the change, 1.07 en.
@@ -63,7 +70,7 @@ T156	st	build/t156/T156ST.TOS	T156ST.TOS
 
 # T111: Mega STE, intro and fairy at 8 MHz for their whole run (T109,
 # T110 failed); the crash reader now clears the record after reading.
-# deferred to 2026-11-11 (no Mega STE): T111	st	build/t111/INTROST.TOS	INTROST.TOS
-# deferred to 2026-11-11 (no Mega STE): T111	st	build/t111/FANTSYST.TOS	FANTSYST.TOS
-# deferred to 2026-11-11 (no Mega STE): T111	st	build/t111/BOMBEN.TOS	BOMBEN.TOS
+# passed (user, 2026-11-22): T111	st	build/t111/INTROST.TOS	INTROST.TOS
+# passed (user, 2026-11-22): T111	st	build/t111/FANTSYST.TOS	FANTSYST.TOS
+# passed (user, 2026-11-22): T111	st	build/t111/BOMBEN.TOS	BOMBEN.TOS
 

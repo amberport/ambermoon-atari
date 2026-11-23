@@ -28,14 +28,14 @@
   <rect x="24" y="252" width="576" height="118" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
   <text x="40" y="276" font-size="15" font-weight="bold" fill="#222">Our library · engine/src/</text>
   <text x="40" y="298" font-size="13" fill="#333">LIBRARY (drawing, double buffer, mouse pointer) · RASTER (colour banks, gradients)</text>
-  <text x="40" y="318" font-size="13" fill="#333">MEMORY (handles) · AREAS · FILES_SUP (containers, JH, LOB) · SPIELSTAND · FADE_SUP</text>
-  <text x="40" y="338" font-size="13" fill="#333">*_SUP beside Thalion's HULL files · D3_SUP · COMBAT_SUP · MUSIK_SUP, _YM</text>
+  <text x="40" y="318" font-size="13" fill="#333">MEMORY (handles, kept blocks) · AREAS · FILES_SUP (JH, LOB) · SPIELSTAND</text>
+  <text x="40" y="338" font-size="13" fill="#333">*_SUP beside Thalion's HULL · 3D renderer D3_* · COMBAT_SUP · MUSIK_SUP, _YM</text>
   <text x="40" y="358" font-size="13" fill="#555">vorspann.i replaces Thalion's unreleased include file (constants, macros, offsets)</text>
 
   <!-- AM2_CPU pieces -->
   <rect x="24" y="380" width="576" height="56" rx="6" fill="#f7efe0" stroke="#b8893a"/>
   <text x="40" y="402" font-size="14" font-weight="bold" fill="#222">From AM2_CPU, extracted at build time (appendix C)</text>
-  <text x="40" y="422" font-size="13" fill="#333">Thalion's 3D rasterisers, Fade_colour, music player; palettes, icons, pointers</text>
+  <text x="40" y="422" font-size="13" fill="#333">Thalion's 3D pieces, Fade_colour, music player; palettes, icons, pointers</text>
 
   <!-- hardware layer -->
   <rect x="24" y="446" width="282" height="92" rx="6" fill="#f1f1f1" stroke="#888"/>
@@ -78,7 +78,7 @@
   <text x="646" y="456" font-size="13" fill="#333">save games as in the original:</text>
   <text x="660" y="472" font-size="13" fill="#333">SAVES, SAVE.00 … SAVE.10</text>
   <text x="646" y="494" font-size="13" fill="#333">tiles widened once, then cached</text>
-  <text x="646" y="516" font-size="13" fill="#333">MUSIK.INF: AUS, DSP, CPU, YM</text>
+  <text x="646" y="516" font-size="13" fill="#333">AMBER.INF: MUSIC=OFF|DSP|CPU|YM</text>
   <text x="646" y="538" font-size="13" fill="#333">AM2_CPU is never read.</text>
   <path d="M630,356 L604,356" stroke="#555" stroke-width="1.5" fill="none" marker-end="url(#pfeil)"/>
 

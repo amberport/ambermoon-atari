@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.9.5.1 (bugfix)
+
+- **ST/STE with a 68020/68030 accelerator:** the ST programs run again on an ST or STE with a 68020 or 68030 (and in emulators set up that way); 0.9.5 crashed there in the game, the intro and the extro. Nothing else changed.
+
 ## 0.9.5
 
 ### ST/STE

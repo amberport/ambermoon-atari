@@ -31,7 +31,9 @@ a copy under goal 1: the repository holds only the tools and the places
 they read, never the bytes. `AM2_CPU` is never read at run time, and new
 library data goes the same way, never into the repository. Why this was
 decided, and how to go back if it was wrong: `docs/02-3D-Renderpfad.md`
-A7. Appendix C lists every piece.
+A7. Appendix C lists every piece. Since 2026-11-18 our 3D renderer
+replaces Thalion's rasterisers whole and by name; Thalion's pieces stay
+in the program as the way back (chapter 7).
 
 Where we leave the two goals is decided by the user only and listed in
 `docs/17-deviations.md`; the code marks each place with `DEVIATION (goal
@@ -65,8 +67,12 @@ The consequences:
   drawing. A graphic widened in advance would be a detour at the wrong
   place.
 - For speed the library may convert and cache at run time (the tile
-  cache, the ST's colour tables), as long as it stays in our layer and
-  Thalion's code and data remain untouched.
+  cache, the ST's colour tables and copies, the 3D renderer's wall forms
+  on the ST), as long as it stays in our layer and Thalion's code and
+  data remain untouched. All caches follow one rule (E44): they grow
+  while the largest free block keeps `MEM_RESERVE`, and what speeds up
+  the running game goes last; revisit items (file blocks kept after
+  `Free_memory`, the ST's parks) go first, oldest first, by one clock.
 
 ## The layers
 
@@ -76,7 +82,7 @@ The consequences:
 | Thalion's library part | `engine/engine.s` includes `HULL/MODULE_C.S`, `CONTROLS.S`, `WORDS.S`, `WINDOWS.S`, `FADE.S`, `HDOBS.S`, `EFFECTS.S`, `VARIOUS.S`, `NUMERIC.S`, `OBJECT.S` | Thalion, released, unchanged |
 | **Name boundary** | some 400 names: appendix B | |
 | Our library | `engine/src/`: drawing, double buffer, mouse, memory, files, colours | us |
-| Pieces of `AM2_CPU` | `build/am2cpu_daten.i`, `build/am2cpu_code.i`: 3D rasterisers, `Fade_colour`, the music player, palettes, icons, pointers | Thalion's, extracted at build time (appendix C) |
+| Pieces of `AM2_CPU` | `build/am2cpu_daten.i`, `build/am2cpu_code.i`: Thalion's 3D pieces (the heads our renderer calls, the whole routines as `<name>_thalion`, chapter 7), `Fade_colour`, the music player, palettes, icons, pointers | Thalion's, extracted at build time (appendix C) |
 | Hardware | `FALCON.S` or `ST.S`, `FALCON_LIB.S` or `ST_LIB.S`, the hardware parts of `RASTER.S`, `MUSIK_SUP.S`, the mouse and keyboard parts of `LIBRARY.S` and `VARIOUS_SUP.S` | us |
 | TOS | only through the macros `Gemdos`, `Bios`, `Xbios` | |
 
@@ -111,9 +117,11 @@ file.
    LIBRARY.S ── drawing ──────────► RASTER.S   which bank in which line, gradient slots
        │  │                         FADE_SUP.S  palettes into banks, fades
        │  └── tile cache, pointer, double buffer, VBL dispatcher
-   MEMORY.S   handles ◄──────────── FILES_SUP.S  load, decrypt, unpack ── SPIELSTAND.S
+   MEMORY.S   handles, kept blocks ◄─ FILES_SUP.S  load, decrypt, unpack ── SPIELSTAND.S
    AREAS.S    PA / MA / pointer stacks          WORDS_SUP.S, INVENTOR_SUP.S (text, items)
-   VARIOUS_SUP.S  keys, mouse events            D3_SUP.S, COMBAT_SUP.S (3D, zoom)
+   VARIOUS_SUP.S  keys, mouse events            COMBAT_SUP.S (combat zoom)
+   D3_SUP.S ── D3_FRAME.S  the 3D renderer: D3_WALLS, D3_ZOOM, D3_FLOOR,
+                           D3_GEOM, D3_TEX (forms, ST) in Thalion's place
    MUSIK_SUP.S / MUSIK_YM.S ──────► musik/MISCHER.S (+ MUSIK_DSP.A56)
    │
    ▼
@@ -123,7 +131,7 @@ file.
  TOS                               only Gemdos / Bios / Xbios (FALCON_OFF.S)
 
  from AM2_CPU at build time        build/am2cpu_daten.i  palettes, icons, pointers, texts
-                                   build/am2cpu_code.i   3D rasterisers, Fade_colour, music player
+                                   build/am2cpu_code.i   3D pieces, Fade_colour, music player
 ```
 
 Two directions run against the arrows. **We call Thalion** in four places
@@ -195,7 +203,9 @@ stays in force, as the copper list stayed on the Amiga.
 ### Trace 3: one game file
 
 `jsr Load_subfile` with Thalion's file number and entry →
-`FILES_SUP.S` picks the container and the 8.3 name, prefixes `AMBFILES\`,
+`Reallocate_memory` (`MEMORY.S`) first: an entry in use or kept from
+before is handed back without reading (finding 278) → else
+`FILES_SUP.S` shows the disk pointer, picks the container and the 8.3 name, prefixes `AMBFILES\`,
 reads the header, decrypts (JH) and unpacks (LOB) into memory from
 `MEMORY.S` → Thalion gets a **handle**, and `Claim_pointer` turns it into
 an address. Chapter 8 has the details.
@@ -232,7 +242,8 @@ the Falcon that breaks the ST shows at once; `build_falcon.sh` and
 | Hardware file | `FALCON.S` | `ST.S`, same names (`Open_screen`, `Close_screen` …) |
 | Colour when drawing | bank of the line + colour number | table per screen area: colour number → register (`ST_LIB.S`) |
 | Palettes per screen area | colour banks, no interrupt | Timer B reloads the 16 registers at each border |
-| Gradients (`R_range`) | one slot per line in banks 3–7 | flat, by decision |
+| Gradients (`R_range`) | one slot per line in banks 3–7 | the sky of 3D cities in 8 Timer B steps (T157); others flat, by decision |
+| 3D walls and objects | our loops on Thalion's blocks | our loops on ST's colour copies (E12); walls from the renderer's forms once `TEX_ST` is on (chapter 7) |
 | 3D floors and ceilings | yes (Thalion's 68020 code, chosen by `_CPU`; its texel loop ours, D9) | no |
 | Music | Paula emulated, mixed on the DSP or the CPU; or YM | YM (Big Alec's arrangement) |
 | Machine detection | cookies `_CPU`, `_SND` | cookies `_MCH`, `_VDO`; STE colours and fine scrolling when present |
