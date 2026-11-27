@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="520" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">Music: three ways to the speaker</text>
+  <rect x="24" y="60" width="300" height="58" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="80" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Thalion's Set_music</text>
+  <text x="36" y="98" font-size="12" fill="#333" xml:space="preserve">HULL/VARIOUS.S, a song number 1–32</text>
+  <path d="M324,89 L356,89" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="358" y="60" width="578" height="58" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="370" y="80" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Music_routine · MUSIK_YM.S, the switch</text>
+  <text x="370" y="98" font-size="12" fill="#333" xml:space="preserve">MUSIC= in AMBER.INF: OFF, DSP (default), CPU, YM; the ST always plays YM</text>
+  <path d="M500,118 L500,146" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M820,118 L820,146" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="148" width="600" height="92" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="36" y="168" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Sa_spieler: Thalion's Sonic Arranger player from AM2_CPU</text>
+  <text x="36" y="186" font-size="12" fill="#333" xml:space="preserve">plays Music.amb; its writes to Paula and the CIA are bound at build time</text>
+  <text x="36" y="203" font-size="12" fill="#333" xml:space="preserve">to shadow registers in memory (Paula_schatten, Cia_b_attrappe);</text>
+  <text x="36" y="220" font-size="12" fill="#333" xml:space="preserve">its tick once per 1/50 s from Musik_vbl</text>
+  <path d="M324,240 L324,268" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="270" width="600" height="74" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="36" y="290" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">The mixer · musik/MISCHER.S (game, intro, extro)</text>
+  <text x="36" y="308" font-size="12" fill="#333" xml:space="preserve">reads Paula_schatten, mixes four channels to 16 bit stereo, 12 292 Hz;</text>
+  <text x="36" y="325" font-size="12" fill="#333" xml:space="preserve">the sound sets the pace, not the VBL</text>
+  <path d="M170,344 L170,372" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M478,344 L478,372" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="374" width="292" height="76" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="36" y="394" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">DSP · MUSIK_DSP.A56</text>
+  <text x="36" y="412" font-size="12" fill="#333" xml:space="preserve">the samples inside the DSP56001,</text>
+  <text x="36" y="429" font-size="12" fill="#333" xml:space="preserve">out over SSI → matrix → DAC</text>
+  <rect x="332" y="374" width="292" height="76" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="344" y="394" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">CPU</text>
+  <text x="344" y="412" font-size="12" fill="#333" xml:space="preserve">the 68030 mixes into DMA sound</text>
+  <text x="344" y="429" font-size="12" fill="#333" xml:space="preserve">(Setbuffer, Buffoper)</text>
+  <rect x="648" y="148" width="288" height="140" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="660" y="168" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Big Alec's YM version</text>
+  <text x="660" y="186" font-size="12" fill="#333" xml:space="preserve">SNDH file big_alec/ambermon.snd,</text>
+  <text x="660" y="203" font-size="12" fill="#333" xml:space="preserve">outside the repository; at build</text>
+  <text x="660" y="220" font-size="12" fill="#333" xml:space="preserve">time tools/ym_extract.py writes</text>
+  <text x="660" y="237" font-size="12" fill="#333" xml:space="preserve">MUSIK_YM.BIN (Timer B bound</text>
+  <text x="660" y="254" font-size="12" fill="#333" xml:space="preserve">back to Timer D, SHA-256 checked)</text>
+  <path d="M792,288 L792,316" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="648" y="318" width="288" height="132" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="660" y="338" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Big Alec's player · YM2149</text>
+  <text x="660" y="356" font-size="12" fill="#333" xml:space="preserve">MUSIK_YM.INF maps Thalion's song</text>
+  <text x="660" y="373" font-size="12" fill="#333" xml:space="preserve">numbers to YM songs (14 of 32;</text>
+  <text x="660" y="390" font-size="12" fill="#333" xml:space="preserve">the others stay silent);</text>
+  <text x="660" y="407" font-size="12" fill="#333" xml:space="preserve">MFP Timer A and D, Timer B</text>
+  <text x="660" y="424" font-size="12" fill="#333" xml:space="preserve">stays the ST's raster (D6)</text>
+  <text x="24" y="480" font-size="12" fill="#333" xml:space="preserve">Without the SNDH file the build goes on: the YM stays silent, the Falcon plays Thalion's songs through the mixer.</text>
+  <rect x="24" y="496" width="16" height="16" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="48" y="509" font-size="12" fill="#333" xml:space="preserve">Thalion's code</text>
+  <rect x="164.39999999999998" y="496" width="16" height="16" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="188.39999999999998" y="509" font-size="12" fill="#333" xml:space="preserve">from AM2_CPU at build time</text>
+  <rect x="384.0" y="496" width="16" height="16" rx="3" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="408.0" y="509" font-size="12" fill="#333" xml:space="preserve">ours, both machines</text>
+  <rect x="557.4" y="496" width="16" height="16" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="581.4" y="509" font-size="12" fill="#333" xml:space="preserve">one machine or one way</text>
+  <rect x="750.5999999999999" y="496" width="16" height="16" rx="3" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="774.5999999999999" y="509" font-size="12" fill="#333" xml:space="preserve">outside the repository</text>
+</svg>

@@ -1,0 +1,20 @@
+"""Writes the pictures of docs/developer/ from the scripts beside this file.
+
+python3 tools/doc_pictures/make.py          all of them
+Each script draws one picture with svgkit.py, in the style of
+architecture.svg; architecture.svg and st-caches.svg are drawn by hand.
+"""
+import os, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DOCS = os.path.join(HERE, '..', '..', 'docs', 'developer')
+PICTURES = {
+    'c1.py': 'five-planes.svg', 'c2.py': 'colour-banks.svg', 'c3.py': 'files-at-run-time.svg',
+    'ch01.py': 'getting-started.svg', 'ch03.py': 'entry-flow.svg', 'ch04.py': 'interface.svg',
+    'ch05.py': 'our-layer.svg', 'ch07.py': '3d-frame.svg', 'ch08.py': 'music.svg',
+    'ch09.py': 'build.svg', 'ch10.py': 'amiga-layer.svg', 'ch11.py': 'tools.svg',
+    'ch12.py': '3d-measurements.svg', 'ch13.py': 'deviations.svg',
+}
+for script, svg in PICTURES.items():
+    subprocess.run([sys.executable, os.path.join(HERE, script), os.path.normpath(os.path.join(DOCS, svg))], check=True)
+    print(svg)

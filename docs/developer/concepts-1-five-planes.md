@@ -1,4 +1,6 @@
-# 1. Five planes on a machine that has eight
+# C1. Five planes on a machine that has eight
+
+![One pixel drawn, saved and restored; the tile cache](five-planes.svg)
 
 ## The problem
 
@@ -62,7 +64,7 @@ library knows that the screen has eight.
 
 Planes 0–4 carry Thalion's colour number, 0 to 31. Planes 5–7 carry the
 **colour bank**: which of eight groups of 32 colour registers this pixel
-uses. That is how the Falcon shows several palettes at once; chapter 2
+uses. That is how the Falcon shows several palettes at once; C2
 explains it. For this chapter it is enough that the bank depends only on
 the screen line.
 
@@ -107,8 +109,7 @@ restore:  Put_unmasked_block, line 50         →  27 + bank of line 50 again
 
 The bank is dropped on saving and comes back from the line on
 restoring. It works only if **every** routine keeps the rule. When one
-did not, a background saved with five planes came back in another colour
-(finding 191).
+did not, a background saved with five planes came back in another colour.
 
 ### Speed: the tile cache
 
@@ -125,10 +126,9 @@ and data stay untouched.
 The difficult part is knowing when an entry is still valid. A tile is
 found by its address, its colour and its number of planes, but **valid
 only if the source bytes are still the same**. Each entry keeps a copy of
-its source and compares all of it. A checksum or a load counter was not
+its source and compares all of it. A checksum or a load counter is not
 enough: Thalion's code keeps saving backgrounds at the same address with
-`Get_block`, and writes memory without calling the library at all
-(finding 271). The comparison costs about as much as the copy; widening
+`Get_block`, and writes memory without calling the library at all. The comparison costs about as much as the copy; widening
 cost many times more.
 
 A second saving: the bank changes only at two or three lines of the
@@ -146,16 +146,17 @@ which it holds, so a drawing routine asks again only at that border.
 | `Kachel_holen` | `FALCON_LIB.S` | the tile cache: find, compare, widen once |
 | `Zeilenfarbe` | `LIBRARY.S` (contract), `FALCON_LIB.S` | one colour of Thalion's into the bank of a line: for lines, boxes, characters, silhouettes |
 | `Get_block_orig` | `FALCON_LIB.S` | `Get_block` into Thalion's format: the lower `d5` planes only |
-| `Farbbank`, `Farbbank_spanne` | `LIBRARY.S` | the bank of a line, and up to where it holds (chapter 2) |
+| `Farbbank`, `Farbbank_spanne` | `LIBRARY.S` | the bank of a line, and up to where it holds (C2) |
 
 The parameter `d5` = 8 means "the source is already in our screen
 format"; then nothing is widened (`SCHIRM_FORMAT` in `FALCON_OFF.S`).
 
-Findings: 191 (`Screen_depth` means Thalion's data), 176 (`Icon_size` is
-the distance in Thalion's data, not on our screen), 271 (tile cache and
-the bank span). Developer reference: [chapter 6 of the developer
-documentation](../developer/06-graphics-and-colour.md).
+Easy to get wrong: `Screen_depth` means the depth of Thalion's data, not
+of our screen; `Icon_size` is the distance between icons in Thalion's
+data, not on our screen; an entry of the tile cache holds only for the
+same source content, and a bank span only for one drawing call.
+Reference: [chapter 6](06-graphics-and-colour.md).
 
 **On the ST** the screen has four planes, not eight, and the problem
-turns round: 32 colours must fit into 16. That is a chapter of its own
-(planned).
+turns round: 32 colours must fit into 16 (chapter 6, "The ST: 32 colours
+on 16 registers").

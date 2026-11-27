@@ -1,22 +1,28 @@
 ; ***************************************************************************
-; D3_SUP.S -- die Hardwareschicht unter Thalions 3D-Ansicht (MAP/3D_MAP.S).
-; Einheit "bibliothek" (engine.s).
+; D3_SUP.S -- the hardware layer below Thalion's 3D view (MAP/3D_MAP.S).
+; Unit "bibliothek" (engine.s).
 ;
-; **Wer was macht** (docs/02-3D-Renderpfad.md, Teil A):
+; **Who does what** (docs/02-3D-Renderpfad.md, part A):
 ;
-;   Thalions 3D_MAP.S       Szene, Waende, Objekte, Himmel, Horizont
-;   Thalions Rasterer       put_dpoly, draw_zoomshape, Insert_horizon,
-;                           Fade_colour: beim Bau aus AM2_CPU herausgezogen
+;   Thalion's 3D_MAP.S      scene, walls, objects, sky, horizon
+;   Thalion's rasterisers   put_dpoly, draw_zoomshape, Insert_horizon,
+;                           Fade_colour: taken from AM2_CPU at build time
 ;                           (tools/am2cpu_code.py -> build/am2cpu_code.i,
-;                           Teil A7).  Sie zeichnen in Thalions 3D-Puffer
-;                           (MOVEP_ptr), nie auf den Schirm.
-;   diese Datei             was am Schirm haengt: den Puffer zeigen, eine
-;                           Ebene loeschen, und die beiden Weichen.
+;                           part A7), with our loops in their place where
+;                           D3_FRAME.S binds them (D8-D13).  They draw into
+;                           Thalion's 3D buffer (MOVEP_ptr), never onto the
+;                           screen.
+;   this file               what depends on the screen: showing the buffer,
+;                           clearing a plane, the CPU switch and the caches;
+;                           it includes D3_FRAME.S (the frame and its
+;                           binds).  The loops: D3_FLOOR.S and D3_WALLS.S
+;                           (engine.s), the latter with D3_ZOOM.S,
+;                           D3_GEOM.S, D3_TEX.S and FRAME_CLOCK.S.
 ;
-; **Der 3D-Puffer** (Erkenntnis 195): 144x144 Punkte, 72 Byte je Zeile, je
-; acht Punkte vier Byte, eins je Ebene 0..3.  Die 3D-Ansicht hat 16 Farben;
-; Ebene 4 gehoert den Sternen (Draw_stars zeichnet sie mit Plot_pixel
-; unmittelbar auf den Schirm).
+; **The 3D buffer** (finding 195): 144x144 points, 72 bytes a row, four bytes
+; for each eight points, one per plane 0..3.  The 3D view has 16 colours;
+; plane 4 belongs to the stars (Draw_stars draws them with Plot_pixel
+; straight onto the screen).
 ; ***************************************************************************
 
 	; The 3D frame as a whole (E31): switches, macros, binds, frame start and
@@ -25,23 +31,22 @@
 	SECTION	Program,code
 
 ; ---------------------------------------------------------------------------
-; D3_CPU -- welchen Weg geht Thalions 3D-Code?
+; D3_CPU -- which way does Thalion's 3D code take?
 ;
-; Thalion unterscheidet selbst (3D_MAP.S, CPU_68020_plus): ab dem 68020
-; zeichnet der Code texturierte Boeden und Decken (Draw_floor/Draw_ceiling),
-; darunter nur einfarbige.  Der Schalter zieht die Weiche:
+; Thalion decides this itself (3D_MAP.S, CPU_68020_plus): from the 68020 on
+; the code draws textured floors and ceilings (Draw_floor/Draw_ceiling),
+; below it plain ones.  The switch sets the way:
 ;
-;   D3_CPU_68000 (0)  immer der 68000-Weg -- laeuft ueberall
-;   D3_CPU_AUTO  (1)  nach dem Cookie _CPU: ab 20 der 68020-Weg (Vorgabe)
-;   D3_CPU_68020 (2)  immer der 68020-Weg
+;   D3_CPU_68000 (0)  always the 68000 way -- runs everywhere
+;   D3_CPU_AUTO  (1)  by the cookie _CPU: from 20 on the 68020 way (default)
+;   D3_CPU_68020 (2)  always the 68020 way
 ;
-; Draw_floor/Draw_ceiling sind Thalions 68020-Code aus AM2_CPU
-; (am2cpu_code.py, CPU_020; docs/05 E3).  Thalion ruft sie nur bei
-; CPU_68020_plus, der 68000 fuehrt sie nie aus.  D3_CPU_68020 auf einem ST
-; stuerzt darum ab.  Vorgabe ist seit 2026-09-29 AUTO (Nutzer, nach dem
-; Falcon-Test): Falcon mit Boeden, ST und Rechner ohne Cookie-Jar ohne.  Die
-; Weiche auf einem echten ST ist noch nicht getestet.  Festlegen beim Bau:
-;     VASM_EXTRA="-DD3_CPU=0" ./tools/baue_alles.sh
+; Draw_floor/Draw_ceiling are ours (D3_FLOOR.S, D9) in place of Thalion's
+; 68020 code.  Thalion calls them only with CPU_68020_plus; they use 68020
+; instructions, so D3_CPU_68020 on a 68000 crashes.  The default is AUTO
+; (user, 2026-09-29, after the Falcon test): the Falcon with floors, a 68000
+; and a machine without cookie jar without.  Fixed at build time with
+;     VASM_EXTRA="-DD3_CPU=0" sh tools/build_all.sh
 ; ---------------------------------------------------------------------------
 D3_CPU_68000	= 0
 D3_CPU_AUTO	= 1
@@ -50,17 +55,17 @@ D3_CPU_68020	= 2
 D3_CPU	= D3_CPU_AUTO
 	ENDC
 
-; Show_MOVEP_screen und Clear_1plane_block kennen zwei Schirme: acht Ebenen
-; (Falcon, Ebene 4 und die Bankebenen 5..7) und vier (ST).
+; Show_MOVEP_screen and Clear_1plane_block know two screens: eight planes
+; (Falcon, plane 4 and the bank planes 5..7) and four (ST).
 	IFNE	(PLANES-8)*(PLANES-4)
-	FAIL	"D3_SUP.S: nur PLANES = 8 oder 4"
+	FAIL	"D3_SUP.S: PLANES = 8 or 4 only"
 	ENDC
 
 	SECTION	Fast_DATA,data
-; Blitter_or_CPU -- $FF: Thalions CPU-Fassungen und die FAST-Dateien
-; (Wall3D/Object3D im Format des 3D-Puffers).  Auf dem Atari gibt es keinen
-; Amiga-Blitter; die herausgezogenen Rasterer sind die CPU-Fassungen, und
-; die Kantenroutine in put_dpoly fragt den Merker selbst noch einmal ab.
+; Blitter_or_CPU -- $FF: Thalion's CPU versions and the FAST files
+; (Wall3D/Object3D in the 3D buffer's format).  The Atari has no Amiga
+; blitter; the rasterisers taken from AM2_CPU are the CPU versions, and the
+; edge routine in put_dpoly asks the flag once more itself.
 Blitter_or_CPU:	dc.b	$FF
 	even
 	IFGT	PLANES-Data_depth
@@ -88,14 +93,14 @@ sms_tab:
 	ENDC
 
 	SECTION	Fast_BSS,bss
-CPU_68020_plus:	ds.b	1		; 0 = 68000-Weg (D3_einrichten)
-cache_gesetzt:	ds.b	1		; $FF: CACR von uns, alter Wert in cache_alt
+CPU_68020_plus:	ds.b	1		; 0 = the 68000 way (D3_einrichten)
+cache_gesetzt:	ds.b	1		; $FF: CACR set by us, the old value in cache_alt
 	even
 cache_alt:	ds.l	1
 	IFGT	PLANES-Data_depth
-; Satz einer Verlaufszeile in Show_MOVEP_screen (je Wort $FFFF oder 0):
-; Bits 0..3 der Verlaufsfarbe, Bits 0..3 des Platzes, Bits 5..7 des
-; Platzes, und die Bankmasken der Zeile (d2/d5/a3 der Schleife).
+; The record of a gradient row in Show_MOVEP_screen (each word $FFFF or 0):
+; bits 0..3 of the gradient colour, bits 0..3 of the place, bits 5..7 of the
+; place, and the row's bank masks (d2/d5/a3 of the loop).
 SME_FARBE	equ	0
 SME_PLATZ	equ	8
 SME_PBANK	equ	16
@@ -106,12 +111,12 @@ sme_satz:	ds.w	14
 	SECTION	Program,code
 
 ; ***************************************************************************
-; D3_einrichten -- CPU_68020_plus nach D3_CPU setzen, auf dem 68030 die
-; Caches einschalten (Cache030_ein); then bind our 3D routines into
-; Thalion's code (D3_bind, D3_FRAME.S), once, behind the caches.
-;   Aus start (MAIN.S), nach Enter_supervisor: der Cookie-Zeiger $5A0 ist
-;   nur im Supervisormodus lesbar.
-;   Alle Register bleiben.
+; D3_einrichten -- set CPU_68020_plus by D3_CPU, on the 68030 switch the
+; caches on (Cache030_ein); then bind our 3D routines into Thalion's code
+; (D3_bind, D3_FRAME.S), once, behind the caches.
+;   From start (MAIN.S), after Enter_supervisor: the cookie pointer $5A0 can
+;   be read in supervisor mode only.
+;   All registers are preserved.
 ; ***************************************************************************
 D3_einrichten:
 	movem.l	d0,-(sp)
@@ -121,7 +126,7 @@ D3_einrichten:
 	st	CPU_68020_plus
 	ENDC
 	IFEQ	D3_CPU-D3_CPU_AUTO
-	cmp.l	#20,d0			; 0, 10, 20, 30, 40, 60; -1 ohne Cookie
+	cmp.l	#20,d0			; 0, 10, 20, 30, 40, 60; -1 without the cookie
 	scc	CPU_68020_plus
 	tst.l	d0
 	bpl.b	d3e_cpu
@@ -136,17 +141,17 @@ d3e_aus:
 	movem.l	(sp)+,d0
 	rts
 
-; Cpu_kennung -- d0.l = Wert des Cookies _CPU (0, 10, 20, 30, 40, 60), -1
-; ohne Cookie-Jar oder ohne _CPU (alter ST).  Nur im Supervisormodus.
-; Nur d0.
+; Cpu_kennung -- d0.l = the value of the cookie _CPU (0, 10, 20, 30, 40, 60),
+; -1 without cookie jar or without _CPU (an old ST).  Supervisor mode only.
+; Changes d0 only.
 Cpu_kennung:
 	move.l	a0,-(sp)
-	move.l	$5A0.w,d0		; _p_cookies; 0 = kein Cookie-Jar
+	move.l	$5A0.w,d0		; _p_cookies; 0 = no cookie jar
 	beq.b	cpk_keins
 	move.l	d0,a0
 cpk_such:
 	move.l	(a0),d0
-	beq.b	cpk_keins		; Ende der Liste, kein _CPU
+	beq.b	cpk_keins		; the end of the list, no _CPU
 	cmp.l	#'_CPU',d0
 	beq.b	cpk_da
 	addq.l	#8,a0
@@ -162,8 +167,8 @@ cpk_keins:
 
 ; ***************************************************************************
 ; Code_changed -- after code was written at run time (D3_bind in
-; D3_FRAME.S, Clock_bind in FRAME_CLOCK.S), push the data cache and clear the instruction cache, so the
-; new bytes are what runs.  On the 68040/060 the data cache may hold them
+; D3_FRAME.S, Clock_bind in FRAME_CLOCK.S), push the data cache and clear
+; the instruction cache, so the new bytes are what runs.  On the 68040/060 the data cache may hold them
 ; back (copyback, above all in TT-RAM); on the 68030 the data cache writes
 ; through, only the instruction cache is cleared; the 68000/010 has no cache,
 ; and neither does a machine without the cookie _CPU (TOS 1.0-1.04, no
@@ -192,30 +197,30 @@ cch_out:
 	rts
 
 ; ***************************************************************************
-; Cache030_ein / Cache030_zurueck -- Befehls- und Datencache des 68030.
+; Cache030_ein / Cache030_zurueck -- instruction and data cache of the 68030.
 ;
-; Bisher galt, was der Desktop eingestellt hatte (Optionen, Cache).  Ist er
-; aus, laeuft alles langsamer, Thalions enge Schleifen (Rasterer, Boden,
-; Decke) am meisten.  Wir schalten beide Caches ein, mit Write-Allocate,
-; und loeschen sie dabei; die uebrigen Bits (Burst) bleiben, wie TOS sie
-; hatte.  Cache030_zurueck setzt beim Beenden den alten Wert und loescht
-; die Caches wieder.
+; Before, what the desktop had set held (Options, Cache).  With the cache
+; off everything runs slower, Thalion's tight loops (rasterisers, floor,
+; ceiling) most.  We switch both caches on, with write allocate, and clear
+; them as we do; the other bits (burst) stay as TOS had them.
+; Cache030_zurueck sets the old value at the end and clears the caches
+; again.
 ;
-; Nur auf dem 68030 (Cookie _CPU = 30): der 68040/060 hat ein anderes CACR.
-; Die Ein-/Ausgabe ab $FF0000 haelt der Falcon selbst aus dem Cache
-; (Annahme: TOS laeuft mit eingeschaltetem Cache genauso).  Code written at
-; run time (D3_WALLS.S) is followed by Code_changed (above).
+; On the 68030 only (cookie _CPU = 30): the 68040/060 has another CACR.  The
+; Falcon keeps the I/O area from $FF0000 out of the cache itself
+; (assumption: TOS runs the same with the cache on).  Code written at run
+; time (D3_WALLS.S) is followed by Code_changed (above).
 ;
-; movec steht als dc.w da: engine.s muss durch die 68000-Gegenprobe, und
-; auf dem ST laeuft diese Stelle nie.
-;   CACR: EI Bit 0, CI 3, ED 8, CD 11, WA 13.
-; Nur im Supervisormodus.  Alle Register bleiben.
+; movec stands as dc.w: engine.s must pass the 68000 cross-check, and on the
+; ST this place never runs.
+;   CACR: EI bit 0, CI 3, ED 8, CD 11, WA 13.
+; Supervisor mode only.  All registers are preserved.
 ; ***************************************************************************
 Cache030_ein:
 	move.l	d0,-(sp)
 	dc.w	$4E7A,$0002		; movec cacr,d0
 	move.l	d0,cache_alt
-	or.w	#$2909,d0		; WA, ED, EI; CD und CI loeschen beide
+	or.w	#$2909,d0		; WA, ED, EI; CD and CI clear both
 	dc.w	$4E7B,$0002		; movec d0,cacr
 	st	cache_gesetzt
 	move.l	(sp)+,d0
@@ -223,14 +228,11 @@ Cache030_ein:
 
 
 Cache030_zurueck:
-	IFD	D3MESS
-	bsr	D3m_stop		; the timer must not outlive the program
-	ENDC
 	tst.b	cache_gesetzt
 	beq.b	c3z_aus
 	move.l	d0,-(sp)
 	move.l	cache_alt,d0
-	or.w	#$0808,d0		; CD, CI: nichts Veraltetes stehen lassen
+	or.w	#$0808,d0		; CD, CI: leave nothing stale
 	dc.w	$4E7B,$0002		; movec d0,cacr
 	sf	cache_gesetzt
 	move.l	(sp)+,d0
@@ -238,10 +240,10 @@ c3z_aus:
 	rts
 
 ; ***************************************************************************
-; Show_MOVEP_screen -- den 3D-Puffer auf den Schirm bringen.
-;   IN : d0.w/d1.w = linke obere Ecke (x Vielfaches von 16), d6.w = Breite
-;        in 16er-Gruppen, d7.w = Zeilen, a0 = Puffer (d6*8 Byte je Zeile)
-;   Alle Register bleiben (wie im Original, AM2_CPU 0:$21B06).
+; Show_MOVEP_screen -- bring the 3D buffer onto the screen.
+;   IN : d0.w/d1.w = top left corner (x a multiple of 16), d6.w = width in
+;        groups of 16, d7.w = rows, a0 = buffer (d6*8 bytes a row)
+;   All registers are preserved (as in the original, AM2_CPU 0:$21B06).
 ;
 ; Each 16 points are eight bytes in the buffer: 0..3 planes 0..3 of the left
 ; eight points, 4..7 those of the right.  Plane p of our screen is the word
@@ -251,30 +253,29 @@ c3z_aus:
 ; (PLANE_WORDS, T76): the 68060 has no movep, and on the 68030 it is as
 ; fast.  The ST keeps movep (St_movep_schirm, ST_LIB.S).
 ;
-; **Ebene 4 bleibt stehen**, wie im Original: dort liegen die Sterne
-; (Draw_stars), und Clear_1plane_block raeumt sie vor dem naechsten Bild.
-; Die Ebenen darueber (nur Falcon) tragen die Farbbank der Zeile, wo der
-; Punkt nicht Farbe 0 ist: dieselbe Regel wie in Put_unmasked_block,
-; **0 bleibt 0**.
+; **Plane 4 stays**, as in the original: the stars are there (Draw_stars),
+; and Clear_1plane_block clears them before the next frame.  The planes above
+; it (Falcon only) carry the row's colour bank where the point is not colour
+; 0: the same rule as in Put_unmasked_block, **0 stays 0**.
 ;
-; **Tempo** (Erkenntnis 271): Die Bank wird nur an der Grenze aus
-; Farbbank_spanne neu gefragt, nicht je Zeile.  Hat sie keine Bits 5..7
-; (Bank 0), stehen in den Ebenen 5..7 nur Nullen, und die Maske entfaellt.
+; **Speed** (finding 271): the bank is asked from Farbbank_spanne again only
+; at the limit, not every row.  Without bits 5..7 (bank 0) the planes 5..7
+; hold only zeros, and the mask goes.
 ;
-; **Farbverlauf (R_range, nur Falcon):** Thalions Copper setzt in einem
-; Verlauf je Zeile eine Farbe neu, bei C3_RL Farbe 9 (der Himmel der
-; 3D-Staedte); unter dem Verlauf behaelt sie den letzten Wert.  Jede Zeile
-; fragt darum Zeilenersatz (RASTER.S, eine Tabelle, billig).  Nennt es eine
-; Farbe, bekommt jeder Punkt dieser Farbe statt Bank+Farbe den Platz der
-; Zeile, Ebenen 0..3 und 5..7.  Erkannt wird an den Ebenen 0..3, denn der
-; Puffer hat nur vier (eine Farbe ab 16 kommt darin nicht vor).  Ebene 4
-; bleibt auch hier: Die Plaetze im 3D-Fenster haben dort 0, und
-; Clear_1plane_block raeumt die Sterne des letzten Bildes danach weg.
+; **Gradient (R_range, Falcon only):** in a gradient Thalion's copper sets
+; one colour anew every row, with C3_RL colour 9 (the sky of the 3D towns);
+; below the gradient it keeps the last value.  So every row asks Zeilenersatz
+; (RASTER.S, a table, cheap).  If it names a colour, every point of that
+; colour gets the row's place instead of bank+colour, planes 0..3 and 5..7.
+; The colour is recognised by planes 0..3, as the buffer has only four (a
+; colour from 16 on does not occur in it).  Plane 4 stays here too: the
+; places in the 3D window have 0 there, and Clear_1plane_block clears the
+; last frame's stars afterwards.
 ;
-; Register in der Schleife: d0/d1/d3 frei, d2/d5/a3 Masken der Ebenen 5..7
-; ($FFFF, wo die Bank das Bit hat, sonst 0), d4 Gruppen, d6 Breite (oberes
-; Wort: Grenze der Bank), d7 Zeilen, a4 Bildzeile.  In einer Verlaufszeile
-; liegen die Masken in sme_satz (a5), d2/d5 sind dort frei.
+; Registers in the loop: d0/d1/d3 free, d2/d5/a3 the masks of planes 5..7
+; ($FFFF where the bank has the bit, else 0), d4 groups, d6 width (high word:
+; the bank's limit), d7 rows, a4 screen row.  In a gradient row the masks are
+; in sme_satz (a5), and d2/d5 are free there.
 ;
 ; **A gradient row in bank 0 (sms_grad0, T80).**  In Thalion's lists the 3D
 ; window lies under the second R_palette, bank 0, and in the 3D towns every
@@ -323,9 +324,6 @@ PLANE_WORDS	macro
 
 
 Show_MOVEP_screen:
-	IFD	D3MESS
-	bsr	D3m_frame		; test build T73 (D3_MESS.S)
-	ENDC
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.l	Work_screen,a1
 	; The end of the 3D frame (D3_FRAME.S): a floor still waiting, D3CHECK.
@@ -335,22 +333,22 @@ Show_MOVEP_screen:
 	tst.b	D3_thalion
 	bne	sms_aus			; the inner run shows nothing
 	ENDC
-	move.w	d1,a4			; a4 = Bildzeile
+	move.w	d1,a4			; a4 = screen row
 	move.w	d1,d2
 	mulu.w	#SCRROW,d2
 	add.l	d2,a1
 	lsr.w	#4,d0
 	mulu.w	#TROW,d0
-	add.l	d0,a1			; a1 = linke obere Ecke
+	add.l	d0,a1			; a1 = the top left corner
 	subq.w	#1,d6
 	bmi	sms_aus
 	subq.w	#1,d7
 	bmi	sms_aus
 	IFD	ZIEL_ST
-	; ---- ST: die vier Ebenen ueber zwei Tabellen und movep (ST_LIB.S,
-	; St_movep_schirm).  Ebene 4 (die Sterne) hat der ST nicht.
-	; Mit Abschriften (E12) traegt der Puffer schon Register: nur
-	; kopieren (St_abschrift_zeigen). ----
+	; ---- ST: the four planes through two tables and movep (ST_LIB.S,
+	; St_movep_schirm).  The ST has no plane 4 (the stars).
+	; With colour copies (E12) the buffer already holds register values:
+	; only copy (St_abschrift_zeigen). ----
 	jsr	St_abschrift_aktiv
 	beq.b	sms_st_alt
 	jsr	St_abschrift_zeigen
@@ -361,14 +359,14 @@ sms_st_alt:
 	ENDC
 	IFGT	PLANES-Data_depth
 	swap	d6
-	clr.w	d6			; Grenze 0: die erste Zeile fragt
+	clr.w	d6			; limit 0: the first row asks
 	swap	d6
 	ENDC
 sms_zeile:
 	move.l	a1,a2
 	move.w	d6,d4
 	IFGT	PLANES-Data_depth
-	; ---- Bank dieser Zeile, neu erst an der Grenze ----
+	; ---- this row's bank, asked again only at the limit ----
 	move.w	a4,d0
 	swap	d6
 	cmp.w	d6,d0
@@ -389,9 +387,9 @@ sms_b7:	sub.l	a3,a3
 	move.w	#-1,a3
 sms_bank_gilt:
 	swap	d6
-	; ---- Verlauf in dieser Zeile? ----
+	; ---- a gradient in this row? ----
 	move.w	a4,d0
-	jsr	Zeilenersatz		; d0 = Farbe (0 keine), d1 = Platz
+	jsr	Zeilenersatz		; d0 = colour (0 none), d1 = place
 	bne	sms_verlauf
 sms_flach:
 	addq.w	#1,a4
@@ -399,7 +397,7 @@ sms_flach:
 	or.w	d5,d0
 	move.w	a3,d1
 	or.w	d1,d0
-	beq.b	sms_null		; Bank ohne Bits 5..7
+	beq.b	sms_null		; a bank without bits 5..7
 	ENDC
 sms_gruppe:
 	IFGT	PLANES-Data_depth
@@ -413,7 +411,7 @@ sms_gruppe:
 	move.l	d0,d1
 	swap	d1
 	or.w	d1,d0			; d0.w = (L0|..|L3, R0|..|R3)
-	or.w	8(a2),d0		; Ebene 4 bleibt, zaehlt aber mit
+	or.w	8(a2),d0		; plane 4 stays, but counts
 	move.w	d0,d1
 	and.w	d2,d1
 	move.w	d1,10(a2)
@@ -444,10 +442,10 @@ sms_null:
 	dbf	d4,sms_null
 	bra	sms_weiter
 
-	; ---- Verlaufszeile: d0 = Farbe, d1 = Platz ----
+	; ---- gradient row: d0 = colour, d1 = place ----
 sms_verlauf:
 	cmp.w	#16,d0
-	bcc	sms_flach		; ab 16 nicht im Puffer
+	bcc	sms_flach		; from 16 on not in the buffer
 	move.w	a3,d3
 	or.w	d2,d3
 	or.w	d5,d3
@@ -459,11 +457,11 @@ sms_verlauf:
 	move.l	a5,a6
 	moveq	#0,d3
 smv_bit:
-	btst	d3,d0			; Bits 0..3 der Farbe
+	btst	d3,d0			; bits 0..3 of the colour
 	sne	d2
 	ext.w	d2
 	move.w	d2,SME_FARBE(a6)
-	btst	d3,d1			; Bits 0..3 des Platzes
+	btst	d3,d1			; bits 0..3 of the place
 	sne	d2
 	ext.w	d2
 	move.w	d2,SME_PLATZ(a6)
@@ -474,7 +472,7 @@ smv_bit:
 	lea	SME_PBANK(a5),a6
 	moveq	#5,d3
 smv_bank:
-	btst	d3,d1			; Bits 5..7 des Platzes
+	btst	d3,d1			; bits 5..7 of the place
 	sne	d2
 	ext.w	d2
 	move.w	d2,(a6)+
@@ -486,8 +484,8 @@ sme_gruppe:
 	move.l	(a0)+,d0
 	move.l	(a0)+,d3		; d3 is set again below
 	PLANE_WORDS
-	; Maske der Verlaufsfarbe: alle vier Ebenen wie die Farbe
-	move.w	(a2),d1		; eor nimmt nur ein Datenregister als Quelle
+	; the gradient colour's mask: all four planes as the colour
+	move.w	(a2),d1		; eor takes only a data register as source
 	move.w	SME_FARBE(a5),d2
 	eor.w	d2,d1
 	move.w	2(a2),d0
@@ -502,8 +500,8 @@ sme_gruppe:
 	move.w	SME_FARBE+6(a5),d2
 	eor.w	d2,d0
 	or.w	d0,d1
-	not.w	d1			; d1 = Maske
-	; Punkt ungleich 0, Ebene 4 zaehlt mit; Bank nur ausserhalb der Maske
+	not.w	d1			; d1 = mask
+	; point not 0, plane 4 counts; the bank only outside the mask
 	move.w	(a2),d2
 	or.w	2(a2),d2
 	or.w	4(a2),d2
@@ -514,7 +512,7 @@ sme_gruppe:
 	and.w	d3,d2
 	tst.w	d1
 	beq.b	sme_bank
-	; Ebenen 0..3 unter der Maske: der Platz
+	; planes 0..3 under the mask: the place
 	move.w	SME_PLATZ(a5),d0
 	and.w	d1,d0
 	and.w	d3,(a2)
@@ -532,7 +530,7 @@ sme_gruppe:
 	and.w	d3,6(a2)
 	or.w	d0,6(a2)
 sme_bank:
-	; Ebenen 5..7: Bank der Zeile ausserhalb, Bank des Platzes unter der Maske
+	; planes 5..7: the row's bank outside, the place's bank under the mask
 	move.w	SME_BANK(a5),d0
 	and.w	d2,d0
 	move.w	SME_PBANK(a5),d5
@@ -553,7 +551,7 @@ sme_bank:
 	move.w	d0,14(a2)
 	lea	TROW(a2),a2
 	dbf	d4,sme_gruppe
-	move.w	SME_BANK(a5),d2		; Bankmasken zurueck
+	move.w	SME_BANK(a5),d2		; the bank masks back
 	move.w	SME_BANK+2(a5),d5
 	move.w	SME_BANK+4(a5),a3
 	bra	sms_weiter
@@ -649,29 +647,29 @@ sms_aus:
 	rts
 
 ; ***************************************************************************
-; Clear_1plane_block -- eine Ebene in einem Rechteck loeschen.
-;   IN : d0.w/d1.w = linke obere Ecke (x Vielfaches von 16), d5.w = Ebene,
-;        d6.w = Breite in 16er-Gruppen, d7.w = Zeilen
-;   Alle Register bleiben (im Original d2/d3/a0/a6 gesichert, der Rest
-;   unberuehrt; AM2_CPU 0:$21592).
+; Clear_1plane_block -- clear one plane in a rectangle.
+;   IN : d0.w/d1.w = top left corner (x a multiple of 16), d5.w = plane,
+;        d6.w = width in groups of 16, d7.w = rows
+;   All registers are preserved (the original saves d2/d3/a0/a6 and leaves
+;   the rest alone; AM2_CPU 0:$21592).
 ;
-; 3D_MAP.S raeumt damit die Sterne des letzten Bildes aus Ebene 4.  Eine
-; Ebene, die unser Schirm nicht hat (ST: Ebene 4), gibt es nicht zu loeschen.
+; 3D_MAP.S clears the last frame's stars from plane 4 with it.  A plane our
+; screen does not have (ST: plane 4) needs no clearing.
 ;
-; **0 bleibt 0:** Wird ein Punkt dadurch zu Farbe 0 (in Thalions fuenf
-; Ebenen), fallen auch seine Bankbits.  Sonst stuende dort die Farbe 0 der
-; Bank statt der 0.
+; **0 stays 0:** if a point becomes colour 0 by this (in Thalion's five
+; planes), its bank bits go too.  Otherwise the bank's colour 0 would stand
+; there instead of 0.
 ;
-; **Tempo:** Die Bank wird wie in Show_MOVEP_screen nur an der Grenze aus
-; Farbbank_spanne gefragt.  Hat sie keine Bits 5..7 (Bank 0, die 3D-Ansicht
-; immer), stehen dort nur Nullen, und es bleibt das clr.w.
+; **Speed:** as in Show_MOVEP_screen, the bank is asked from Farbbank_spanne
+; only at the limit.  Without bits 5..7 (bank 0, always so in the 3D view)
+; there are only zeros, and the clr.w is all that stays.
 ; ***************************************************************************
 Clear_1plane_block:
 	movem.l	d0-d7/a0-a2,-(sp)
 	cmp.w	#PLANES,d5
 	bcc.b	c1p_aus
 	move.l	Work_screen,a1
-	move.w	d1,a0			; a0 = Bildzeile
+	move.w	d1,a0			; a0 = screen row
 	mulu.w	#SCRROW,d1
 	add.l	d1,a1
 	lsr.w	#4,d0
@@ -681,22 +679,22 @@ Clear_1plane_block:
 	bmi.b	c1p_aus
 	subq.w	#1,d7
 	bmi.b	c1p_aus
-	add.w	d5,d5			; Versatz der Ebene in der Gruppe
+	add.w	d5,d5			; the plane's offset in the group
 	IFGT	PLANES-Data_depth
-	moveq	#0,d2			; Grenze 0: die erste Zeile fragt
+	moveq	#0,d2			; limit 0: the first row asks
 	ENDC
 c1p_zeile:
 	move.l	a1,a2
 	move.w	d6,d4
 	IFGT	PLANES-Data_depth
-	; ---- Bank dieser Zeile, neu erst an der Grenze ----
+	; ---- this row's bank, asked again only at the limit ----
 	move.w	a0,d0
 	cmp.w	d2,d0
 	bcs.b	c1p_bank_gilt
 	bsr	Farbbank_spanne
 	move.w	d1,d2
 	move.w	d0,d1
-	and.w	#$E0,d1			; d1 = Bits 5..7 der Bank
+	and.w	#$E0,d1			; d1 = bits 5..7 of the bank
 c1p_bank_gilt:
 	addq.w	#1,a0
 	tst.w	d1
@@ -728,5 +726,3 @@ c1p_weiter:
 c1p_aus:
 	movem.l	(sp)+,d0-d7/a0-a2
 	rts
-
-	include	"src/HULL/D3_MESS.S"	; test build T73 only

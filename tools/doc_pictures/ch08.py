@@ -1,0 +1,21 @@
+import sys; import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from svgkit import Pic
+p=Pic(960,520,"Music: three ways to the speaker")
+p.box(24,60,300,58,'thalion',"Thalion's Set_music",["HULL/VARIOUS.S, a song number 1–32"],size=12)
+p.line([(324,89),(356,89)])
+p.box(358,60,578,58,'ours',"Music_routine · MUSIK_YM.S, the switch",["MUSIC= in AMBER.INF: OFF, DSP (default), CPU, YM; the ST always plays YM"],size=12)
+p.line([(500,118),(500,146)]); p.line([(820,118),(820,146)])
+# Thalion path
+p.box(24,148,600,92,'am2cpu',"Sa_spieler: Thalion's Sonic Arranger player from AM2_CPU",["plays Music.amb; its writes to Paula and the CIA are bound at build time","to shadow registers in memory (Paula_schatten, Cia_b_attrappe);","its tick once per 1/50 s from Musik_vbl"],size=12)
+p.line([(324,240),(324,268)])
+p.box(24,270,600,74,'ours',"The mixer · musik/MISCHER.S (game, intro, extro)",["reads Paula_schatten, mixes four channels to 16 bit stereo, 12 292 Hz;","the sound sets the pace, not the VBL"],size=12)
+p.line([(170,344),(170,372)]); p.line([(478,344),(478,372)])
+p.box(24,374,292,76,'machine',"DSP · MUSIK_DSP.A56",["the samples inside the DSP56001,","out over SSI → matrix → DAC"],size=12)
+p.box(332,374,292,76,'machine',"CPU",["the 68030 mixes into DMA sound","(Setbuffer, Buffoper)"],size=12)
+# YM path
+p.box(648,148,288,140,'files',"Big Alec's YM version",["SNDH file big_alec/ambermon.snd,","outside the repository; at build","time tools/ym_extract.py writes","MUSIK_YM.BIN (Timer B bound","back to Timer D, SHA-256 checked)"],size=12)
+p.line([(792,288),(792,316)])
+p.box(648,318,288,132,'machine',"Big Alec's player · YM2149",["MUSIK_YM.INF maps Thalion's song","numbers to YM songs (14 of 32;","the others stay silent);","MFP Timer A and D, Timer B","stays the ST's raster (D6)"],size=12)
+p.text(24,480,"Without the SNDH file the build goes on: the YM stays silent, the Falcon plays Thalion's songs through the mixer.",12)
+p.legend(24,496,[('thalion',"Thalion's code"),('am2cpu','from AM2_CPU at build time'),('ours','ours, both machines'),('machine','one machine or one way'),('files','outside the repository')])
+p.save(sys.argv[1])

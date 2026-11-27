@@ -1,0 +1,44 @@
+AMBERMOON FOR ATARI - CREDITS
+=============================
+
+The game is Thalion's. This port only
+brings it to the Atari, and it stands
+on the work of others. What they did
+is theirs, not mine. Thank you!
+
+THALION - the game, 1993
+  Design:   Karsten Koeper, Erik Simon
+  Code:     Jurie Horneman,
+            Michael Bittner
+  Graphics: Thorsten Mutschall,
+            Monika Krawinkel,
+            Henk Nieborg, Erik Simon
+  Music:    Matthias Steinwachs
+
+JURIE HORNEMAN
+  published Thalion's source code.
+  The port assembles it unchanged.
+
+PYRDACOR
+  Ambermoon.net, the knowledge of the
+  data formats, the newer versions.
+
+NICO BENDLIN, KERMITFROG
+  the reverse engineering (Ghidra).
+
+OLIVER GANTERT AND AMBERWORLD
+  the data formats, documented long
+  before the source was public.
+
+BIG ALEC / DELTA FORCE
+  the YM music. Released by
+  PHF/Nokturnal, code by Grazey/PHF
+  and GGN/KUA.
+
+TOOLS
+  vasm and vlink (Volker Barthelmann,
+  Frank Wille), a56 (Quinn Jensen),
+  Hatari, EmuTOS.
+
+New is only the hardware layer,
+the part Thalion never released.

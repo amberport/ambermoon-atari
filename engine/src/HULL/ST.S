@@ -95,8 +95,8 @@ os_mch_st:
 	st	St_falcon
 os_kein_falcon:
 	; ---- Blitter (E40): Blitmode(-1), bit 1 = there.  XBIOS 64 exists
-	; from TOS 1.02 on; before that there is no blitter either.  Only
-	; detected so far, no code uses it yet (docs/05c, step 4). ----
+	; from TOS 1.02 on; before that there is no blitter either.  Used by
+	; Box_fuellen (St_blit_box, ST_LIB.S; docs/05c a6). ----
 	sf	St_blitter
 	move.l	$4F2.w,a0		; _sysbase
 	cmp.w	#$0102,2(a0)		; os_version

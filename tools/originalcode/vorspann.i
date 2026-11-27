@@ -336,7 +336,13 @@ Screen_width	equ	320
 ;   MEM_ADDRESS     d0.b = handle, a0 = its entry in memtab: d0.l = the
 ;                   address to hand out (the ST: the copy, if there is one).
 ;   MEM_FREE_HOOK   d0.b = handle: a copy of it goes, and the renderer's
-;                   form of it (D3_tex_free).
+;                   form of it (D3_tex_free); the block goes back to TOS.
+;   MEM_KEEP_HOOK   d0.b = handle: Free_memory keeps the block (Mem_halten).
+;                   A copy of it goes; the renderer's form stays, because the
+;                   kept entry keeps its place and Mem_zurueck hands out the
+;                   same handle again (ST's wish of 2026-11-27, docs/05c).
+;   MEM_KEPT_GO_HOOK d0.b = the handle a kept block had: the block goes back
+;                   to TOS (Mem_weg), and the renderer's form with it.
 ;   MEM_KILL_HOOK   all copies and forms go (Kill_unclaimed_memory); in
 ;                   Kill_all_memory all the machine's own memory goes (the
 ;                   ST: copies, parks, the central cache's pieces).
@@ -344,12 +350,12 @@ Screen_width	equ	320
 ;                   every kept block went back: give memory of your own back
 ;                   to TOS.  d0.l = 0 if nothing was given back (then the
 ;                   request fails), else Speicher_holen tries again.  It must
-;                   not call the memory list itself.  The ST gives back its
-;                   oldest E12 park, then the last 64K piece of its central
-;                   cache (St_speicher_abgeben, ST_LIB.S, E43), and it
-;                   calls the renderer's D3_tex_give itself, in the order
-;                   it chooses (ST's answer to E33); the Falcon the
-;                   renderer's forms (D3_tex_give).
+;                   not call the memory list itself.  The ST gives back the
+;                   last 64K piece of its central cache, then a wall form
+;                   (St_speicher_abgeben, ST_LIB.S, E43; it calls the
+;                   renderer's D3_tex_give itself); its parks go earlier, by
+;                   age (MEM_OLD_GO_HOOK, E44).  The Falcon the renderer's
+;                   forms (D3_tex_give).
 ;   MEM_OLD_HOOK    d0.l = the stamp (mem_uhr) of the machine's oldest
 ;                   revisit item, 0: none.  Mem_alt_weg compares it with
 ;                   the oldest kept file block (E44).
@@ -387,12 +393,18 @@ MEM_FREE_HOOK	macro
 	jsr	St_abschrift_weg
 	jsr	D3_tex_free		; the renderer's form (D3_TEX.S, E33)
 	endm
+MEM_KEEP_HOOK	macro
+	jsr	St_abschrift_weg	; the copy goes, the form stays
+	endm
+MEM_KEPT_GO_HOOK macro
+	jsr	D3_tex_free		; the kept block's form goes with it
+	endm
 MEM_KILL_HOOK	macro
 	jsr	St_abschrift_alle_weg
 	jsr	D3_tex_kill
 	endm
 MEM_FULL_HOOK	macro
-	jsr	St_speicher_abgeben	; an E12 park, then a 64K piece (ST_LIB.S)
+	jsr	St_speicher_abgeben	; a central cache piece, then a wall form (ST_LIB.S)
 	endm
 MEM_OLD_HOOK	macro
 	jsr	St_alt_alter		; the oldest park's stamp (ST_LIB.S, E44)
@@ -415,6 +427,11 @@ MEM_ADDRESS	macro
 	endm
 MEM_FREE_HOOK	macro
 	jsr	D3_tex_free		; the renderer's form (D3_TEX.S, E33)
+	endm
+MEM_KEEP_HOOK	macro
+	endm
+MEM_KEPT_GO_HOOK macro
+	jsr	D3_tex_free		; the kept block's form goes with it
 	endm
 MEM_KILL_HOOK	macro
 	jsr	D3_tex_kill

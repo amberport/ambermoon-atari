@@ -1,4 +1,6 @@
-# 3. Files unpacked while playing
+# C3. Files unpacked while playing
+
+![One call of Load_subfile, from two numbers to plain data](files-at-run-time.svg)
 
 ## The problem
 
@@ -67,14 +69,12 @@ of an entry is its number.
 
 ### Only the entry, not the whole file
 
-A map container is up to 609 KB. Until 2026-10-21 the library read the
-whole file and kept it in a cache of one; every change of map, which
-reads several containers, then paused noticeably, and the cache held a
-second copy in memory. Now `Eintrag_lesen` does what `AM2_CPU` does: it
-reads the six-byte head and the lengths up to the entry, seeks to the
-entry with `Fseek`, and reads only that. If `Fseek` lands anywhere else,
-it falls back to reading the whole file. That has not happened since TOS
-was called correctly (finding 270), but the check costs one comparison.
+A map container is up to 609 KB. Reading the whole file at every change
+of map would pause noticeably and hold a second copy in memory. So
+`Eintrag_lesen` does what `AM2_CPU` does: it reads the six-byte head and
+the lengths up to the entry, seeks to the entry with `Fseek`, and reads
+only that. If `Fseek` lands anywhere else, it falls back to reading the
+whole file; the check costs one comparison.
 
 ### Which of three files
 
@@ -84,7 +84,7 @@ Thalion's code knows one file number for each kind; the library picks the
 part. The obvious guess is "by entry", and for maps it works, because the
 entry is the map number. But `AM2_CPU` asks **`Map_nr`**, the map the
 party is on: up to 256 part 1, 257–299 part 2, 300–399 part 3, from 400
-part 2 again (finding 197). For the 3D walls and objects the two readings
+part 2 again. For the 3D walls and objects the two readings
 differ: `2Wall3D` and `3Wall3D` carry different graphics under the same
 number. The entry number stays the same in every part, and so does the
 key.
@@ -93,13 +93,12 @@ key.
 
 Thalion calls `Decompress` exactly once in the whole source, in
 `Show_layout`, for the screen layouts. Everyone else, `Init_map` for
-example, reads right after `Load_subfile` as if the data were plain. For
-a while the library therefore unpacked nothing in `Load_subfile`: the one
-caller that ran at the time did it itself. That was a rule drawn from one
-call site. The layouts are an `AMNC` container, where the LOB block lies
+example, reads right after `Load_subfile` as if the data were plain. So
+unpacking only where Thalion calls `Decompress` would be a rule drawn
+from one call site. The layouts are an `AMNC` container, where the LOB block lies
 *under* the encryption, a second layer the caller removes. In `AMNP` and
 `AMPC` containers every entry starts with a pack head, and that layer the
-original `Load_subfile` removed itself (finding 183):
+original `Load_subfile` removed itself:
 
 ```
 1,"LOB",size,packed length,body      packed
@@ -118,18 +117,16 @@ The two inner loops are Thalion's. The decrypting loop is `Crypt_block`
 in `HULL/VARIOUS.S`, in the released source: every word is XORed with the
 key, then the key becomes key × 17 + 87. The unpacking loop is the core of
 Thalion's `Decompress` in `AM2_CPU`; the build takes it from there as
-`Lob_core` (chapter 0, the third way). Our routines around them only
+`Lob_core` (C0, the third way). Our routines around them only
 handle lengths and registers.
 
-They came in late, on 2026-10-21, because a map change on the STE was too
-slow (finding 274). The first versions were our own loops, written from
-the format descriptions. Thalion's are faster, unpacking about 2.2 times,
-decrypting 1.7 times on the STE. And reading Thalion's loop showed a
-mistake in ours: `Crypt_block` treats an odd last byte as half a word and
-XORs it with the high byte of the next key. Our loop had left it alone.
+Thalion's loops are faster than loops written from the format
+descriptions: unpacking about 2.2 times, decrypting 1.7 times on the
+STE. And they get one detail right that is easy to miss: `Crypt_block` treats an odd last byte as half a word and
+XORs it with the high byte of the next key.
 210 of the 1755 encrypted entries of the game have an odd length, all of
-them maps and map texts; with our reading every one of them ended in a
-wrong byte.
+them maps and map texts; reading the last byte alone would give every
+one of them a wrong last byte.
 
 ### Memory: handles, not pointers
 
@@ -149,8 +146,8 @@ Amiga.
 length. It can work only because it overwrites an entry of the same
 size: the files the game writes into (`Chest_data.amb`,
 `Party_char.amb`, `Automap.amb`, `Merchant_data.amb`) are `AMBR`
-containers with raw entries of fixed size. Since 2026-10-21 it writes
-just that entry, at its place in the file.
+containers with raw entries of fixed size. It writes just that entry,
+at its place in the file.
 
 Those working files are the running game. A **save game** is a folder
 `SAVE.nn` with copies of them; `SAVE.00` is the template for a new game.
@@ -165,8 +162,7 @@ them.
 
 ### When something goes wrong
 
-The original distinguishes two cases, and so does the library now
-(finding 268):
+The original distinguishes two cases, and so does the library:
 
 - **A disk error** goes to Thalion's own requester, `Disk_error_handler`
   in `HULL/CONTROLS.S`: "error … file … try again?". "Yes" repeats the
@@ -180,8 +176,8 @@ The original distinguishes two cases, and so does the library now
 
 ### Where goal 2 gives way
 
-Two things are computed at build time, both by the user's decision and
-listed with the way back in `docs/17-deviations.md`: the ST palettes
+Two things are computed at build time, both deviations
+listed with the way back in [chapter 13](13-deviations.md): the ST palettes
 (D1, `STPAL.DAT`), and where in `Text.amb` each of the library's
 texts lies (D5). The ST palettes cost about a second per new palette on
 8 MHz, at every map change, combat and event picture, and could not be
@@ -197,7 +193,7 @@ All of it is in `engine/src/HULL/FILES_SUP.S`, except where noted.
 |---|---|
 | `Load_subfile`, `Load_unique_subfile` | Thalion's names: one entry of a container, plain; the two are the same with us, because our memory never shares a block |
 | `Teildatei_waehlen` | which part of a split file, by `Map_nr` |
-| `Datei_name`, `Ordner_suchen` | file number → 8.3 name; `AMBFILES\` in front when the folder is there (finding 262) |
+| `Datei_name`, `Ordner_suchen` | file number → 8.3 name; `AMBFILES\` in front when the folder is there |
 | `Eintrag_lesen`, `Eintrag_suchen` | read the head and lengths, seek, read the entry; `Eintrag_aus_datei` is the fallback |
 | `JH_decrypt` | around Thalion's `Crypt_block` (`HULL/VARIOUS.S`), with the odd last byte |
 | `LOB_decompress` | around `Lob_core`, Thalion's unpacking loop from `AM2_CPU` |
@@ -220,10 +216,5 @@ The diagnostic switch `ENTPACKPRUEF` builds a self-test that loads one
 layout exactly as `Show_layout` does and writes it to `LAYOUT.BIN`, to
 compare byte for byte with `ambtool.py`.
 
-Findings: 183 (the pack head, three containers for one file number), 197
-(the part by `Map_nr`), 262 (the folder `AMBFILES`), 268 (disk errors and
-missing entries), 270 (TOS destroys registers), 274 (Thalion's loops, the
-odd byte). The formats were first described by Pyrdacor
-(`docs/01-Datenfluss-und-Formate.md`, German). Developer reference:
-[chapter 8 of the developer
-documentation](../developer/08-files-music-amiga.md).
+The formats were first described by Pyrdacor. Reference:
+[chapter 8](08-files-music-amiga.md).

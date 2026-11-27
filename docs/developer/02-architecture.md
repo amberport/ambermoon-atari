@@ -22,22 +22,21 @@ interaction. There our own routines may replace Thalion's at bottlenecks
 precomputation, so that they run smoothly. Sequence, texts, colours and
 timing stay Thalion's. The game itself has no such exception.
 
-**`AM2_CPU` only at build time** (user, 2026-09-27/28). What the library
+**`AM2_CPU` only at build time.** What the library
 needs from Thalion's compiled library (palettes, icons, pointers, tables,
 the music player, and Thalion's pure memory routines such as the 3D
 rasterisers and `Fade_colour`) the build extracts into
 `build/am2cpu_daten.i` and `build/am2cpu_code.i`. This does not count as
 a copy under goal 1: the repository holds only the tools and the places
 they read, never the bytes. `AM2_CPU` is never read at run time, and new
-library data goes the same way, never into the repository. Why this was
-decided, and how to go back if it was wrong: `docs/02-3D-Renderpfad.md`
-A7. Appendix C lists every piece. Since 2026-11-18 our 3D renderer
-replaces Thalion's rasterisers whole and by name; Thalion's pieces stay
-in the program as the way back (chapter 7).
+library data goes the same way, never into the repository. Appendix C
+lists every piece; chapter 13, D2, has the reasons and the way back. Our
+3D renderer replaces Thalion's rasterisers whole and by name; Thalion's
+pieces stay in the program as the way back (chapter 7).
 
-Where we leave the two goals is decided by the user only and listed in
-`docs/17-deviations.md`; the code marks each place with `DEVIATION (goal
-N)`.
+Every place where the code leaves the two goals is listed in
+[chapter 13](13-deviations.md), and the code marks it with `DEVIATION
+(goal N)`.
 
 ## Where the boundary lies
 
@@ -69,7 +68,7 @@ The consequences:
 - For speed the library may convert and cache at run time (the tile
   cache, the ST's colour tables and copies, the 3D renderer's wall forms
   on the ST), as long as it stays in our layer and Thalion's code and
-  data remain untouched. All caches follow one rule (E44): they grow
+  data remain untouched. All caches follow one rule: they grow
   while the largest free block keeps `MEM_RESERVE`, and what speeds up
   the running game goes last; revisit items (file blocks kept after
   `Free_memory`, the ST's parks) go first, oldest first, by one clock.
@@ -91,10 +90,10 @@ source. They run unchanged; our `*_SUP.S` files next to them supply what
 they need from below (appendix A lists the pairs).
 
 Placeholders for names we have not built yet stand in
-`engine/src/HULL/AM2_CPU_STUBS.S`. Today there are none: the last one,
-`Rune_flag`, is real since 2026-10-17 (`WORDS_SUP.S`, tested on the hardware 2026-10-23). The file
-stays for the next one; `tools/platzhalter_karte.py` shows which call
-paths lead to a placeholder.
+`engine/src/HULL/AM2_CPU_STUBS.S`. There are none: every name of
+appendix B is real. The file stays for the next one;
+`tools/platzhalter_karte.py` shows which call paths lead to a
+placeholder.
 
 ## How the parts work together
 
@@ -139,7 +138,7 @@ where the original library did: `Init_program` (from `Restart_game`),
 `Update_display`/`Handle_input` (the main loop), `VblQ_handler` (from
 `Bibliothek_vbl`) and `ScrQ_handler` (from `Switch_screens`). And **we
 read Thalion's data** in place: module descriptors, raster lists,
-palettes; the library keeps pointers, not copies (finding 192).
+palettes; the library keeps pointers, not copies.
 
 ### Trace 1: one tile of the 2D map, from Thalion to the screen
 
@@ -153,9 +152,9 @@ Main_loop (MAIN.S)
           ├ Farbbank_spanne(d1)       which bank in this line, and up to where?
           │   Zeichenliste            Work_screen = Off_screen -> top module's list
           │   (Module_Sp, Raster_list_ptr; empty -> the module below)
-          │   Platzbank               place of the R_palette -> bank 2/0/1 (finding 264)
+          │   Platzbank               place of the R_palette -> bank 2/0/1
           ├ Kachel_holen              cache: widened 5 -> 8 planes once,
-          │                           valid only for identical source (finding 271)
+          │                           valid only for identical source
           ├ copy 16 lines into Work_screen (8 planes, word-interleaved)
           └ nb_bloecke -> Bereich_nacharbeiten (RASTER.S)
                                       in gradient lines: bank + colour 25 -> slot
@@ -204,7 +203,7 @@ stays in force, as the copper list stayed on the Amiga.
 
 `jsr Load_subfile` with Thalion's file number and entry →
 `Reallocate_memory` (`MEMORY.S`) first: an entry in use or kept from
-before is handed back without reading (finding 278) → else
+before is handed back without reading → else
 `FILES_SUP.S` shows the disk pointer, picks the container and the 8.3 name, prefixes `AMBFILES\`,
 reads the header, decrypts (JH) and unpacks (LOB) into memory from
 `MEMORY.S` → Thalion gets a **handle**, and `Claim_pointer` turns it into
@@ -226,8 +225,8 @@ Thalion's `Handle_input` reads through `Read_Mev` (`VARIOUS_SUP.S`) and
 matches against the module's `.Mev` list. Keys come through `Read_key`
 (`VARIOUS_SUP.S`): Atari scan code → Thalion's Amiga raw key and
 character (`Keymap` file) → the module's `.Kev` list. A module without
-these lists takes no input (finding 187: a module descriptor left as a
-zero placeholder in `*_STUBS.S` locked every key).
+these lists takes no input: a module descriptor left as a zero
+placeholder in `*_STUBS.S` locks every key.
 
 ## Two targets
 
@@ -242,8 +241,8 @@ the Falcon that breaks the ST shows at once; `build_falcon.sh` and
 | Hardware file | `FALCON.S` | `ST.S`, same names (`Open_screen`, `Close_screen` …) |
 | Colour when drawing | bank of the line + colour number | table per screen area: colour number → register (`ST_LIB.S`) |
 | Palettes per screen area | colour banks, no interrupt | Timer B reloads the 16 registers at each border |
-| Gradients (`R_range`) | one slot per line in banks 3–7 | the sky of 3D cities in 8 Timer B steps (T157); others flat, by decision |
-| 3D walls and objects | our loops on Thalion's blocks | our loops on ST's colour copies (E12); walls from the renderer's forms once `TEX_ST` is on (chapter 7) |
+| Gradients (`R_range`) | one slot per line in banks 3–7 | the sky of 3D cities in 8 Timer B steps; other gradients flat |
+| 3D walls and objects | our loops on Thalion's blocks | our loops on the ST's colour copies; walls from the renderer's forms once they are made (chapter 7) |
 | 3D floors and ceilings | yes (Thalion's 68020 code, chosen by `_CPU`; its texel loop ours, D9) | no |
 | Music | Paula emulated, mixed on the DSP or the CPU; or YM | YM (Big Alec's arrangement) |
 | Machine detection | cookies `_CPU`, `_SND` | cookies `_MCH`, `_VDO`; STE colours and fine scrolling when present |

@@ -1,5 +1,7 @@
 # 1. Getting started
 
+![What the build needs and what it makes](getting-started.svg)
+
 ## What you need
 
 **Thalion's material, not in this repository:**
@@ -13,8 +15,8 @@
 
 Every tool asks `tools/paths.py` for these paths, key by key: first the
 environment variable of that name, then the file `build.cfg` (the first
-one found from the repository root upwards, so the worktrees use the main
-checkout's; it holds personal paths and is never committed, template
+one found from the repository root upwards, so that several checkouts
+can share one; it holds personal paths and is never committed, template
 `build.cfg.example`), then the default folder. `python3 tools/paths.py`
 shows what it finds and where from; the first step of every build,
 "Sources and switches", checks the same, with the details in
@@ -41,17 +43,19 @@ ST build's check of the palette editor's page; without it the build warns
 once. Hatari for emulator runs.
 
 **Hardware it runs on:** a Falcon030 (tested with 14 MB, TOS 4.04, RGB and
-VGA; a CT60 in 68030 mode). On a CT60 with its own processor (first test
-by the user, release 0.8.5) the game runs; since T42 (2026-11-13) the
-Falcon engine puts its program and what the processor alone reads into
-TT-RAM where there is TT-RAM (Alt-RAM), and 3D runs visibly smoother.
+VGA; a CT60 in 68030 mode). On a CT60 with its own processor the game
+runs. The Falcon engine puts its program and what the processor alone
+reads into TT-RAM where there is TT-RAM (Alt-RAM), which makes 3D visibly
+smoother.
 The ST build targets an STE with
-8 MHz and 4 MB (user, 2026-10-21); it uses the blitter where there is one
+8 MHz and 4 MB; it uses the blitter where there is one
 and keeps the CPU path for a plain ST. It also runs on a Mega STE, but
 nothing is laid out for it; 16 MHz and the cache are switched on by hand,
 not by the program. At 16 MHz the intro and the fantasy intro switch to
-8 MHz for now (test T111 open; to be looked at again). Minimum memory and
-other TOS versions are not measured yet.
+8 MHz without cache while they run and give the clock back at the end.
+The ST programs also run on an ST or STE with a 68020/030 accelerator
+(chapter 6). Minimum memory and other TOS versions are
+not measured yet.
 
 ## Build
 
@@ -103,7 +107,7 @@ lists them.
 
 | File in `AMBFILES\` | Effect |
 |---|---|
-| `AMBER.INF` | the one settings file (`shared/SETTINGS.S`): `MUSIC=OFF`, `DSP` (default, also without the file), `CPU`, `YM`; on the ST only `OFF` counts. `PLAIN_ST=YES` (ST build only): an STE or Mega STE behaves like a plain ST. `COARSE_WALLS=YES` (both machines): opaque 3D walls are drawn in pairs of columns while the view moves, sharp again when it stands (docs/17 D10); `NO` turns it off; no line keeps the built-in value, off unless built with `-DCOARSE_WALLS=1` |
+| `AMBER.INF` | the one settings file (`shared/SETTINGS.S`): `MUSIC=OFF`, `DSP` (default, also without the file), `CPU`, `YM`; on the ST only `OFF` counts. `PLAIN_ST=YES` (ST build only): an STE or Mega STE behaves like a plain ST. `COARSE_WALLS=YES` (both machines): opaque 3D walls are drawn in pairs of columns while the view moves, sharp again when it stands (chapter 13, D10); `NO` turns it off; no line keeps the built-in value, off unless built with `-DCOARSE_WALLS=1` |
 | `MUSIK_YM.INF` | which of Thalion's song numbers plays which YM song; delivered as a template when none is there |
 
 ## Where things are
@@ -117,14 +121,11 @@ amiga/        the Amiga layer for intro and extro: OS calls, copper, software bl
 fantasy_st/ intro_st/ extro_st/   the same three programs for the ST
 tools/        build, extraction from AM2_CPU, checks (Python, sh)
 tools/originalcode/vorspann.i   replaces Thalion's unreleased include file
-docs/         working documents (German) and this folder
+docs/         this documentation (developer/), install notes for players (testers/), screenshots
 ```
 
 ## Where to start reading
 
-Chapter 2 for the big picture, then chapter 4 (the interface) before
-touching any of our routines. `docs/04-Erkenntnisse.md` (German) holds
-the numbered findings this documentation cites, each with its evidence;
-at its front, the rules in short and the groups of traps that came back
-more than once. `docs/16-Pruefwerkzeuge.md` says what each check proves
-and what it does not.
+C0 for the big picture, chapter 2 for the architecture, then chapter 4
+(the interface and its traps) before touching any of our routines.
+Chapter 9 says what each check proves and what it does not.

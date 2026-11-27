@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" width="960" height="390" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="390" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">The tools in six groups (tools/)</text>
+  <rect x="24" y="60" width="280" height="124" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="36" y="80" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">1 · Paths and build</text>
+  <text x="36" y="97" font-size="12" fill="#333" xml:space="preserve">paths.py: where things lie</text>
+  <text x="36" y="114" font-size="12" fill="#333" xml:space="preserve">build_all.sh, build_falcon.sh, build_st.sh,</text>
+  <text x="36" y="131" font-size="12" fill="#333" xml:space="preserve">build_common.sh, build_engine.sh</text>
+  <text x="36" y="148" font-size="12" fill="#333" xml:space="preserve">einheiten_verbinden.py, doku_listen.py</text>
+  <text x="36" y="165" font-size="12" fill="#333" xml:space="preserve">make_packages.py, install.py</text>
+  <rect x="340" y="60" width="280" height="124" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="352" y="80" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">2 · Build-time extracts</text>
+  <text x="352" y="97" font-size="12" fill="#333" xml:space="preserve">am2cpu_extract.py, am2cpu_code.py,</text>
+  <text x="352" y="114" font-size="12" fill="#333" xml:space="preserve">am2cpu_read.py, am2cpu_places.py,</text>
+  <text x="352" y="131" font-size="12" fill="#333" xml:space="preserve">text_labels.py, thalion_prepare.py,</text>
+  <text x="352" y="148" font-size="12" fill="#333" xml:space="preserve">amiga_programm.py, amiga_places.py,</text>
+  <text x="352" y="165" font-size="12" fill="#333" xml:space="preserve">fantasy_auszug.py, ym_extract.py …</text>
+  <rect x="656" y="60" width="280" height="124" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="668" y="80" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">3 · Reading the game data</text>
+  <text x="668" y="97" font-size="12" fill="#333" xml:space="preserve">ambtool.py: containers, JH, LOB,</text>
+  <text x="668" y="114" font-size="12" fill="#333" xml:space="preserve">hunks, palettes, graphics</text>
+  <text x="668" y="131" font-size="12" fill="#333" xml:space="preserve">ambmap.py, ambchest.py, sa_auszug.py</text>
+  <text x="668" y="148" font-size="12" fill="#333" xml:space="preserve">save_editor/, ussref.py</text>
+  <rect x="24" y="200" width="280" height="110" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="36" y="220" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">4 · Checks</text>
+  <text x="36" y="237" font-size="12" fill="#333" xml:space="preserve">after every build: trap_pruefen.py,</text>
+  <text x="36" y="254" font-size="12" fill="#333" xml:space="preserve">register_pruefen.py, vars_pruefen.py,</text>
+  <text x="36" y="271" font-size="12" fill="#333" xml:space="preserve">platzhalter_pruefen.py</text>
+  <text x="36" y="288" font-size="12" fill="#333" xml:space="preserve">by hand: platzhalter_karte.py, vollprobe.py</text>
+  <rect x="340" y="200" width="280" height="110" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="352" y="220" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">5 · Testing and measuring</text>
+  <text x="352" y="237" font-size="12" fill="#333" xml:space="preserve">hatari/teste.sh, testpaket.py,</text>
+  <text x="352" y="254" font-size="12" fill="#333" xml:space="preserve">set_save_game.py</text>
+  <text x="352" y="271" font-size="12" fill="#333" xml:space="preserve">d3check_build.sh, frameclock_build.sh,</text>
+  <text x="352" y="288" font-size="12" fill="#333" xml:space="preserve">musik_messbau.sh, mess_auswerten.py …</text>
+  <rect x="656" y="200" width="280" height="110" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="668" y="220" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">6 · The ST's own tools</text>
+  <text x="668" y="237" font-size="12" fill="#333" xml:space="preserve">st_palettes.py + st_palettes.txt (D1)</text>
+  <text x="668" y="254" font-size="12" fill="#333" xml:space="preserve">palette_editor/ (the page)</text>
+  <text x="668" y="271" font-size="12" fill="#333" xml:space="preserve">farbreduktion.py, *_st_build.sh,</text>
+  <text x="668" y="288" font-size="12" fill="#333" xml:space="preserve">st_shot.py, st_rand/, st_bomben/</text>
+  <rect x="24" y="326" width="912" height="40" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="480.0" y="346" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">What tools write from Thalion's files goes into build/ and never into the repository; the repository holds the tools and the places they read.</text>
+</svg>

@@ -1,21 +1,25 @@
 # 3. Entry points and flow
 
+![Start, main loop, VBL and the ways out of ENGINE.TOS](entry-flow.svg)
+
 ## The engine: `ENGINE.TOS`
 
 Thalion's source never calls its own `Init_program` (its header says to
 call `Restart_game` instead), and `Restart_game` and `Exit_program` are
 only names that Thalion's code jumps to. Their bodies lay in `AM2_CPU`.
-They are ours now, in `engine/src/MAIN.S`, together with the program
-entry `start`.
+Ours are in `engine/src/MAIN.S`, together with the program entry
+`start`.
 
 ```
 start                         engine/src/MAIN.S, the program entry
-  command line of the loader  '0' continue, '1' new quest, empty = our start menu
+  command line of the loader  'P' start page only, '0' continue, '1' new quest,
+                              '-' our start menu; empty = started alone
   own stack, supervisor, etv_term -> Notausgang
   folder, settings            Ordner_suchen (AMBFILES\ found?),
                               Einstellungen_lesen (AMBER.INF)
   Start_page                  the framed start page, also AMBFILES\START.TXT;
-                              5 s or a key
+                              5 s or a key; with 'P' the engine ends here,
+                              with '0', '1', '-' only START.TXT is written
   library data                Objects.amb, button graphics,
                               Text.amb, Keymap, CPU check for 3D
   Check_game_files            the game files of the version built for? else
@@ -34,7 +38,7 @@ start                         engine/src/MAIN.S, the program entry
                                                           wait, Thalion's ScrQ_handler
 ```
 
-**The order of the stacks matters** (findings 162, 172): `Reset_PA_stack`
+**The order of the stacks matters**: `Reset_PA_stack`
 must come before `Reset_module_stack`.
 
 **Thalion's game is built around a module stack** (`HULL/MODULE_C.S`).
@@ -44,8 +48,8 @@ descriptor in Thalion's `MODULES.S`: its routines (`ModInit`, `DisInit`,
 and its **raster list** (which palette applies from which line; chapter
 6). The library asks the stack two things: which palette applies in this
 line, and whose queues run in the VBL. `VblQ_handler` and `ScrQ_handler`
-are never called by Thalion's source; the library did that, so we do
-(finding 190).
+are never called by Thalion's source; the library did that, so ours
+does.
 
 ## Every frame: the VBL
 
@@ -58,7 +62,7 @@ Basis_setzen      video base of the shown screen, with screen shaking
 Maus_vbl          Button_state and one mouse event, as AM2_CPU does
 Zeiger_vbl        the pointer follows the mouse in the shown screen
 Thalion's VblQ_handler   timers, Time_2D …
-                  then Timer capped at TIMER_CAP ($1000), docs/17 D11
+                  then Timer capped at TIMER_CAP ($1000), chapter 13, D11
 Musik_vbl         sound buffer and the player's tick
 ```
 
@@ -81,23 +85,33 @@ names (`Mouse_int`); the keyboard is read in `Read_key`
   removes music, raster, mouse and screen, restores the 68030 cache
   register, leaves supervisor mode and ends with
   `Pterm(Return_value)`. Return values −5000…−5002 mean "game completed"
-  and tell the loader which ending to show (finding 263).
+  and tell the loader which ending to show.
 - **`Notausgang`**, the emergency exit (`MAIN.S`), hangs in `etv_term`.
   GEMDOS calls it on every `Pterm`, including the one TOS performs after
   a crash. It runs the same removal steps (each has a flag, so it does
   nothing after a regular exit), with the interrupt mask lowered so
   that `Close_screen` can wait for a VBL. Without it, our VBL, mouse
   vector and Timer B would point into freed memory after a crash.
-- **The start page** (`START_PAGE.S`, test T43): before the library
-  data are loaded, `ENGINE.TOS` and `ENGINEST.TOS` show one framed page:
-  the machine, the build's name, the game files it was built for,
-  "Program at $…" with ST-RAM or TT-RAM, the music and the coarse walls
-  as `AMBER.INF` chose them, on the ST "Plain ST", and a line for a missing `AMBER.INF`
-  or a key in it the reader does not know. The same lines go fresh into
-  `AMBFILES\START.TXT` at every start, so a bug report can carry them;
-  a card that cannot be written does not stop the game. The page stays
-  5 s, a key goes on at once; keys still waiting from the intro and the
-  key that skips are taken, so none reaches the game.
+- **The start page** (`START_PAGE.S`): before the library
+  data are loaded, `ENGINE.TOS` and `ENGINEST.TOS` show one framed page.
+  It leads with the build line as `BUILD.TXT` has it, so a bug report can
+  copy it, then "Machine: Falcon" or "Machine: ST(E)" (`MACHINE_NAME` in
+  `vorspann.i`), the game files it was built for, "Program at $…" with
+  ST-RAM or TT-RAM, the music and the coarse walls as `AMBER.INF` chose
+  them, on the ST "Plain ST", and a line for a missing `AMBER.INF` or a
+  key in it the reader does not know. The ST build plays only YM
+  (`MACHINE_YM_ONLY`), so there every `MUSIC=` except `OFF` shows as YM.
+  The same lines go fresh into `AMBFILES\START.TXT` at every start, so a
+  bug report can carry them; a card that cannot be written does not stop
+  the game. The page stays 5 s, a key goes on at once; keys still waiting
+  and the key that skips are taken, so none reaches the game.
+- **Who shows the page.** `AMBER.TOS` starts the engine first with the
+  line `P`: the engine shows the page and ends (`Start_page_only`), so the
+  page comes before the fantasy intro. Every later start from the loader
+  carries a line of one character (`0`, `1`, `-`); then `MAIN.S` sets
+  `Start_page_quiet`, and the engine writes `START.TXT`, with the address
+  of this load, and shows nothing. Started alone (an empty line), the
+  engine shows the page as before.
 - **After a crash:** the PC of the crash comes from the debugger or a
   savestate. PC minus the address in "Program at $…" (start page or
   `START.TXT`) is the offset in the symbol map (chapter 9).
@@ -109,22 +123,26 @@ Amiga loader `Ambermoon` it starts the programs in turn. It looks for
 each in `AMBFILES\` first, then next to itself; a missing program is
 skipped quietly, any other load error is reported.
 
-**One loader for both machines** (user, 2026-10-21). At the start it reads
+**One loader for both machines.** At the start it reads
 the cookie `_MCH`: high word 3 is a Falcon, which starts `FANTASY.TOS`,
 `INTRO.TOS`, `ENGINE.TOS`, `EXTRO.TOS`. Anything else, or no cookie jar
 at all (an old ST TOS), is an ST, which starts `FANTSYST.TOS`,
 `INTROST.TOS`, `ENGINEST.TOS`, `EXTROST.TOS`. A program that is
 missing is skipped.
 
+The order: the engine with `P` (its start page alone), the fantasy
+intro, the intro with its start menu, the engine with the choice, and
+the extro if the game was completed.
+
 The programs talk through
-the command line (length byte 1, one ASCII digit, terminating zero) and
+the command line (length byte 1, one ASCII character, terminating zero) and
 their return value:
 
 | Program | Command line | Returns |
 |---|---|---|
 | `FANTASY.TOS` | – | – |
 | `INTRO.TOS` | `'1'` = a save game exists (from `SAVES`) | menu choice 0 continue, 1 new quest, 3 quit |
-| `ENGINE.TOS` | `'0'` continue, `'1'` new quest, empty = start menu of the library | `Return_value`; −5000…−5002 = game completed |
+| `ENGINE.TOS` | `'P'` start page only; `'0'` continue, `'1'` new quest, `'-'` start menu of the library (no intro, a load error or an unknown choice); empty = started alone, start page and start menu | `Return_value`; −5000…−5002 = game completed |
 | `EXTRO.TOS` | `'0'`–`'2'` = which ending | – |
 
 Each program also runs alone.

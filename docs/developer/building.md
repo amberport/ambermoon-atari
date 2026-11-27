@@ -1,9 +1,11 @@
 # Building it yourself
 
-> **Draft** (Docs, 2026-11-02). Written for visitors of the published
-> repository. Only the Linux way has been run so far; the macOS and
-> Windows parts are worked out from the build scripts and are not tested.
-> The open points are at the end.
+![What the build needs and what it makes](getting-started.svg)
+
+> The Linux way is tested. The macOS and Windows parts are worked out
+> from the build scripts and not tested; vasm and vlink were not compiled
+> from their sources for this page, only their archives checked. Python
+> 3.9 is the minimum read from the code, not tried.
 
 This repository holds the Atari side of the port only: our library, the
 build scripts and the tools. Thalion's source and the game are not in it
@@ -373,15 +375,3 @@ The step that failed is marked `✗ FAILED`, and below it come the last
   changed count, appears with a `!` under its step and in the closing
   line, and is worth a report. vasm warning 2028 stops the build on
   purpose.
-
-## Open points of this draft
-
-Not for publication; to settle before.
-
-1. **macOS and Windows:** neither has been tried; vasm and vlink from their
-   sources were not compiled for this page, only their archives checked.
-2. **Python:** 3.9 is read from the code, not tried.
-3. **The `apt` line:** the one in step 1, the same as the README's, was
-   not run on a fresh system. The build itself was run from a folder
-   without `.git`, without `a56`, vasm and vlink in the `PATH`, with its
-   `objdump` from the VS Code extension.

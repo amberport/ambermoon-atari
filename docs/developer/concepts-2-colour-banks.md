@@ -1,4 +1,6 @@
-# 2. The copper becomes colour banks
+# C2. The copper becomes colour banks
+
+![The raster list, the screen areas and the eight colour banks](colour-banks.svg)
 
 ## The problem
 
@@ -40,7 +42,7 @@ There are two ways to show several palettes on one Atari screen:
 
 The Falcon uses **space**. Its 256 registers are eight **banks** of 32.
 Each palette of the raster list gets a bank, and planes 5–7 of every
-pixel hold its bank number (chapter 1). The picture never changes its
+pixel hold its bank number (C1). The picture never changes its
 registers in the middle; the Videl just shows 256 colours.
 
 ```
@@ -53,13 +55,13 @@ R_range gradients                 →    banks 3–7 (96–255), one register pe
 
 The way in time exists too (`engine/src/HULL/RASTER.S`, `RASTER_ZEIT`).
 Timer B does count screen lines on the Falcon (measured on the hardware
-with a test program of its own, finding 154), but the first
-interrupt came at line 81 instead of 100, with a spread up to line 131
-that was never explained, and two other routines rewrote the registers
-behind its back (finding 155). The banks work without any of that, so
-the Falcon stays with them (user, 2026-09-30; `RASTER_VERFAHREN` =
+with a test program of its own), but the first
+interrupt comes at line 81 instead of 100, with a spread up to line 131
+whose cause is not known, and two other routines rewrite the registers
+behind its back. The banks work without any of that, so
+the Falcon stays with them (`RASTER_VERFAHREN` =
 `RASTER_RAUM` in `engine/src/FALCON_OFF.S`). The ST has only 16
-registers and no room for banks; it has to go in time (planned chapter).
+registers and no room for banks; it has to go in time (chapter 6).
 
 ### The bank belongs to the place, not to the palette
 
@@ -67,13 +69,12 @@ Which palette lands in which bank? The answer is: **its place in the
 raster list**. The first `R_palette` always goes to bank 2, the second to
 bank 0, the third to bank 1 (`Platzbank`).
 
-An earlier version looked at what a bank held at the moment. Then a
-pixel could change colour after it was drawn: a fade put `Main_pal` into
-bank 0, the next module drew the portrait strip into bank 0, the next
-fade loaded the map palette into bank 0, and the portraits took on the
-map's colours (finding 264, from a savestate of the user). Since the bank
-follows only the line and the place, a pixel keeps its meaning however
-the banks are refilled.
+Choosing the bank by what it holds at the moment does not work: a pixel
+could change colour after it was drawn. A fade puts `Main_pal` into bank
+0, the next module draws the portrait strip into bank 0, the next fade
+loads the map palette into bank 0, and the portraits take on the map's
+colours. Because the bank follows only the line and the place, a pixel
+keeps its meaning however the banks are refilled.
 
 ### Which raster list applies
 
@@ -113,7 +114,7 @@ Afterwards `Bereich_nacharbeiten` looks only at gradient lines inside the
 drawn rectangle and replaces bank + gradient colour by the slot of that
 line. When Thalion's code reads the screen back (`Get_block`,
 `Get_pixel`), slots turn back into bank + colour 25, so Thalion sees its
-own numbers. The tile cache from chapter 1 stays valid, because it holds
+own numbers. The tile cache from C1 stays valid, because it holds
 the picture before this step.
 
 ### Colour values
@@ -136,11 +137,10 @@ writes a bank of 32 through XBIOS `VsetRGB`.
 | `Bereich_tabelle`, `Zeilenersatz` | `engine/src/HULL/RASTER.S` | gradient slots per raster list; the slot of one line |
 | `Bereich_nacharbeiten`, `Bereich_rueck` | `RASTER.S` | slots into a drawn rectangle; slots back to Thalion's colour |
 
-Findings: 150 (Hatari does not show palette changes inside a Falcon
-frame, so for colour effects only the hardware is evidence), 154 and 155
-(Timer B on the Falcon), 192 (the library reads palettes through the
-raster list's pointers, it keeps no copies), 264 (bank by place), 266
-(the pointer takes the bank of its line). Developer reference, with the
+Easy to get wrong: Hatari does not show palette changes inside a Falcon
+frame, so for colour effects only the hardware is evidence; the library
+reads palettes through the raster list's pointers and keeps no copies;
+the bank follows the place in the list, not the palette; the mouse
+pointer takes the bank of its line too. Reference, with the
 table of every raster list of the game and where each palette comes
-from: [chapter 6 of the developer
-documentation](../developer/06-graphics-and-colour.md).
+from: [chapter 6](06-graphics-and-colour.md).

@@ -25,7 +25,9 @@ The rest is grouped by the method.  The page computes all of it itself
 strips, the registers, the pictures (the 2D and 3D layouts with Thalion's
 nine control buttons), the whole world of a 2D palette (the cut at full size
 beside the overview), every 3D texture of a 3D palette and a mock-up per
-sky and floor pair of its maps.  It writes the lines of tools/st_palettes.txt
+sky and floor pair of its maps; for Main_pal the inventory with the portrait
+bar and every portrait, the one clicked four times enlarged (user,
+2026-11-27).  It writes the lines of tools/st_palettes.txt
 (ST's file, format in its head) and offers the whole file to download.
 
 **The page computes what the build will put into STPAL.DAT**: before it is
@@ -254,6 +256,7 @@ def item_examples(d):
             pic[(y + j) * 320 + x:(y + j) * 320 + x + ICON] = [SLOT_COLOUR] * ICON
         put_icon(pic, 320, icons[i], x, y)
     shown = set().union(*(icons[i] for i in pick)) - {0}
+    in_bar = put_portrait_bar(pic, portraits())
     rows = -(-len(icons) // SHEET_COLUMNS)
     w, h = SHEET_COLUMNS * SHEET_CELL, rows * SHEET_CELL
     sheet = [SLOT_COLOUR] * (w * h)
@@ -262,11 +265,62 @@ def item_examples(d):
                  k // SHEET_COLUMNS * SHEET_CELL + 2)
     used = set().union(*icons) - {0}
     return [("inventory layout with %d item icons in its slots, chosen to show "
-             "the most colours (%d of the %d the icons use), and the control "
-             "buttons of the backpack (Inv2_CIL)"
-             % (len(slots), len(shown), len(used)), pic, 320, 200),
+             "the most colours (%d of the %d the icons use), the control "
+             "buttons of the backpack (Inv2_CIL) and, in the bar at the top, "
+             "portraits %s as Display_portrait draws them (the status bars "
+             "beside them are not drawn)"
+             % (len(slots), len(shown), len(used), ", ".join(map(str, in_bar))),
+             pic, 320, 200),
             ("all %d item icons (Object_icons) on the slot colour %d"
              % (len(icons), SLOT_COLOUR), sheet, w, h)]
+
+
+# The portraits (Thalion's DISPLAY.S Display_portrait): six places in the bar
+# at the top, member n at X = 16 + 48*(n-1); the bar Status_TB (32 x 1,
+# three planes, colour offset 24) on lines 0 and 35, the portrait from
+# Portraits.amb (32 x 34, five planes, unmasked) on lines 1..34, an empty
+# place Empty_portrait (three planes, offset 24).  All in Main_pal.
+PORTRAIT_W, PORTRAIT_H, PORTRAIT_PLACES = 32, 34, 6
+PORTRAIT_COLUMNS = 17                   # the sheet: 17 x 6 for the 102 of 1.07/1.2x
+
+
+def portraits():
+    """Portraits.amb: colour numbers per portrait."""
+    size = PORTRAIT_W // 8 * 5 * PORTRAIT_H
+    out = []
+    for k, raw in enumerate(farbreduktion.lade("Portraits.amb"), 1):
+        if len(raw) != size:
+            raise SystemExit("palette_sheet: portrait %d has %d bytes, not %d"
+                             % (k, len(raw), size))
+        out.append(ambtool.planar_to_indices(raw, PORTRAIT_W, 5, PORTRAIT_H)[0])
+    return out
+
+
+def put_portrait_bar(pic, faces):
+    """The bar at the top of a 320 x 200 picture with the six portraits that
+    together show the most colours; returns their numbers (1 = first)."""
+    pick = colour_cover(faces, PORTRAIT_PLACES)
+    bar = stp.am2cpu_bytes("Status_TB")
+    for n, i in enumerate(pick):
+        x = 16 + 48 * n
+        put_planar(pic, bar, x, 0, 1, False)
+        put_planar(pic, bar, x, 35, 1, False)
+        for j in range(PORTRAIT_H):
+            o = (1 + j) * 320 + x
+            pic[o:o + PORTRAIT_W] = faces[i][j * PORTRAIT_W:(j + 1) * PORTRAIT_W]
+    return [i + 1 for i in pick]
+
+
+def portrait_viewer():
+    """Every portrait for the page, one after the other, 32 x 34 colour
+    numbers each; the page lays them out and enlarges the one clicked."""
+    faces = portraits()
+    used = set().union(*faces) - {0}
+    return ("all %d portraits (Portraits.amb, %d of the 32 colours); click one "
+            "to see it four times enlarged as Thalion, STE and ST"
+            % (len(faces), len(used)),
+            {"kind": "portraits", "w": PORTRAIT_W, "h": PORTRAIT_H, "n": len(faces),
+             "cols": PORTRAIT_COLUMNS, "pixels": packed(b"".join(bytes(f) for f in faces))})
 
 
 # The control buttons below the map (Thalion's HULL/CONTROLS.S): nine at
@@ -385,9 +439,9 @@ def examples(game, d, e):
 
 
 def viewers(game, d, e):
-    """The large pictures: the whole world of a 2D palette, the 3D textures
-    of a 3D palette.  [(caption, block)]"""
-    blocks = []
+    """The large pictures: every portrait for "main", the whole world of a
+    2D palette, the 3D textures of a 3D palette.  [(caption, block)]"""
+    blocks = [portrait_viewer()] if "main" in e.names else []
     for n in e.names:
         kind, _, num = n.partition(" ")
         if kind != "pal":
@@ -635,6 +689,8 @@ canvas.detail{display:block;image-rendering:pixelated;width:1280px;max-width:100
 .vside{flex:1 1 0;min-width:0}
 .vside p{margin:0}
 .vside canvas.detail{width:100%;max-width:1280px;margin-top:2px}
+.vbox canvas.sheet{width:100%;cursor:pointer}
+canvas.face{display:block;image-rendering:pixelated;width:128px;height:136px}
 @media (max-width:900px){.vrow{flex-direction:column}.vrow .vbox,.vside{flex:none;width:100%}}
 </style>
 <script>const PV = {d: {}, add(id, v) { this.d[id] = v; }};</script>
@@ -1069,6 +1125,45 @@ async function viewer(slug, view) {
     const cv = el("canvas");
     box.append(cv);
     draw = cs => { last = cs; mark(); paint(cv, px, v.w, v.h, cs[current]); };
+    return draw;
+  }
+  if (v.kind === "portraits") {
+    // the sheet in the chosen version, a gap of colour 0 around each; beside
+    // it the portrait clicked, four times enlarged, in all three versions
+    const px = await inflate(v.pixels), size = v.w * v.h;
+    const CW = v.w + 4, CH = v.h + 4, rows = Math.ceil(v.n / v.cols);
+    const sheet = new Uint8Array(v.cols * CW * rows * CH);
+    for (let k = 0; k < v.n; k++) {
+      const x0 = k % v.cols * CW + 2, y0 = Math.floor(k / v.cols) * CH + 2;
+      for (let y = 0; y < v.h; y++)
+        sheet.set(px.subarray(k * size + y * v.w, k * size + (y + 1) * v.w), (y0 + y) * v.cols * CW + x0);
+    }
+    const sc = el("canvas", {class: "sheet", title: "click a portrait: four times enlarged"});
+    box.append(sc);
+    const info = el("p", {class: "use"});
+    const big = ["Thalion", "STE", "ST"].map(() => el("canvas", {class: "face"}));
+    box.remove();
+    el0.append(el("div", {class: "vrow"}, box, el("div", {class: "vside"}, info,
+      el("div", {class: "pics"}, ...["Thalion (Amiga/Falcon)", "STE", "ST"].map(
+        (t, k) => el("figure", {}, el("figcaption", {}, t), big[k]))))));
+    let pick = 0;
+    draw = cs => {
+      last = cs;
+      mark();
+      paint(sc, sheet, v.cols * CW, rows * CH, cs[current]);
+      const ctx = sc.getContext("2d");
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1;
+      ctx.strokeRect(pick % v.cols * CW + 0.5, Math.floor(pick / v.cols) * CH + 0.5, CW - 1, CH - 1);
+      const one = px.subarray(pick * size, (pick + 1) * size);
+      ["Thalion", "STE", "ST"].forEach((k, j) => paint(big[j], one, v.w, v.h, cs[k]));
+      info.textContent = "portrait " + (pick + 1) + " of " + v.n + "; the sheet shows " + current;
+    };
+    sc.onclick = ev => {
+      const r = sc.getBoundingClientRect();
+      const c = Math.floor((ev.clientX - r.left) * v.cols / r.width);
+      const k = Math.floor((ev.clientY - r.top) * rows / r.height) * v.cols + c;
+      if (c >= 0 && c < v.cols && k >= 0 && k < v.n) { pick = k; draw(last); }
+    };
     return draw;
   }
   const [tiles, under, over, ov] = await Promise.all([v.tiles, v.under, v.over, v.overview].map(inflate));

@@ -1,5 +1,7 @@
 # 8. Files, music, intro and extro
 
+![The three ways of the music](music.svg)
+
 ## Game files at run time
 
 Thalion's game files lie in `AMBFILES\` as they ship, only renamed to
@@ -19,9 +21,9 @@ jsr Load_subfile         d1 = Thalion's file number, d0 = entry
 The formats are reverse-engineered in `tools/ambtool.py`. The chain in
 `FILES_SUP.S` is ours; the two inner loops are Thalion's: `Crypt_block`
 from `HULL/VARIOUS.S` and `Lob_core`, the loop of Thalion's `Decompress`,
-taken from `AM2_CPU` at build time (finding 274). Both were checked
-against `ambtool.py` over the whole game data. Pyrdacor's format descriptions were the starting point
-(`docs/01-Datenfluss-und-Formate.md`).
+taken from `AM2_CPU` at build time. Both were checked
+against `ambtool.py` over the whole game data. Pyrdacor's format
+descriptions were the starting point.
 
 **Memory** works with Thalion's **handles**, not pointers: `Allocate_*`
 returns a handle, `Claim_pointer` an address, `Free_pointer` lets go.
@@ -29,7 +31,7 @@ Nothing moves in our memory, but the handles stay, because more than a
 hundred call sites use them, and the claim counters behave as in the
 original: Thalion's `Out_of_memory` lives on them.
 
-**Loaded entries are shared and kept, as in `AM2_CPU`** (finding 278).
+**Loaded entries are shared and kept, as in `AM2_CPU`**.
 Each block of a file entry carries its key `MEM_KEY` (container << 16 +
 entry). `Load_subfile` and `Load_file` first ask `Reallocate_memory`: an
 entry already in use gives the same handle again, so the eight equal
@@ -37,14 +39,13 @@ monsters of a combat share one graphic and `COMBAT.S` recolours it once;
 an entry freed before comes back without reading the disk. That is
 because `Free_memory` keeps a valid file block instead of giving it back
 (its handle lets go, its memory stays as a *kept* entry). The disk pointer
-shows only when the disk is read (finding 279). Kept blocks are the first
+shows only when the disk is read. Kept blocks are the first
 revisit items to go when memory runs short, oldest first, and they leave
-`MEM_RESERVE` free (E44, one clock `mem_uhr` for the kept blocks and the
+`MEM_RESERVE` free (one clock `mem_uhr` for the kept blocks and the
 ST's parks: `Mem_alt_weg`). Writing a file (`Save_subfile`,
 `Datei_sichern`) drops what is kept of it (`Mem_geschrieben`), so a later
 load reads what was written. On TOS 1.00 to 1.04, which have no
-`Mxalloc`, every request goes to `Malloc` (`Mxalloc_or_Malloc`, finding
-277).
+`Mxalloc`, every request goes to `Malloc` (`Mxalloc_or_Malloc`).
 
 **Save games** as in the original: working files in `AMBFILES\`,
 `SAVE.00`–`SAVE.10` as Thalion ships them are plain and all "new game",
@@ -53,9 +54,9 @@ holds the names and the last save game. Whether the game continues or
 starts a new quest is decided by Thalion's `Init_program` from
 `Intro_menu_choice`, which the loader or our start menu sets.
 
-The build delivers `Saves` **unchanged** (user, 2026-09-30). Its last save
+The build delivers `Saves` **unchanged**. Its last save
 game is 0, so Thalion's `Init_program` puts up the character editor
-(`Chared_Mod`) for a new game, as on the Amiga (finding 261). To start a
+(`Chared_Mod`) for a new game, as on the Amiga. To start a
 test at a later place, `tools/set_save_game.py` moves a copy of a
 save game to another map, and with `--saves` it writes a copy of `SAVES`
 whose last save game is that one, so "continue" loads it. The copy stays
@@ -112,8 +113,7 @@ the Music Demo, checking each against its expected value. The result must
 match by SHA-256 the first 241 630 bytes of the demo block that was
 tested on the hardware; only piece 18, which `MUSIK_YM.INF` does not
 play, ends earlier. Without the file the YM stays silent. 14 of Thalion's 32 songs
-have a YM version. Details, contracts and measurements:
-`docs/13-Musik.md`.
+have a YM version.
 
 `MUSIK_YM.INF` (`ym_inf_lesen` in `MUSIK_YM.S`, once at start): one
 line per piece, Thalion's number (1-32), then the YM subtune of

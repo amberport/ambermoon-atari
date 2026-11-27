@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="520" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">Getting started: what the build needs, and what it makes</text>
+  <text x="24" y="74" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">tools/paths.py asks, key by key:</text>
+  <rect x="24" y="86" width="300" height="50" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="36" y="106" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">1 · the environment</text>
+  <text x="36" y="123" font-size="12" fill="#333" xml:space="preserve">AMBER_DATEN, AMBER_URCODE …</text>
+  <path d="M174,136 L174,144" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="144" width="300" height="50" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="36" y="164" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">2 · build.cfg</text>
+  <text x="36" y="181" font-size="12" fill="#333" xml:space="preserve">KEY=PATH, from the repository root up</text>
+  <path d="M174,194 L174,202" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="202" width="300" height="50" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="36" y="222" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">3 · the default</text>
+  <text x="36" y="239" font-size="12" fill="#333" xml:space="preserve">ambermoon_gamedata/ next to it</text>
+  <rect x="24" y="268" width="300" height="184" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="36" y="288" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Outside the repository</text>
+  <text x="36" y="306" font-size="12" fill="#333" xml:space="preserve">AMBER_URCODE: Thalion's source</text>
+  <text x="36" y="323" font-size="12" fill="#333" xml:space="preserve">(fetched if missing)</text>
+  <text x="36" y="340" font-size="12" fill="#333" xml:space="preserve">AMBER_DATEN: your game files,</text>
+  <text x="36" y="357" font-size="12" fill="#333" xml:space="preserve">1.01, 1.07, 1.20, 1.21</text>
+  <text x="36" y="374" font-size="12" fill="#333" xml:space="preserve">AMBER_YMSNDH: Big Alec's YM, optional</text>
+  <text x="36" y="391" font-size="12" fill="#333" xml:space="preserve">AMBER_TOS: a TOS image for Hatari</text>
+  <text x="36" y="408" font-size="12" fill="#333" xml:space="preserve">AMBER_OBJDUMP: an m68k objdump</text>
+  <path d="M324,360 L356,360" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="358" y="86" width="250" height="366" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="370" y="106" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">sh tools/build_all.sh</text>
+  <text x="370" y="124" font-size="12" fill="#333" xml:space="preserve">vasm 1.9a, vlink 0.17a</text>
+  <text x="370" y="141" font-size="12" fill="#333" xml:space="preserve">(fetched on Linux x86-64),</text>
+  <text x="370" y="158" font-size="12" fill="#333" xml:space="preserve">Python 3.9+, objdump,</text>
+  <text x="370" y="175" font-size="12" fill="#333" xml:space="preserve">a56 only for the DSP mixer</text>
+  <text x="370" y="192" font-size="12" fill="#333" xml:space="preserve"></text>
+  <text x="370" y="209" font-size="12" fill="#333" xml:space="preserve">one line per step,</text>
+  <text x="370" y="226" font-size="12" fill="#333" xml:space="preserve">everything else in</text>
+  <text x="370" y="243" font-size="12" fill="#333" xml:space="preserve">build/build.log;</text>
+  <text x="370" y="260" font-size="12" fill="#333" xml:space="preserve">the last line names</text>
+  <text x="370" y="277" font-size="12" fill="#333" xml:space="preserve">the build: version,</text>
+  <text x="370" y="294" font-size="12" fill="#333" xml:space="preserve">commit, game files</text>
+  <path d="M608,270 L640,270" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="642" y="86" width="294" height="300" rx="6" fill="#ececec" stroke="#666666"/>
+  <text x="654" y="106" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">ATARI/</text>
+  <text x="654" y="124" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">AMBER.TOS        the loader</text>
+  <text x="654" y="141" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">AMBFILES/</text>
+  <text x="654" y="158" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  ENGINE.TOS     Falcon</text>
+  <text x="654" y="175" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  ENGINEST.TOS   ST</text>
+  <text x="654" y="192" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  FANTASY, INTRO, EXTRO</text>
+  <text x="654" y="209" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  FANTSYST, INTROST, EXTROST</text>
+  <text x="654" y="226" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  Thalion's files (8.3)</text>
+  <text x="654" y="243" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  SAVE.00 … SAVE.10, SAVES</text>
+  <text x="654" y="260" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  AMBER.INF      settings</text>
+  <text x="654" y="277" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  BUILD.TXT, STPAL.DAT</text>
+  <path d="M789,386 L789,412" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="642" y="414" width="294" height="38" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="789.0" y="434" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">copy to the Falcon or ST, start AMBER.TOS</text>
+  <text x="24" y="486" font-size="12" fill="#333" xml:space="preserve">A build empties ATARI/ except *.INF and the other machine's programs: copy your save games away first.</text>
+</svg>

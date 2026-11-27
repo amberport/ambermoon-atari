@@ -1,5 +1,7 @@
 # 10. The Amiga layer: fantasy intro, intro, extro
 
+![Thalion's binaries on an Amiga made of memory](amiga-layer.svg)
+
 The game reaches the hardware only through Thalion's library (chapter 2),
 so rebuilding the library is enough. The three programs around the game
 are different. They are Amiga programs that write to the custom chips
@@ -7,9 +9,7 @@ directly, and two of them exist only as binaries. For them we do not
 rebuild a library. **We emulate the part of the Amiga they touch**, and
 let Thalion's code run on top of it.
 
-This chapter describes that layer as it stands. The working document with
-the reasoning, the measurements and the history is `docs/11-Intro-Extro.md`
-(German); section numbers like *11 §7.8* point there.
+This chapter describes that layer.
 
 ## The programs
 
@@ -25,7 +25,7 @@ the reasoning, the measurements and the history is `docs/11-Intro-Extro.md`
 | On the ST | `FANTSYST.TOS`, `fantasy_st/` | `INTROST.TOS`, `intro_st/` | `EXTROST.TOS`, `extro_st/` |
 
 The loader `AMBER.TOS` (`lader/lader.s`, plain 68000) starts them in
-Thalion's order and passes a single digit on the command line; chapter 3
+Thalion's order and passes a single character on the command line; chapter 3
 has the table. Each program also runs alone.
 
 Intro and extro share the Amiga layer in `amiga/`: `AMIGA_RAHMEN.S`,
@@ -41,7 +41,7 @@ intro has its own layer and takes from `amiga/` only the emergency exit
 ## The exception to goal 1
 
 These three programs only play; there is no interaction except the
-intro's start menu. For them the user allowed (2026-10-04) our own
+intro's start menu. For them we allow our own
 routines in place of Thalion's at bottlenecks, graphics in Atari format
 and precomputation. **Sequence, texts, colours and timing stay
 Thalion's**, and so does the start menu. The game has no such exception.
@@ -67,7 +67,7 @@ frame size than `FAIRY.S` and our layer expect.
 
 1. `tools/fantasy_auszug.py` unpacks `Fantasy_intro`, assembles `FAIRY.S`
    and compares it with the binary (equal apart from 21 short-form
-   instructions and 4 branch widths, *11 §3.2*; in another version of
+   instructions and 4 branch widths; in another version of
    the game through the map below). From the relocations it
    learns where the 27 names `FAIRY.S` uses but does not define lie
    (graphics in hunk 2, variables in hunk 3) and writes them out with
@@ -83,8 +83,7 @@ frame size than `FAIRY.S` and our layer expect.
 4. `tools/fantasy_st_data.py --falcon`, the ST's tool with a Falcon
    switch, writes background, fairy and logo in Falcon format (8 planes,
    the Amiga colours, nothing reduced) and the stars as compiled code
-   per image and shift (decision E30: the same method on both machines,
-   *11 §7.8a*). Nothing of the fantasy intro is converted at run time.
+   per image and shift (the same method on both machines). Nothing of the fantasy intro is converted at run time.
 
 ### Without source: `tools/amiga_programm.py`
 
@@ -113,7 +112,7 @@ deletions. All places in our tables and sources stay those of **1.20**;
 
 **The names.** Our sources write a place of Thalion's program as
 `<label><hunk>_<hex>`, with the 1.20 offset: `Intro_h5_12148` for Thalion's
-variable at hunk 5 `$12148` (offsets from *11 §4* and *§5*), `Extro_h1_EBC`.
+variable at hunk 5 `$12148`, `Extro_h1_EBC`.
 The hunks file gets one `equ` per name it finds in `intro/`, `extro/`,
 `intro_st/`, `extro_st/` and `amiga/`, with the offset of the version it
 reads. A bare hunk label (`jsr Intro_h0`) stays: those are hunk bounds. A
@@ -168,7 +167,7 @@ K1 needs only the operands, not the 224 `a6` accesses.
 
 K3 checks the six original bytes and refuses to cover a K1, K2 or
 relocation site. Our routine performs the covered instruction itself
-before it returns into Thalion's path. The K3 sites today, with their 1.20
+before it returns into Thalion's path. The K3 sites, with their 1.20
 offsets:
 
 | Program | Place | Routine | Why |
@@ -234,12 +233,13 @@ VBL ($70) -> Amiga_vbl                      amiga/AMIGA_RAHMEN.S
 ```
 
 The display comes before the mixer so that it starts right after the
-picture; behind the mixer it mostly started inside the picture (measured on the Falcon 2026-10-17). The
+picture; behind the mixer it mostly started inside the picture (measured
+on the Falcon). The
 mixer keeps three pieces of sound ahead and does not mind the later call.
 
 `Amiga_vbl` replaces the TOS VBL entirely, so it counts `_frclock`
-itself: TOS waits on it after bombs, and the emergency exit hung
-(found 2026-10-10, *11 §8*, item 7).
+itself: TOS waits on it after bombs, and without it the emergency exit
+hangs.
 
 The intro defines `THALION_VBL`: while Thalion's handler is installed,
 `Amiga_vbl` only jumps there, and `Thalion_vbl_ende` (K3 at the common
@@ -267,7 +267,7 @@ Thalion sometimes writes a list for a new plane count first and
 `$FAE`); on the Amiga the registers are in place before the list is
 shown. So `Anzeige_nachfuehren` lets such a list wait (`Z_LISTE` differs
 from `Z_EBENEN` and from the last list's count) and keeps the shown
-picture, at most `LISTE_WARTEN` times (tested on the Falcon 2026-10-23, *11 §7.8*).
+picture, at most `LISTE_WARTEN` times.
 
 Thalion's screens are Amiga format: up to five planes, line-interleaved.
 The Falcon shows 8 planes, word-interleaved (chapter 6). Where a screen
@@ -285,8 +285,8 @@ measurement build counts, expected 0):
   Videl's video counter and lets through only lines the beam has already
   passed in this frame, or a band at least `ROLL_VORLAUF` (64) lines
   ahead of it; otherwise the band waits for the next VBL. Writing where
-  the Videl reads gave garbage lines in the picture (measured on the Falcon 2026-10-17: 27 % of the
-  rolls).
+  the Videl reads gives garbage lines in the picture (measured on the
+  Falcon: 27 % of the rolls).
 - `Lage_rechnen` places the Amiga window: picture line *r* stands on
   raster line `VSTART`+*r* on the Amiga, on Falcon line
   `VSTART`−`$2C`+*r*−`Anzeige_erste` here. Lines outside the window are
@@ -300,7 +300,7 @@ the timing allows; on VGA it is 240 lines at 60 Hz. The intro is aligned
 at the top (`Anzeige_erste` 0); the extro (`ANZEIGE_MITTIG`) cuts its 256
 lines evenly at top and bottom.
 
-### Screens in the target format (`AMIGA_ZIEL.S`, *11 §7.8*, *§7.8b*)
+### Screens in the target format (`AMIGA_ZIEL.S`)
 
 Converting every frame is the main cost. A program can therefore name
 Thalion screens that the Videl shows directly: `Schirm_tabelle` with the
@@ -314,12 +314,12 @@ changes the table per scene with `Schirme_wechseln` (a0 = table or 0):
 | space, Twinlake, city, `$4F4`–`$D00` | 320 × 236 × 4 | `$4F4` (`Raum_anfang`) |
 | meteors | the same, 200 lines | `$AD4` (`Meteor_anfang`) |
 | LYRAMION and the clouds, `$D00`–`$F4E` | 320 × 256 × 4 | `$D00` (`Clouds_begin`, `Screens_clouds`) |
-| start menu, from `$F4E` | 320 × 256 × 5 | none: converted (T70) |
+| start menu, from `$F4E` | 320 × 256 × 5 | none: converted |
 
-The menu stays converted (user, 2026-10-29): in a target Thalion's menu
-wrote into the picture shown, and the pointer had to go before every
-blit of the highlight; it hung and jumped (T67–T69). Converted, Thalion
-writes only its own screens. Under `AMIGA_MESSEN` the measurement counts
+The menu stays converted: in a target Thalion's menu would write into
+the picture shown, and the pointer would have to go before every blit of
+the highlight, so it hangs and jumps. Converted, Thalion writes only its
+own screens. Under `AMIGA_MESSEN` the measurement counts
 what the VBL still converts (`Anz_umgesetzt`, `Anz_gerollt`); outside the
 menu it is 0.
 
@@ -362,10 +362,10 @@ menu it is 0.
   writes the target and marks the buffer lines invalid
   (`Zeilen_ungueltig`; clearing: `Ziel_loeschen`). Every writer marks
   the lines invalid **before** it writes the target, not after. The list
-  is in `intro/INTRO_SUP.S` and *11 §7.8*, *§7.8b*.
+  is in `intro/INTRO_SUP.S`.
 - **The clouds** before the menu (`INTRO_CLOUDS.S`, K3 at `$E3A`):
   Thalion draws four clouds a frame with `$CA` blits (`$4E2A`), cheap on
-  the Amiga, most of a frame through our software blitter (T66).
+  the Amiga, most of a frame through our software blitter.
   `Clouds_prepare` shifts both clouds once at the start into all 16
   positions, in the target's format (per 16-pixel group the inverted
   mask and planes 0–3, the cloud already masked; 2 × 192 KB).
@@ -383,8 +383,8 @@ menu it is 0.
   (`Basis_setzen`) takes over at the next VBL; until then the Videl shows
   `Basis_vorher` (`Basis_wartet`, cleared in `Amiga_vbl`). Thalion's cloud
   loop waits only until 2 VBL have passed since the frame began, so a
-  frame that took longer went on into the screen still shown: frame
-  *n*+2 over *n* before *n*+1 came, the white flicker of T66. Before a
+  frame that takes longer goes on into the screen still shown: frame
+  *n*+2 over *n* before *n*+1 came, a white flicker. Before a
   direct write into a target, `Ziel_frei` waits for that VBL if the
   Videl still shows it: in `Bl_umlenken` (D's screen), `Clouds_column`
   and `Clouds_draw`. Not in the switch itself: Thalion waits for the next
@@ -397,7 +397,7 @@ menu it is 0.
 
 ### When a new picture takes effect
 
-Measured on the Falcon (2026-10-09, *11 §7.8*): the Videl latches the picture
+Measured on the Falcon: the Videl latches the picture
 base before our VBL runs. A base written in the VBL therefore takes
 effect one frame later than on the Amiga, where Thalion sets the copper
 list during the frame. Thalion would then draw into the screen that is
@@ -427,8 +427,8 @@ planes 6, 7 = 0
   it to bank 1, then overwrites the registers from `Teil_farben` there,
   all in `Farben_neu`. `Farben_schreiben`, the first thing in the next
   `Amiga_vbl`, writes into the Videl only what differs from `Farben_alt`:
-  writing the palette while the picture runs made garbage stripes (tested on the Falcon 2026-10-23,
-  *11 §7.8*). So the colours follow Thalion one frame later, as a new
+  writing the palette while the picture runs makes garbage stripes. So
+  the colours follow Thalion one frame later, as a new
   picture base does.
 - The bank plane is set from `Z_TEILUNG`, the raster line the copper
   list waits for (`Bank_setzen`). Without a wait there is only bank 0.
@@ -477,23 +477,16 @@ D and descending blits always take the exact way:
 | `Bl_schnell_00` | `$00` ascending, only D: clear | the intro |
 | `Bl_ziel_d8`, `_ca`, `_f0`, `_allg` | blits into a target screen (above) | extro text; intro logo stages, menu text |
 
-**What runs today.** The path is chosen by the registers, not by the
-program. Counted in Hatari (Falcon Tempo, 2026-10-30, `INTRO.TOS` alone
-from the desktop to the menu, no click): of 3025 blits 3008 went into a
+**What runs.** The path is chosen by the registers, not by the
+program. Counted in Hatari (`INTRO.TOS` alone from the desktop to the
+menu, no click): of 3025 blits 3008 went into a
 target (`Bl_ziel_ca` 2584, `Bl_ziel_f0` 412, `Bl_ziel_allg` 12), 15 to
 `Amiga_blit_genau`, 2 to `Bl_schnell_00`. Which call site gives which of
 these blits was not measured; the last column of the table comes from
-reading the code. The four cloud blits no longer count here:
-`Clouds_draw` replaces them (K3 at `$E3A`, above).
-
-**Six fast paths went** (T75, 2026-11-14): `Bl_schnell_spalte` (a word
-column, Thalion's zoom in the intro), `Bl_schnell_stern` and
-`Bl_schnell_ca` (the fantasy intro before E30), `Bl_schnell_d8` (the
-extro's scroll text) and `Bl_schnell_fc`, `_fe` (the intro's space
-scene). Since the target screens and our own routines in the intro,
-nothing reached them in Amiga memory: the count of the intro above and a
-count of the whole extro with clicks (2026-11-05). The exact way is
-their fallback; git has them (docs/11, "The fast ways").
+reading the code. The four cloud blits do not count here: `Clouds_draw`
+replaces them (K3 at `$E3A`, above). With the target screens and our own
+routines no other fast path is reached in Amiga memory; the exact way is
+the fallback for every blit.
 
 `BLIT_PRUEF` runs every fast blit through the exact path as well and
 counts differences (`Bl_abweichung`); with it the fast paths are
@@ -504,13 +497,13 @@ converting screens, for fetching and bringing target lines and for the
 intro's `Clouds_column`, in HOG mode. The VBL uses it too; it waits until
 the blitter is free and restores its registers afterwards.
 
-**HOG blits in pieces** (T68). While the blitter holds the bus in HOG
+**HOG blits in pieces**. While the blitter holds the bus in HOG
 mode the CPU takes no interrupt, the keyboard ACIA's neither. The IKBD
 sends a byte every 1.3 ms, and a blit over a whole plane takes longer;
 after one lost byte TOS reads the mouse packets shifted, the pointer
-jumps, and a menu entry was chosen without a click (T67). `Blit_starten`
+jumps, and a menu entry was chosen without a click. `Blit_starten`
 (`AMIGA_RAHMEN.S`) therefore runs a blit in pieces of about
-`BLIT_STUECK` (512) words, whole lines each; the blitter carries its
+`BLIT_STUECK` words, whole lines each; the blitter carries its
 addresses on, and between two pieces the CPU takes what is pending.
 "HOG mode" holds per piece.
 
@@ -527,7 +520,7 @@ draw them into the picture:
   the target screen shown, so before anyone writes or reads a target the
   pointer goes (`Zeiger_weg`: in `Bl_umlenken` with the VBL held off, in
   `Schirme_wechseln`, in `Display_hold`); the next VBL draws it again.
-- **Fairy** (`Fairy_put`, `FEE_SUP.S`; E30: at 50 Hz, as the Amiga's
+- **Fairy** (`Fairy_put`, `FEE_SUP.S`; at 50 Hz, as the Amiga's
   sprites): in every VBL on the shown screen. It puts back what it
   covered last time (planes 0–4, `Fee_rettung`), saves the new place and
   draws the fairy there: frame and place from the sprite pointers and
@@ -553,7 +546,7 @@ part), `+16` (stop) and from its VBL at `+24` (the beat).
    data. Only then the operands are bent (Paula onto `Musik_schatten`,
    the CIAs onto a dummy) and `Uebergabe+0` points to `Musik_tabelle`;
    otherwise it stays `Musik_stumm`, a table of `rts`.
-3. `Musik_mischen` starts the music session's mixer (`musik/MISCHER.S`,
+3. `Musik_mischen` starts the game's mixer (`musik/MISCHER.S`,
    chapter 8) with a parameter block: the shadow block, the beat
    (`+24` of the player) and Thalion's "music on" word (intro
    `Intro_h5_12148`, extro `Extro_h5_38`). The mixer calls the beat
@@ -616,21 +609,18 @@ loader starts the ST's names on an ST (chapter 3).
 | Built by | `tools/fantasy_st_build.sh`, `fantasy_st_data.py` | `tools/intro_st_build.sh`, `intro_st_program.py` | `tools/extro_st_build.sh`, `extro_st_program.py`, `extro_st_data.py` |
 | Thalion's code | `FAIRY.S` unchanged | all seven hunks, K1 and K2 as on the Falcon, its own K3 | all six hunks, K1 and K2 as on the Falcon, its own K3 |
 
-Decision E30 (*11 §7.8a*): per program both machines do the same things
-the same way, so that a reader of one understands the other. The
+Per program both machines do the same things the same way, so that a reader of one understands the other. The
 fantasy intro has the same cut on both (graphics in the machine's
 format at build time, hooks at `plot_jmptab` and the blit wait, own
 `make_magic`/`make_funkel2`); in the intro the scenes are target
 screens, with the same K3 places and names where they exist (the
-Falcon converts its start menu again since T70, the ST keeps it as a
-target). Inner loops and what the hardware forces may differ: on the ST
+Falcon converts its start menu, the ST keeps it as a target). Inner loops and what the hardware forces may differ: on the ST
 16 colours instead of 32, Timer B where the Falcon has colour banks, the
 CPU where the Falcon has a blitter. No music in intro and extro on the ST: no YM
 version of those songs is known.
 
 What the ST changes and what looks different from the Amiga is listed in
-`docs/17-deviations.md` D3, the state and the measurements in
-`docs/05c-ST.md` ("ST fairy intro", "ST intro", "ST extro").
+[chapter 13](13-deviations.md), D3.
 
 ## Files
 

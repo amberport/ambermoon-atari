@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 596" width="960" height="596" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="596" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">Deviations D1–D13: where, when, from which goal</text>
+  <text x="210" y="74" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">at build time</text>
+  <text x="580" y="74" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">at run time</text>
+  <rect x="24" y="86" width="912" height="82" rx="6" fill="#fafafa" stroke="#ddd"/>
+  <text x="36" y="110" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Library and 2D</text>
+  <rect x="210" y="94" width="350" height="28" rx="5" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="218" y="113" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D2</text>
+  <text x="254" y="113" font-size="12" fill="#333" xml:space="preserve">AM2_CPU pieces taken</text>
+  <rect x="210" y="128" width="350" height="28" rx="5" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="218" y="147" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D4</text>
+  <text x="254" y="147" font-size="12" fill="#333" xml:space="preserve">start menu texts</text>
+  <rect x="580" y="94" width="170" height="28" rx="5" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="588" y="113" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D4</text>
+  <text x="624" y="113" font-size="12" fill="#333" xml:space="preserve">our start menu</text>
+  <rect x="760" y="94" width="170" height="28" rx="5" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="768" y="113" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D11</text>
+  <text x="804" y="113" font-size="12" fill="#333" xml:space="preserve">Timer capped</text>
+  <rect x="24" y="174" width="912" height="116" rx="6" fill="#fafafa" stroke="#ddd"/>
+  <text x="36" y="198" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">3D renderer</text>
+  <rect x="580" y="182" width="170" height="28" rx="5" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="588" y="201" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D8</text>
+  <text x="624" y="201" font-size="12" fill="#333" xml:space="preserve">walls: column loop</text>
+  <rect x="760" y="182" width="170" height="28" rx="5" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="768" y="201" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D9</text>
+  <text x="804" y="201" font-size="12" fill="#333" xml:space="preserve">floor, ceiling (Falcon)</text>
+  <rect x="580" y="216" width="170" height="28" rx="5" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="588" y="235" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D10</text>
+  <text x="624" y="235" font-size="12" fill="#333" xml:space="preserve">coarse walls, a switch</text>
+  <rect x="760" y="216" width="170" height="28" rx="5" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="768" y="235" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D12</text>
+  <text x="804" y="235" font-size="12" fill="#333" xml:space="preserve">objects</text>
+  <rect x="580" y="250" width="170" height="28" rx="5" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="588" y="269" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D13</text>
+  <text x="624" y="269" font-size="12" fill="#333" xml:space="preserve">rotation, sort</text>
+  <rect x="24" y="296" width="912" height="82" rx="6" fill="#fafafa" stroke="#ddd"/>
+  <text x="36" y="320" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Files and versions</text>
+  <rect x="210" y="304" width="350" height="28" rx="5" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="218" y="323" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D5</text>
+  <text x="254" y="323" font-size="12" fill="#333" xml:space="preserve">places in Text.amb</text>
+  <rect x="210" y="338" width="350" height="28" rx="5" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="218" y="357" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D7</text>
+  <text x="254" y="357" font-size="12" fill="#333" xml:space="preserve">1.0x: Text, Objects, buttons</text>
+  <rect x="24" y="384" width="912" height="48" rx="6" fill="#fafafa" stroke="#ddd"/>
+  <text x="36" y="408" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">ST colours</text>
+  <rect x="210" y="392" width="350" height="28" rx="5" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="218" y="411" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D1</text>
+  <text x="254" y="411" font-size="12" fill="#333" xml:space="preserve">STPAL.DAT, 65 palettes</text>
+  <rect x="24" y="438" width="912" height="48" rx="6" fill="#fafafa" stroke="#ddd"/>
+  <text x="36" y="462" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Music</text>
+  <rect x="210" y="446" width="350" height="28" rx="5" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="218" y="465" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D6</text>
+  <text x="254" y="465" font-size="12" fill="#333" xml:space="preserve">YM block from the SNDH</text>
+  <rect x="580" y="446" width="170" height="28" rx="5" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="588" y="465" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D6</text>
+  <text x="624" y="465" font-size="12" fill="#333" xml:space="preserve">Big Alec's player</text>
+  <rect x="24" y="492" width="912" height="48" rx="6" fill="#fafafa" stroke="#ddd"/>
+  <text x="36" y="516" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Intro, extro, fantasy</text>
+  <rect x="210" y="500" width="350" height="28" rx="5" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="218" y="519" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D3</text>
+  <text x="254" y="519" font-size="12" fill="#333" xml:space="preserve">split, K1, K2, graphics</text>
+  <rect x="580" y="500" width="170" height="28" rx="5" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="588" y="519" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D3</text>
+  <text x="624" y="519" font-size="12" fill="#333" xml:space="preserve">K3: our routines</text>
+  <rect x="24" y="560" width="16" height="16" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="48" y="573" font-size="12" fill="#333" xml:space="preserve">goal 1: Thalion's code taken unchanged</text>
+  <rect x="322.79999999999995" y="560" width="16" height="16" rx="3" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="346.79999999999995" y="573" font-size="12" fill="#333" xml:space="preserve">goal 2: game files read at run time</text>
+  <rect x="601.8" y="560" width="16" height="16" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="625.8" y="573" font-size="12" fill="#333" xml:space="preserve">both goals</text>
+</svg>

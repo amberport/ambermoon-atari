@@ -1,5 +1,7 @@
 # 6. Graphics and colour
 
+![The raster list, the screen areas and the eight colour banks](colour-banks.svg)
+
 ## Thalion's data and our screen
 
 | | Thalion's data | Our Falcon screen |
@@ -11,9 +13,9 @@
 
 The Videl knows 1, 2, 4 or 8 planes, not 5, so the screen has 8.
 320×200 on RGB and VGA monitors. Of the desktop's mode only the time
-base is inherited (`MD_VGA`, finding 152); the rest follows from it (T77):
+base is inherited (`MD_VGA`); the rest follows from it:
 on RGB `Open_screen` sets `MD_PAL` (50 Hz), because Thalion counts VBLs
-for 50 Hz (`Realtime`, `VBLs_per_step`, `Delay`; T65); on VGA
+for 50 Hz (`Realtime`, `VBLs_per_step`, `Delay`); on VGA
 `MD_VERTFLAG`, 320×240, and `Vga_200_lines` (`FALCON.S`) narrows the
 Videl's display window by 20 lines at the top and at the bottom, so our
 200 lines stand in the middle on a black border.
@@ -38,10 +40,9 @@ colour = bank of the line + (bits of d4 from plane d5 up) + source value
 **Why while drawing:** Thalion's code computes with its data. It saves
 backgrounds with `Get_block` (`d5` = 5) and puts them back later. That
 round trip is lossless only if every routine keeps the rule: the bank is
-dropped on saving and comes back from the line on restoring (finding
-191). A graphic widened in advance would break it.
+dropped on saving and comes back from the line on restoring. A graphic widened in advance would break it.
 
-**Speed** (finding 271). Thalion redraws the 2D map in every frame,
+**Speed**. Thalion redraws the 2D map in every frame,
 about 200 tiles. `Kachel_holen` widens each tile once and afterwards
 only copies. An entry is valid only for identical source contents,
 because Thalion keeps restoring backgrounds at the same address.
@@ -55,19 +56,17 @@ for the frame and removes the HDOBs again.
 
 **The mouse pointer** is a hardware sprite on the Amiga. Here it is part
 of the picture: drawn into the back screen before every swap, and in every
-VBL moved within the shown screen (save background, draw, restore;
-finding 269). It takes the bank of its line (266). Every pixel of it writes
+VBL moved within the shown screen (save background, draw, restore). It takes the bank of its line. Every pixel of it writes
 all planes, so it is drawn whole: its 16 shift positions are made the
-first time each is needed, after a change of shape (`Zeiger_position`,
-findings 280, 282; on the ST only the mask, because its image changes per
+first time each is needed, after a change of shape (`Zeiger_position`; on the ST only the mask, because its image changes per
 line with the colour set, `POINTER_PER_LINE`), and a move composes the new
 spot's background in a free buffer and writes the screen once instead of
-copying it back and forth (`Fleck_mischen`, finding 281). While the
+copying it back and forth (`Fleck_mischen`). While the
 library loads a file or makes room in memory, it shows Thalion's disk or
-memory chip pointer, as `AM2_CPU` does (finding 279).
+memory chip pointer, as `AM2_CPU` does.
 
 **Clipping:** the block routines clip against the topmost clip area, as
-the original does (`Block_beschneiden`, finding 254); `Put_unmasked_icon`
+the original does (`Block_beschneiden`); `Put_unmasked_icon`
 does not.
 
 ## Palettes: from the copper to colour banks
@@ -95,7 +94,7 @@ colour 0                          →    register 0, in every line
 ```
 
 - **The bank depends on the place of the palette in the list**
-  (`Platzbank`, finding 264), never on what a bank holds at the moment.
+  (`Platzbank`), never on what a bank holds at the moment.
   Otherwise a pixel would change colour when a fade loads the bank anew.
 - If the top module has no raster list, the one below applies: on the
   Amiga the copper list would simply stay.
@@ -111,7 +110,7 @@ colour 0                          →    register 0, in every line
 descriptor points to one (`Raster_list_ptr`), or to none, and then the
 list of the module below applies. `R_palette <line>,<palette>` holds a
 *pointer* to the palette, so the library reads the colours when it fades,
-not when the module is pushed (finding 192). `Combat_RL` spells its
+not when the module is pushed. `Combat_RL` spells its
 second entry out by hand (`Combat_pal_ptr: dc.l Combat_pal`) so that
 `COMBAT.S` can swap that pointer. `Middle_Y` is 36: the second palette
 starts at line 37.
@@ -128,8 +127,7 @@ starts at line 37.
 | `Chared_Mod` `.RL` | `Main_pal` | – | – | colour 25 from line 62 (`Chared_Y`+13) | character editor |
 | `ShowPicTxt_RL` | `Main_pal` | `Batch` | – | colour 25, lines 1–35 | event pictures, game over |
 
-The bank follows the **place** in the list, not the palette (finding
-264): `Main_pal` in the first place always lands in bank 2, whatever
+The bank follows the **place** in the list, not the palette: `Main_pal` in the first place always lands in bank 2, whatever
 palette stands in the second place lands in bank 0.
 
 **Where the colours come from.** Every palette is 32 Amiga colour words
@@ -191,13 +189,12 @@ through XBIOS `VsetRGB` (`$00RRGGBB`). The hardware registers at
 `$FFFF9800` hold `$RRGG00BB` instead (measured, see `RASTER.S`);
 `Amiga_nach_videl` converts for direct writes.
 
-Hatari does not show palette changes inside a Falcon frame (finding
-150). For colours only the hardware is evidence.
+Hatari does not show palette changes inside a Falcon frame. For colours only the hardware is evidence.
 
 ## The ST: 32 colours on 16 registers
 
 The ST has 16 colour registers and no banks. **The picture data stays;
-the palette is reduced** (`ST_LIB.S`, `docs/12-ST-Port.md`):
+the palette is reduced** (`ST_LIB.S`):
 
 1. Per place of the raster list the library computes 16 replacement
    colours and a table colour number → register: k-means over the 31
@@ -209,26 +206,32 @@ the palette is reduced** (`ST_LIB.S`, `docs/12-ST-Port.md`):
    (`St_raster_int`), once per border and frame. Here it is "in time"
    after all; with 16 colours there is no other way. TOS's own MFP
    handlers (Timer C, keyboard) let Timer B in, so a border is never a
-   line late (E45, `St_tos_vor_an`; switch `TOS_IPL6` keeps TOS's
+   line late (`St_tos_vor_an`; switch `TOS_IPL6` keeps TOS's
    vectors).
 4. Back through `Get_block` goes through a representative: register *r*
    becomes a colour whose table entry is *r* again.
-5. Gradients stay flat (decision of 2026-10-02), except the sky of 3D
-   cities (T157): the 72 lines above the horizon are cut into `Sky_steps`
+5. Gradients stay flat, except the sky of 3D
+   cities: the 72 lines above the horizon are cut into `Sky_steps`
    steps (default 8), each a Timer B record that writes only the sky's
    register with the mean of its part of `Current_sky`. Only the sky that
    shows counts: lines hidden by Thalion's horizon picture weigh nothing.
    The sky colour keeps a register of its own in its area's palette, or
    walls in the sky lines would take it.
-6. `Drugged_FX` shifts the colours on the ST too (T156): each register
+6. `Drugged_FX` shifts the colours on the ST too: each register
    takes its representative colour's offset, drawn anew a frame and set
    at the next VBL (`Drogen_farben`).
 7. The tables come precomputed: the ST build reduces every palette of the
    game the same way and writes `STPAL.DAT`, which the engine loads once
    at start (`St_load_palettes`, `St_from_file`); hand corrections per
    machine are in `tools/st_palettes.txt`. Only a palette not in the file
-   is computed at run time (`St_bauen`, about a second on 8 MHz). This is
-   deviation D1 from goal 2 (`docs/17-deviations.md`).
+   is computed at run time (`St_bauen`, about a second on 8 MHz). A 3D
+   map entered in the dark is looked up through its bright form,
+   `Backup_pal` (colours 0–15 undimmed) with `Current_pal` 16–31
+   (`sff_hell_suchen`): it gets the file's groups like a map entered
+   at full light, and `srp_hand` dims the registers. Grouping the dimmed
+   palette instead put ceiling and floor of Grandfather's cellar into one
+   near-black register; the Amiga shows them in two browns. This is
+   deviation D1 from goal 2 ([chapter 13](13-deviations.md)).
 8. **Per palette, `tools/st_palettes.txt` can steer the build's grouping**
    (format in its head):
    - `method`: `unweighted` (as `St_bauen`, the default) or `weighted N`
@@ -263,13 +266,76 @@ bit stored as bit 3 of each nibble (`st_ste_wort`). The program detects
 the STE by the cookie `_MCH`.
 
 **The 2D map on the ST** has a tile cache of its own (`St_kachel`, 1024
-places since T158): a tile converted once through the table is copied
+places): a tile converted once through the table is copied
 afterwards, with the hit taken inline in `Unmasked_icon` and
-`Masked_icon` (T159). Underlay and overlay of a place in Thalion's map
-loop are kept as one finished tile (`st_paar`, E46): only for that loop,
+`Masked_icon`. Underlay and overlay of a place in Thalion's map
+loop are kept as one finished tile (`st_paar`): only for that loop,
 known by its return addresses, at the same place and in the same frame
 (`Frame_stamp`), with no tile rebuilt between; any other caller draws as
 before. Way back: `-DNO_TILEPAIRS=1`.
 
 **3D on the ST:** chapter 7, "On the ST" (colour copies of the 3D
 graphics, the renderer's wall forms).
+
+## Caches on the ST
+
+![The caches of the ST build](st-caches.svg)
+
+Every cache below holds converted graphics: Thalion's data (five planes,
+32 colours) turned into the ST's (four planes, 16 registers through the
+register set of a screen area), so that the same conversion does not run
+again every frame. All of them are in `ST_LIB.S` except the wall forms
+(`D3_TEX.S`) and the kept file blocks (`MEMORY.S`).
+
+| Cache | Variable (routine) | What it holds, with examples | Size | Kind |
+|---|---|---|---|---|
+| Tile cache | `st_kachel` (`St_kachel`) | a 16×16 map cell, converted from five planes to four with the register set of its line, plus its mask: Lyramion's grass; each frame of the water animation as an entry of its own; a tree as an overlay. Found by source address; valid only under the `Data_change_count` it was built with | 192 KB, 1024 places | fixed |
+| Tile pairs | `st_paare` (`st_paar`) | one finished cell: underlay and overlay of a place in Thalion's map loop, mixed: grass with a tree, a path with a fence | 34 KB, 256 places | fixed |
+| Memo list | `st_merk` (`St_block`) | one converted row of 16 points (five source words, four screen words): rows of a window frame, of the status bar, of a text window's background | 32 KB, 1024 places | fixed |
+| Central cache | `st_cpool`, `cc_stuecke`, directory `st_cdir` (`St_block_cache`, `St_cache_take`) | large converted blocks and finished zoom rows: the combat background (320×96, 35 KB); each zoom step of a monster (about 18 KB for the desert lizards); monster animation frames; the layout picture at a map change (46 KB, rarely found again) | 256 KB fixed, plus up to 8 pieces of 64 KB | base fixed, pieces from TOS |
+| Colour copies | `sab_tab`, `sab_block` (`St_abschrift_bild`, `St_abschrift_zeiger`) | a coloured copy of each 3D graphic Thalion claims, in the current map's register set, indexed by Thalion's handle: Spannenberg's half-timbered wall, a barrel, a lamp | per map, up to 4 pieces | from TOS |
+| Parks | `sab_parks` (`sab_parken`, `sab_park_nehmen`, `sab_aus_park`) | the copies of a map left, indexed by file entry (or checksums) and register set: Spannenberg's walls while the party is in the tavern | up to 6 maps | from TOS |
+| Wall forms | `tex_form`, `tex_all` (`D3_TEX.S`) | a wall in the renderer's own format: four quarters and two halves, coloured, for drawing columns fast (chapter 7). Made one per frame while the view stands | 30 KB each, up to 64 | from TOS, TT-RAM first |
+| Kept file blocks | `memtab` (`Mem_halten`, `MEMORY.S`) | freed, unpacked file entries in Thalion's format, as `AM2_CPU` keeps them: Spannenberg's map data and wall graphics after the party enters a house; a monster graphic after a combat | no limit of their own | from TOS |
+| Palettes | `st_cache`, `stp_puffer` (`St_bauen`, `St_from_file`) | register sets of 16 built from Thalion's 32-colour palettes, with their conversion tables: Lyramion by day, the same palette at dusk, the combat palette | 8 sets; a buffer of about 20 KB for `STPAL.DAT` (112 entries; 1.07 has 65) | fixed |
+| Pointer images | `st_zg_vbilder` (`Zeiger_vbild`) | the mouse pointer per screen area (register set), preshifted for 16 positions: the sword over the map and over the portrait bar | 12 KB | fixed |
+
+**Fixed caches** are the ones used every frame: the 2D map, windows,
+pointer, palettes. Their sizes are measured: with 1024 tile places the
+2D map standing has no miss (340 misses in 300 VBL with 512), and
+walking draws as many frames with 1024 as with 2048. A tile table that
+grows from TOS by use cost about 50 VBL once while walking and did not
+fit on 2 MB. The central cache's base is fixed so that a combat
+background with its zoom always fits.
+
+**Caches taken from TOS** all follow one rule: the largest free block of
+ST-RAM stays at least `MEM_RESERVE` (576 KB on the ST, `vorspann.i`),
+because Thalion's memory requests have no way to fail. Below it the
+oldest revisit item goes first, by one clock (`mem_uhr`): a kept file
+block or a park (`Mem_alt_weg`); revisit items never push out the
+central cache. When a request still fails after every revisit item has
+gone, `MEM_FULL_HOOK` (`St_speicher_abgeben`) gives back one working
+cache's memory a call: the last piece of the central cache, then the last
+wall form made. The central cache grows by use: it takes a piece only
+when it would push out a block that was found again (`CE_HIT`).
+
+**Parks.** The copies of a map live in up to four pieces from TOS, laid
+out together when the map's first 3D frame starts (`sab_verteilen`).
+`sab_tab` indexes them by Thalion's handle, and handles are given out
+again for the next map. When Thalion frees a block that has a copy
+(`St_abschrift_weg`, through `MEM_FREE_HOOK`), all copies of the map end
+at once: the pieces move to a park slot without copying (`sab_parken`),
+and the park indexes each copy by the file entry it came from (`MEM_KEY`)
+or, without one, by checksums, plus the register set it was coloured
+with. On a return a park of the same set that holds copies of the picture
+becomes the copies again, its pieces as they are (`sab_park_nehmen`):
+nothing is copied, the park slot is free again, and the map is never in
+memory twice. Copies the park lacks (what was not in view last time) get
+a piece of their own and are coloured on first use. Only a park that
+lacks something and already has all four pieces is not taken; then the
+new copies are laid out in one block and filled from the park
+(`sab_aus_park`).
+
+**Wall forms** stay while their file block is kept for a way back and go
+with it (chapter 7), so on a return to a 3D map its walls are drawn from
+their forms at once.

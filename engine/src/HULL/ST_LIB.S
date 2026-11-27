@@ -756,6 +756,9 @@ szf_out:
 ; Tempo (2D plan, 2026-10-21): the row set is read straight from st_zsatz
 ; and the register only worked out again when the set differs from the row
 ; above; before, every row called St_zeilensatz_schnell.
+;
+; With a blitter (St_blitter) and all rows on the screen the rows go to
+; St_blit_box instead (2026-11-27, T165): one run per row set, four blits.
 ; ***************************************************************************
 Box_fuellen:
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -797,6 +800,21 @@ sbf_lang:
 	move.w	d2,d0
 	swap	d2
 	move.w	d0,d2
+	IFND	NO_BLITFILL
+	; ---- the blitter (05c a6, T165): St_blit_box, when there is one
+	; and all rows are on the screen; NO_BLITFILL is the way back ----
+	tst.b	St_blitter
+	beq.b	sbf_cpu
+	move.w	a2,d0
+	bmi.b	sbf_cpu
+	add.w	d3,d0
+	cmp.w	#ST_ZEILEN,d0
+	bcc.b	sbf_cpu
+	jsr	St_blit_box		; at the end of the file
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+sbf_cpu:
+	ENDC
 	move.w	#-1,a4			; Register der letzten Zeile: keins
 	sub.l	a6,a6			; Satz der letzten Zeile: keiner
 	move.w	a2,d0			; a5 = st_zsatz der ersten Zeile, geklemmt
@@ -2257,9 +2275,8 @@ csw_nix:
 ; St_speicher_abgeben -- MEM_FULL_HOOK (vorspann.i): Speicher_holen got no
 ; memory, after every revisit item went back, kept blocks and parks
 ; (Mem_alt_weg, E44).  Gives back one working cache's memory a call: the
-; last piece of the central cache, then (TEX_ST, E33) one of the 3D renderer's wall forms
-; (D3_tex_give: the last form made; never
-; inside a frame).  The cache before the forms: it grows again by itself,
+; last piece of the central cache, then one of the 3D renderer's wall forms
+; (E33, D3_tex_give: the last form made; never inside a frame).  The cache before the forms: it grows again by itself,
 ; while a form given back is not made again before the map's lists change.
 ; Never the copies of the running 3D map, never the BSS.
 ;   IN : d2.l = the length asked for (not used: what one piece gives back is
@@ -2274,11 +2291,9 @@ St_speicher_abgeben:
 	addq.l	#1,cc_abgaben
 	ENDC
 	bsr	cc_stueck_weg		; d0 = 1: a piece went
-	IFD	TEX_ST
 	bne.b	ssa_aus
 	move.l	4(sp),d2		; the length asked for
 	jsr	D3_tex_give		; E33: one form of the renderer, d0 = 0: none
-	ENDC
 ssa_aus:
 	movem.l	(sp)+,d1-d7/a0-a6
 	rts
@@ -2755,6 +2770,7 @@ KA_VERS		= 10			; .w
 KA_EBENEN	= 12			; .w
 KA_LADE		= 14			; .w Data_change_count beim Bau
 KA_STAMP	= 16			; .l build number of the slot, never 0 (st_paar)
+KA_MIX		= 20			; .w rows neither opaque nor transparent (ST_BLIT)
 KA_BILD		= 32			; 16 Zeilen zu vier Worten
 KA_MASKE	= KA_BILD+16*8		; 16 Worte
 KA_GR		= KA_MASKE+16*2		; 192 Byte
@@ -2798,7 +2814,11 @@ ska_neu:
 	addq.l	#1,st_ka_marke
 	move.l	st_ka_marke,KA_STAMP(a4)
 	IFND	NO_TILEPAIRS
-	clr.l	st_tp_ziel		; the underlay's slot may be this one
+	tst.b	st_tp_offen		; the underlay's slot may be this one:
+	beq.b	ska_frei		; one held back goes to the screen first
+	bsr	st_tp_nachholen
+ska_frei:
+	clr.l	st_tp_ziel
 	ENDC
 	; ---- umsetzen: sechzehn Zeilen, ein Block ----
 	move.l	a0,a3
@@ -2817,6 +2837,9 @@ ska_zeile:
 	lea	KA_BILD(a4),a1
 	lea	KA_MASKE(a4),a3
 	moveq	#16-1,d7
+	IFD	ST_BLIT
+	moveq	#0,d6			; mixed rows (st_maskiert_16)
+	ENDC
 ska_maske:
 	movem.w	(a1)+,d0-d3
 	or.w	d1,d0
@@ -2824,7 +2847,17 @@ ska_maske:
 	or.w	d3,d0
 	not.w	d0
 	move.w	d0,(a3)+
+	IFD	ST_BLIT
+	beq.b	skm_rein		; opaque
+	cmp.w	#-1,d0
+	beq.b	skm_rein		; transparent
+	addq.w	#1,d6
+skm_rein:
+	ENDC
 	dbf	d7,ska_maske
+	IFD	ST_BLIT
+	move.w	d6,KA_MIX(a4)
+	ENDC
 	lea	KA_BILD(a4),a3
 	movem.l	(sp)+,d0-d7/a0-a2/a4
 	move.l	(sp)+,d0
@@ -3106,29 +3139,27 @@ sgb_out:
 ; first row inline (ST_KACHEL_FAST, as St_zeilensatz_schnell), and the
 ; pair of underlay and overlay (st_paar, the switch NO_TILEPAIRS) when
 ; Thalion's map loop draws this overlay right onto the underlay it has
-; just drawn (Unmasked_icon).
+; just drawn (Unmasked_icon).  Since 2026-11-26 the row's place comes from
+; st_zofs instead of a mulu, and an underlay Unmasked_icon held back for
+; this overlay is drawn first when the pair is not taken (st_tp_offen).
 ; ***************************************************************************
 Masked_icon:
 	movem.l	d0-d2/d4/d6-d7/a0-a4,-(sp)
 	ST_ZP_FAST d2
 	move.l	a0,a3			; Quelle
 	move.l	Work_screen,a4
-	move.w	d1,d2
-	mulu.w	#SCRROW,d2
-	add.l	d2,a4
 	and.w	#$FFF0,d0
 	lsr.w	#1,d0			; x/16 * TROW
-	add.w	d0,a4			; a4 = Ziel
+	add.w	d0,a4
 	move.w	d1,d0			; S2: der Satz der ersten Zeile, as
-	bpl.b	smk_nneg		; St_zeilensatz_schnell
-	moveq	#0,d0
-smk_nneg:
+	bmi	smk_aussen		; St_zeilensatz_schnell
 	cmp.w	#ST_ZEILEN,d0
-	bcs.b	smk_drin
-	move.w	#ST_ZEILEN-1,d0
+	bcc	smk_aussen
+	add.w	d0,d0
+	add.w	d0,d0
+	lea	st_zofs,a2
+	add.l	0(a2,d0.w),a4		; a4 = Ziel (the row from st_zofs)
 smk_drin:
-	add.w	d0,d0
-	add.w	d0,d0
 	lea	st_zsatz,a2
 	move.l	0(a2,d0.w),a2
 	lea	ST_TAB2(a2),a2
@@ -3151,11 +3182,24 @@ smk_drin:
 	jsr	st_paar
 	bra.b	smk_out
 smk_einzeln:
+	tst.b	st_tp_offen		; an underlay held back must come first
+	beq.b	smk_mischen
+	jsr	st_tp_nachholen
+smk_mischen:
 	ENDC
 	jsr	st_maskiert_16
 smk_out:
 	movem.l	(sp)+,d0-d2/d4/d6-d7/a0-a4
 	rts
+smk_aussen:				; first row outside the picture: the place
+	move.w	d1,d2			; by mulu, the set of the nearest row
+	mulu.w	#SCRROW,d2
+	add.l	d2,a4
+	moveq	#0,d0
+	tst.w	d1
+	bmi	smk_drin
+	move.w	#(ST_ZEILEN-1)*4,d0
+	bra	smk_drin
 
 ; ***************************************************************************
 ; Unmasked_icon -- Put_unmasked_icon of the ST (2D plan step 1, docs/05c),
@@ -3174,8 +3218,26 @@ smk_out:
 ; Since 2026-11-20 the tile hit is inline (ST_KACHEL_FAST) and the row's
 ; address comes from st_zofs.  Called from Thalion's map loop, it also
 ; leaves the tile for the overlay that may follow (st_tp_ziel, st_paar).
+;
+; **Held back (2026-11-26):** when the overlay does follow, st_paar writes
+; all sixteen rows of the place, so the underlay's own copy was written
+; for nothing (half the places of a frame, about 37 k cycles).  Behind the
+; call Thalion's loop tests the overlay word of the place (a2) and its
+; status bits (a5, Overlay_in_sky_bit); st_tp_suchen checks those words in
+; Thalion's code and takes the bit.  The same test here, on Thalion's
+; registers as they reach this entry: if the overlay follows, the copy
+; waits (st_tp_offen).  It goes to the screen in st_tp_nachholen whenever
+; the pair is not drawn: Masked_icon without the pair, a tile slot rebuilt
+; (St_kachel), the next Unmasked_icon.  Between the two calls Thalion runs
+; only Get_icon_frame_address, which draws nothing.
 ; ***************************************************************************
 Unmasked_icon:
+	IFND	NO_TILEPAIRS
+	tst.b	st_tp_offen		; an underlay held back (none expected)
+	beq.b	sui_los
+	jsr	st_tp_nachholen
+sui_los:
+	ENDC
 	cmp.w	#ST_ZEILEN-16,d1
 	bhi	sui_allgemein		; auch negativ
 	cmp.w	#SCRW-1,d0
@@ -3207,24 +3269,35 @@ Unmasked_icon:
 	lsr.w	#1,d0			; x/16 * TROW
 	add.w	d0,a1
 	ST_KACHEL_FAST d1		; a3 = sechzehn Zeilen zu vier Worten
+	IFND	NO_TILEPAIRS
+	move.l	7*4+12(sp),d1		; behind the movem: Thalion's loop?
+	cmp.l	st_tp_ru,d1		; (st_tp_suchen, from szp_lang)
+	bne.b	sui_kein_paar
+	move.l	a1,st_tp_ziel
+	move.l	a3,st_tp_bild		; the tile's rows
+	move.w	Frame_stamp,st_tp_fs
+	move.w	st_tp_bit,d2		; Thalion's test that follows, with
+	bmi.b	sui_kopie		; Thalion's registers (st_tp_suchen)
+	move.l	5*4(sp),a2		; a2: this place's overlay word
+	move.w	(a2),d1
+	beq.b	sui_kopie		; no overlay
+	lsl.w	#3,d1
+	move.l	-8+2(a5,d1.w),d1	; a5: the icon data, its status bits
+	btst	d2,d1
+	bne.b	sui_kopie		; in the sky: drawn later, not here
+	st	st_tp_offen		; the overlay comes next: st_paar draws both
+	movem.l	(sp)+,d0-d2/d4/a1-a3
+	rts
+sui_kein_paar:
+	clr.l	st_tp_ziel
+sui_kopie:
+	ENDC
 ZN	SET	0
 	REPT	16
 	move.l	(a3)+,ZN*SCRROW(a1)
 	move.l	(a3)+,ZN*SCRROW+4(a1)
 ZN	SET	ZN+1
 	ENDR
-	IFND	NO_TILEPAIRS
-	move.l	7*4+12(sp),d1		; behind the movem: Thalion's loop?
-	cmp.l	st_tp_ru,d1		; (st_tp_suchen, from szp_lang)
-	bne.b	sui_kein_paar
-	move.l	a1,st_tp_ziel
-	move.l	a3,st_tp_bild		; behind the tile's rows
-	move.w	Frame_stamp,st_tp_fs
-	movem.l	(sp)+,d0-d2/d4/a1-a3
-	rts
-sui_kein_paar:
-	clr.l	st_tp_ziel
-	ENDC
 	movem.l	(sp)+,d0-d2/d4/a1-a3
 	rts
 sui_zurueck:
@@ -5347,12 +5420,10 @@ saz_kopie:
 	lea	sab_ok,a1
 	tst.b	0(a1,d1.w)
 	bne.b	saz_da
-	IFD	TEX_ST
 	move.l	d1,d0			; E33: a block the renderer draws from its
 	jsr	D3_tex_owns		; own form needs no copy; Thalion's block
 	tst.l	d0			; goes out uncoloured.  Not kept in sab_ok:
 	bne.b	saz_original		; the answer can change between frames
-	ENDC
 	bsr	sab_eins_faerben	; first use with this set (Z: no copy)
 	beq.b	saz_original
 saz_da:	add.w	d1,d1
@@ -5486,17 +5557,13 @@ sbb_gefaerbt:
 	bsr	sab_ein_langwort
 	move.l	d0,Floor_colour
 	st	sab_aktiv
-	IFD	TEX_ST
 	lea	ST_TAB(a2),a0		; the renderer's forms in this set's colours
 	bra.b	sbb_tex
-	ENDC
 sbb_aus:
-	IFD	TEX_ST
 	sub.l	a0,a0			; way 3: the colour numbers themselves
 sbb_tex:
 	move.l	#TEX_RESERVE,d1		; what the forms must leave free
 	jsr	D3_tex_frame		; E33 (D3_TEX.S): all registers stay
-	ENDC
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
@@ -6568,7 +6635,10 @@ ST_PAAR_GR	= 8+128			; two stamps, sixteen rows of four words
 st_tp_ru:	ds.l	1		; st_tp_suchen: 0 not yet, -1 none
 st_tp_rm:	ds.l	1
 st_tp_ziel:	ds.l	1		; the underlay's place on the screen, 0 none
-st_tp_bild:	ds.l	1		; behind its tile's rows
+st_tp_bild:	ds.l	1		; its tile's rows (KA_BILD)
+st_tp_bit:	ds.w	1		; st_tp_suchen: Thalion's sky bit, -1 none
+st_tp_offen:	ds.b	1		; set: that underlay is not on the screen yet
+	even
 st_paare:	ds.b	ST_PAAR_N*ST_PAAR_GR ; 34 KB, st_paar
 st_tp_fs:	ds.w	1		; Frame_stamp then
 st_paar_lru:	ds.b	ST_PAAR_N/2	; per set: the place to build next
@@ -7016,6 +7086,13 @@ smn\@:
 	ENDM
 
 st_maskiert_16:
+	IFD	ST_BLIT
+	tst.b	St_blitter
+	beq.b	smi_cpu
+	cmp.w	#ST_BLIT_MIN,KA_MIX-KA_BILD(a3)
+	bcc	smi_blit
+smi_cpu:
+	ENDC
 	lea	KA_MASKE-KA_BILD(a3),a1
 ZN	SET	0
 	REPT	16
@@ -7024,6 +7101,159 @@ ZN	SET	ZN+1
 	ENDR
 	lea	16*SCRROW(a4),a4
 	rts
+
+; ***************************************************************************
+; The STE's blitter (05c a6, T165, passed 2026-11-27), only with
+; St_blitter (STE, Mega ST, Mega STE, not PLAIN_ST); the picture is the
+; CPU path's, to the pixel.  It runs without HOG and is restarted at once
+; (BLIT_GO), so the CPU takes interrupts (Timer B, VBL) between the
+; bursts.  On the ST the blitter takes the CPU's bus slots, so copies
+; gain nothing; it pays where the CPU masks.  Measured in Hatari (2D
+; map): the fill (St_blit_box) about 25 k cycles a frame less; the masked
+; tiles (smi_blit) 1 to 4 k, since most overlays go through st_paar,
+; which only copies: that part stays a measuring build (ST_BLIT).
+; ***************************************************************************
+BLT		= $FF8A00
+BL_SXI		= $20			; .w source X increment
+BL_SYI		= $22			; .w source Y increment
+BL_SAD		= $24			; .l source address
+BL_EM1		= $28			; .w end masks 1, 2, 3
+BL_EM2		= $2A
+BL_EM3		= $2C
+BL_DXI		= $2E			; .w destination X increment
+BL_DYI		= $30			; .w destination Y increment
+BL_DAD		= $32			; .l destination address
+BL_XC		= $36			; .w words per line
+BL_YC		= $38			; .w lines
+BL_HOP		= $3A			; .b halftone op (OP at $3B)
+BL_OP		= $3B			; .b logic op
+BL_LN		= $3C			; .b busy, hog, smudge, halftone line
+BL_SKEW		= $3D			; .b FXSR, NFSR, skew
+	IFND	ST_BLIT_MIN
+ST_BLIT_MIN	= 10			; mixed rows from which a tile is blitted
+	ENDC
+BLIT_GO	MACRO
+	move.b	#$80,BL_LN(\1)		; busy, no HOG, halftone line 0
+bgo\@:	bset.b	#7,BL_LN(\1)		; restart while busy
+	nop
+	bne.b	bgo\@
+	ENDM
+
+	IFD	ST_BLIT
+; smi_blit -- st_maskiert_16 by the blitter: the tile's 16 mask words
+; (1 = transparent) into the halftone RAM, one per row; first the screen
+; AND the mask (HOP 1, OP 1), then the tile ORed onto it (HOP 2, OP 7).
+; The tile is 0 where the mask is 1 (St_kachel), so this is the CPU's
+; (screen AND mask) OR tile.  Changes d0, a1 (st_maskiert_16: d0, d6, d7,
+; a1, a3).  Taken from ST_BLIT_MIN mixed rows on (KA_MIX): a blit costs
+; the same for every row, the CPU copies opaque rows and skips
+; transparent ones.
+smi_blit:
+	lea	BLT,a1
+ZN	SET	0
+	REPT	8
+	move.l	KA_MASKE-KA_BILD+ZN(a3),ZN(a1)
+ZN	SET	ZN+4
+	ENDR
+	moveq	#-1,d0
+	move.l	d0,BL_EM1(a1)		; end masks 1 and 2
+	move.w	d0,BL_EM3(a1)
+	move.w	#2,BL_DXI(a1)
+	move.w	#SCRROW-6,BL_DYI(a1)	; four plane words a row
+	move.l	a4,BL_DAD(a1)
+	move.w	#4,BL_XC(a1)
+	move.w	#16,BL_YC(a1)
+	clr.b	BL_SKEW(a1)
+	move.w	#$0101,BL_HOP(a1)	; halftone AND screen
+	BLIT_GO	a1
+	move.l	#$00020002,BL_SXI(a1)
+	move.l	a3,BL_SAD(a1)
+	move.l	a4,BL_DAD(a1)
+	move.w	#16,BL_YC(a1)
+	move.w	#$0207,BL_HOP(a1)	; tile OR screen
+	BLIT_GO	a1
+	lea	16*SCRROW(a4),a4
+	rts
+	ENDC				; ST_BLIT
+
+	IFND	NO_BLITFILL
+; St_blit_box -- Box_fuellen's rows by the blitter, called from
+; Box_fuellen behind its masks.  All registers are preserved.
+;   IN : a1 = first row's block, d6.w = left mask (1 = set), d2.w =
+;        right mask (0 = none), d7.w = full blocks between, d3.w = rows - 1,
+;        a2.w = first row (all rows on the screen), a3.w = colour
+; Rows of one set (st_zsatz) are one run; per run the register as in
+; Box_fuellen and four blits, one per plane (HOP 0, OP 0 or 15).
+St_blit_box:
+	movem.l	d0-d7/a0-a6,-(sp)
+	lea	BLT,a0
+	move.w	d7,d0
+	addq.w	#1,d0			; the left block and the full ones
+	moveq	#-1,d1			; end mask 3
+	tst.l	d2
+	beq.b	sbb_kein_r
+	addq.w	#1,d0
+	move.w	d2,d1
+sbb_kein_r:
+	move.w	d6,BL_EM1(a0)		; one block: d6 holds both edges
+	move.w	#-1,BL_EM2(a0)
+	move.w	d1,BL_EM3(a0)
+	move.w	d0,BL_XC(a0)
+	move.w	#8,BL_DXI(a0)
+	subq.w	#1,d0
+	lsl.w	#3,d0
+	neg.w	d0
+	add.w	#SCRROW,d0
+	move.w	d0,BL_DYI(a0)		; SCRROW - 8 * (blocks - 1)
+	clr.b	BL_SKEW(a0)
+	clr.b	BL_HOP(a0)		; all ones, no source
+	move.w	a2,d0
+	add.w	d0,d0
+	add.w	d0,d0
+	lea	st_zsatz,a5
+	add.w	d0,a5
+sbb_lauf:
+	move.l	(a5)+,a6		; the run's set, its first row taken
+	move.w	d3,d5			; d3 = rows not taken - 1
+	subq.w	#1,d3
+	bmi.b	sbb_ziehen
+sbb_mehr:
+	cmpa.l	(a5)+,a6
+	dbne	d3,sbb_mehr
+	beq.b	sbb_ziehen		; all rows taken
+	subq.l	#4,a5			; that row starts the next run
+sbb_ziehen:
+	sub.w	d3,d5			; the run's rows
+	move.w	a3,d1			; the register, as in Box_fuellen
+	beq.b	sbb_reg
+	cmp.w	#1<<Data_depth,d1
+	bcs.b	sbb_tab
+	and.w	#15,d1
+	bra.b	sbb_reg
+sbb_tab:
+	move.b	ST_TAB(a6,d1.w),d1	; d1 < 32: the upper byte is 0
+sbb_reg:
+	move.l	a1,d4
+	moveq	#4-1,d7
+sbb_ebene:
+	move.l	d4,BL_DAD(a0)
+	move.w	d5,BL_YC(a0)
+	moveq	#0,d0			; plane bit 0: all zero
+	lsr.b	#1,d1
+	bcc.b	sbb_op
+	moveq	#15,d0			; 1: all one
+sbb_op:
+	move.b	d0,BL_OP(a0)
+	BLIT_GO	a0
+	addq.l	#2,d4
+	dbf	d7,sbb_ebene
+	mulu.w	#SCRROW,d5
+	add.l	d5,a1
+	tst.w	d3
+	bpl.b	sbb_lauf
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+	ENDC				; NO_BLITFILL
 
 	IFND	NO_TILEPAIRS
 ; ***************************************************************************
@@ -7061,8 +7291,8 @@ ZN	SET	ZN+1
 ; frame anew from collisions.
 ; ***************************************************************************
 st_paar:
-	move.l	st_tp_bild,a1
-	lea	-16*8(a1),a1		; the underlay's rows
+	sf	st_tp_offen		; the pair covers an underlay held back
+	move.l	st_tp_bild,a1		; the underlay's rows
 	move.l	KA_STAMP-KA_BILD(a1),d0
 	move.l	KA_STAMP-KA_BILD(a3),d1
 	move.w	d1,d2
@@ -7144,10 +7374,11 @@ st_tp_suchen:
 	moveq	#-1,d0
 	move.l	d0,st_tp_ru
 	move.l	d0,st_tp_rm
+	move.w	d0,st_tp_bit
 	cmp.l	#$48E70480,Display_2D_underlay
-	bne.b	stps_out
+	bne	stps_out
 	cmp.l	#$48E70480,Display_2D_overlay
-	bne.b	stps_out
+	bne	stps_out
 	lea	Display_2D_map,a0
 	move.w	#1024/2-1,d0
 	move.l	#Display_2D_underlay,d2
@@ -7157,7 +7388,7 @@ stps_u:
 	beq.b	stps_u_da
 	addq.l	#2,a0
 	dbf	d0,stps_u
-	bra.b	stps_out
+	bra	stps_out
 stps_u_da:
 	move.l	a1,st_tp_ru		; for now; -1 again if no overlay
 	move.l	a1,a0
@@ -7171,9 +7402,29 @@ stps_o:
 	dbf	d0,stps_o
 	moveq	#-1,d0
 	move.l	d0,st_tp_ru
-	bra.b	stps_out
+	bra	stps_out
 stps_o_da:
 	move.l	a1,st_tp_rm
+	; Thalion's test between the two calls, word for word (Display_2D_map):
+	; move.w (a2),d2 / beq.s / move.w d2,d3 / lsl.w #3,d3 /
+	; move.l -8+2(a5,d3.w),d3 / btst #bit,d3 / bne.s, then the call.
+	; Only then Unmasked_icon holds an underlay back (st_tp_bit).
+	move.l	st_tp_ru,a1
+	lea	18(a1),a1
+	cmpa.l	a1,a0			; the call right behind the test?
+	bne	stps_out
+	lea	stps_test,a1
+	move.l	st_tp_ru,a0
+	moveq	#9-1,d0
+stps_t:	move.w	(a0)+,d1
+	and.w	(a1)+,d1		; the mask: bne.s/beq.s distances, the bit
+	cmp.w	(a1)+,d1
+	bne	stps_out
+	dbf	d0,stps_t
+	move.w	-4(a0),d1		; btst's bit number
+	cmp.w	#31,d1
+	bhi	stps_out
+	move.w	d1,st_tp_bit
 stps_out:
 	movem.l	(sp)+,d0-d2/a0-a1
 	rts
@@ -7209,6 +7460,26 @@ sr_d16:
 	rts
 sr_kein:
 	moveq	#0,d1
+	rts
+; Thalion's words behind "jsr Display_2D_underlay", as mask and value.
+stps_test:
+	dc.w	$FFFF,$3412		; move.w (a2),d2
+	dc.w	$FF00,$6700		; beq.s
+	dc.w	$FFFF,$3602		; move.w d2,d3
+	dc.w	$FFFF,$E74B		; lsl.w #3,d3
+	dc.w	$FFFF,$2635,$FFFF,$30FA	; move.l -8+2(a5,d3.w),d3
+	dc.w	$FFFF,$0803,$0000,$0000	; btst #bit,d3 (the bit: below)
+	dc.w	$FF00,$6600		; bne.s
+
+; st_tp_nachholen -- the underlay held back (st_tp_offen) to the screen:
+; its tile at its place.  All registers are preserved.
+st_tp_nachholen:
+	movem.l	a3-a4,-(sp)
+	sf	st_tp_offen
+	move.l	st_tp_bild,a3
+	move.l	st_tp_ziel,a4
+	bsr	spa_setzen
+	movem.l	(sp)+,a3-a4
 	rts
 	ENDC				; NO_TILEPAIRS
 

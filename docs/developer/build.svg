@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" width="960" height="620" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="620" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">tools/build_all.sh: from Thalion's files to ATARI/</text>
+  <text x="24" y="74" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">read, never stored in the repository</text>
+  <rect x="24" y="84" width="216" height="64" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="36" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Thalion's source</text>
+  <text x="36" y="121" font-size="12" fill="#333" xml:space="preserve">AMBER_URCODE</text>
+  <rect x="256" y="84" width="216" height="64" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="268" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">game files</text>
+  <text x="268" y="121" font-size="12" fill="#333" xml:space="preserve">AMBER_DATEN: folder,</text>
+  <text x="268" y="138" font-size="12" fill="#333" xml:space="preserve">zip, ADF, DMS, IPF</text>
+  <rect x="488" y="84" width="216" height="64" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="500" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">AM2_CPU</text>
+  <text x="500" y="121" font-size="12" fill="#333" xml:space="preserve">inside the game files</text>
+  <rect x="720" y="84" width="216" height="64" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="732" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">YM SNDH</text>
+  <text x="732" y="121" font-size="12" fill="#333" xml:space="preserve">AMBER_YMSNDH, optional</text>
+  <path d="M480,148 L480,170" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="172" width="912" height="50" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="36" y="192" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">build_common.sh, sourced: tool paths, fetch the source and vasm/vlink if missing, find and unpack the game files; 1.0x: thalion_prepare.py</text>
+  <path d="M480,222 L480,244" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="246" width="216" height="74" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="36" y="266" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">1 · Sources and switches</text>
+  <text x="36" y="283" font-size="12" fill="#333" xml:space="preserve">what comes from where;</text>
+  <text x="36" y="300" font-size="12" fill="#333" xml:space="preserve">stops if a source is missing</text>
+  <rect x="256" y="246" width="216" height="74" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="268" y="266" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">2 · Library data</text>
+  <text x="268" y="283" font-size="12" fill="#333" xml:space="preserve">am2cpu_extract.py, ..._code.py,</text>
+  <text x="268" y="300" font-size="12" fill="#333" xml:space="preserve">text_labels.py, intro_auszug.py</text>
+  <rect x="488" y="246" width="216" height="74" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="500" y="266" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">3 · Constants</text>
+  <text x="500" y="283" font-size="12" fill="#333" xml:space="preserve">ambchest.py: our constants</text>
+  <text x="500" y="300" font-size="12" fill="#333" xml:space="preserve">against Thalion's source</text>
+  <rect x="720" y="246" width="216" height="74" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="732" y="266" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">4 · YM music</text>
+  <text x="732" y="283" font-size="12" fill="#333" xml:space="preserve">ym_extract.py →</text>
+  <text x="732" y="300" font-size="12" fill="#333" xml:space="preserve">MUSIK_YM.BIN</text>
+  <path d="M240,283 L254,283" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M472,283 L486,283" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M704,283 L718,283" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M240,320 L240,346" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M712,320 L712,346" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="348" width="440" height="170" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="36" y="368" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Falcon · build_falcon.sh</text>
+  <text x="36" y="386" font-size="12" fill="#333" xml:space="preserve">build_engine.sh: the DSP mixer (a56 or musik_dsp.dsp),</text>
+  <text x="36" y="403" font-size="12" fill="#333" xml:space="preserve">einheiten_verbinden.py (export lists),</text>
+  <text x="36" y="420" font-size="12" fill="#333" xml:space="preserve">vasm -m68030 -esc -align engine.s and spiel.s,</text>
+  <text x="36" y="437" font-size="12" fill="#333" xml:space="preserve">vlink -b ataritos → ENGINE.TOS;</text>
+  <text x="36" y="454" font-size="12" fill="#333" xml:space="preserve">68000 cross-check; fantasy intro, intro, extro</text>
+  <text x="36" y="471" font-size="12" fill="#333" xml:space="preserve">(amiga_programm.py: K1, K2, K3), loader,</text>
+  <text x="36" y="488" font-size="12" fill="#333" xml:space="preserve">source checks, appendices → build/doku/</text>
+  <rect x="496" y="348" width="440" height="170" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="508" y="368" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">ST · build_st.sh</text>
+  <text x="508" y="386" font-size="12" fill="#333" xml:space="preserve">the same sources, VASM_CPU=68000, -DZIEL_ST=1,</text>
+  <text x="508" y="403" font-size="12" fill="#333" xml:space="preserve">no DSP mixer → ENGINEST.TOS;</text>
+  <text x="508" y="420" font-size="12" fill="#333" xml:space="preserve">st_palettes.py build → STPAL.DAT (D1),</text>
+  <text x="508" y="437" font-size="12" fill="#333" xml:space="preserve">the palette editor's page;</text>
+  <text x="508" y="454" font-size="12" fill="#333" xml:space="preserve">FANTSYST.TOS, INTROST.TOS, EXTROST.TOS,</text>
+  <text x="508" y="471" font-size="12" fill="#333" xml:space="preserve">the loader</text>
+  <path d="M244,518 L244,544" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M716,518 L716,544" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="546" width="912" height="52" rx="6" fill="#ececec" stroke="#666666"/>
+  <text x="36" y="566" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">ATARI/ · AMBER.TOS on top, AMBFILES/ with both machines' programs, the game files under 8.3 names, SAVE.00–SAVE.10, BUILD.TXT</text>
+  <text x="36" y="582" font-size="12" fill="#333" xml:space="preserve">*.INF and the other machine's last delivery stay; everything else is replaced</text>
+</svg>

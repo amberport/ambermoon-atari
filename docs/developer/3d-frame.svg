@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="600" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">One 3D frame: Thalion decides what, our renderer draws</text>
+  <text x="24" y="74" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Thalion's MAP/3D_MAP.S, unchanged</text>
+  <text x="500" y="74" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">what draws it</text>
+  <rect x="24" y="86" width="410" height="34" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="106" font-size="12" fill="#333" xml:space="preserve">M3_DisUpd: Draw_floor, Draw_ceiling (68020 path)</text>
+  <path d="M434,103 L494,103" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="496" y="86" width="440" height="34" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="508" y="106" font-size="12" fill="#333" xml:space="preserve">ours (D9): wait in a slot until the walls are known</text>
+  <rect x="24" y="128" width="410" height="34" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="148" font-size="12" fill="#333" xml:space="preserve">Draw_horizon, if the map has one</text>
+  <path d="M434,145 L494,145" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="496" y="128" width="440" height="34" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="508" y="148" font-size="12" fill="#333" xml:space="preserve">Insert_horizon, Thalion's from AM2_CPU</text>
+  <rect x="24" y="170" width="410" height="34" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="190" font-size="12" fill="#333" xml:space="preserve">Draw_dungeon: Rotate_points → rotate_y</text>
+  <path d="M434,187 L494,187" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="496" y="170" width="440" height="34" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="508" y="190" font-size="12" fill="#333" xml:space="preserve">ours: Rotate_grid (D13), bound by D3_bind</text>
+  <rect x="24" y="212" width="410" height="34" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="232" font-size="12" fill="#333" xml:space="preserve">Insert_NPCs, Get_faces, Quicksort</text>
+  <path d="M434,229 L494,229" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="496" y="212" width="440" height="34" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="508" y="232" font-size="12" fill="#333" xml:space="preserve">ours: Sort_faces (D13), stable merge sort</text>
+  <rect x="24" y="254" width="410" height="34" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="274" font-size="12" fill="#333" xml:space="preserve">Draw_faces pass 1 and 2: walls</text>
+  <path d="M434,271 L494,271" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="496" y="254" width="440" height="34" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="508" y="274" font-size="12" fill="#333" xml:space="preserve">ours: put_dpoly, Wall_columns (D8; D10 coarse)</text>
+  <rect x="24" y="296" width="410" height="34" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="316" font-size="12" fill="#333" xml:space="preserve">Draw_faces: objects</text>
+  <path d="M434,313 L494,313" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="496" y="296" width="440" height="34" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="508" y="316" font-size="12" fill="#333" xml:space="preserve">ours: draw_zoomshape (D12)</text>
+  <rect x="24" y="338" width="410" height="34" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="358" font-size="12" fill="#333" xml:space="preserve">Show_MOVEP_screen</text>
+  <path d="M434,355 L494,355" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="496" y="338" width="440" height="34" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="508" y="358" font-size="12" fill="#333" xml:space="preserve">ours (D3_SUP.S): frame end, buffer to the screen</text>
+  <rect x="24" y="380" width="410" height="34" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="400" font-size="12" fill="#333" xml:space="preserve">Clear_1plane_block, Draw_stars</text>
+  <path d="M434,397 L494,397" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="496" y="380" width="440" height="34" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="508" y="400" font-size="12" fill="#333" xml:space="preserve">ours: clear plane 4; Thalion's stars</text>
+  <path d="M936,103 L950,103 L950,271 L938,271" fill="none" stroke="#555" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#pfeil)"/>
+  <rect x="24" y="436" width="300" height="96" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="36" y="456" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">The 3D buffer</text>
+  <text x="36" y="474" font-size="12" fill="#333" xml:space="preserve">144 × 144, 4 planes, MOVEP format</text>
+  <text x="36" y="491" font-size="12" fill="#333" xml:space="preserve">(4 bytes per 8 pixels); stars on</text>
+  <text x="36" y="508" font-size="12" fill="#333" xml:space="preserve">plane 4, straight onto the screen</text>
+  <path d="M324,484 L356,484" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="358" y="436" width="280" height="96" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="370" y="456" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Falcon</text>
+  <text x="370" y="474" font-size="12" fill="#333" xml:space="preserve">8 planes: bank 0, gradient</text>
+  <text x="370" y="491" font-size="12" fill="#333" xml:space="preserve">slots for the sky (R_range);</text>
+  <text x="370" y="508" font-size="12" fill="#333" xml:space="preserve">plane words built in registers</text>
+  <rect x="656" y="436" width="280" height="96" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="668" y="456" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">ST</text>
+  <text x="668" y="474" font-size="12" fill="#333" xml:space="preserve">walls from the renderer's forms,</text>
+  <text x="668" y="491" font-size="12" fill="#333" xml:space="preserve">else the colour copies, else the</text>
+  <text x="668" y="508" font-size="12" fill="#333" xml:space="preserve">frame mapped by St_movep_schirm</text>
+  <text x="24" y="560" font-size="12" fill="#333" xml:space="preserve">Each of our routines starts with D3_ENTRY and can take Thalion's way (D3_THALION); D3CHECK draws every frame both ways</text>
+  <text x="24" y="578" font-size="12" fill="#333" xml:space="preserve">and compares the buffers. A frame starts at the first call into the renderer after a show (D3_begin, D3_FRAME.S).</text>
+</svg>

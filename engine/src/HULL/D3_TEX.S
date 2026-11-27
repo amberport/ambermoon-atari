@@ -37,10 +37,12 @@
 ; reserve the machine names; else making stops until the lists change, and
 ; the blocks without a form are drawn as before (on the ST from E12's
 ; copies, which write the same ST registers, so the choice holds per
-; block; ST's answer to E33).  No form is kept for a way back (E34 step
-; 3, T87): on the STE 7 fitted beside ST's parks and the reserve, and a
-; kept one was made over before the way back reached it (4 found again in
-; 25); without the copy of the source a form is 30 KB instead of 35.
+; block; ST's answer to E33).  A form stays while its block is kept for a
+; way back (Mem_halten, MEMORY.S): the kept entry keeps its handle, and
+; Mem_zurueck gives the same handle back, so on the return the list check
+; finds the form.  It goes when the kept block really goes (Mem_weg calls
+; D3_tex_free for it), so the forms go by the age of their blocks (E44).
+; Without the copy of the source a form is 30 KB instead of 35.
 ;
 ; **The frame (D3_tex_frame), at its start, before Thalion claims the
 ; walls.**  The machine's library calls it: the ST from E12's frame start
@@ -510,23 +512,26 @@ Tex_make_object:
 ;   The forms are a working cache (E44, user 2026-11-19): without room the
 ;   oldest revisit items go first, kept file blocks and the ST's parks
 ;   (Mem_alt_weg, MEMORY.S), as the ST's central cache does (cc_wachsen);
-;   a revisit item never pushes out a form.  Called at a frame's end
-;   (D3_tex_end), outside interrupts; a kept block or a park is no block
-;   of the frame in use, and neither calls the memory list's hooks.
+;   a revisit item never pushes out a form.  A full tex_all makes room
+;   the same way: a kept block takes its form with it (D3_tex_free).
+;   Called at a frame's end (D3_tex_end), outside interrupts; a kept block
+;   or a park is no block of the frame in use, so its form is none the
+;   frame reads.
 ; ---------------------------------------------------------------------------
 Tex_new_block:
 	move.l	d0,-(sp)		; (no movem: a0 is the answer)
 	move.l	d1,-(sp)
 	move.l	a1,-(sp)
-	cmp.w	#TEX_FORMS,tex_count
-	bge.s	tnb_none
 tnb_room:
+	cmp.w	#TEX_FORMS,tex_count
+	bge.s	tnb_evict		; tex_all full: kept forms go first
 	moveq	#-1,d0			; the largest free block
 	moveq	#3,d1
 	jsr	Mxalloc_or_Malloc
 	sub.l	tex_reserve,d0
 	cmp.l	#TF_SIZE,d0
 	bge.s	tnb_take
+tnb_evict:
 	jsr	Mem_alt_weg		; the oldest revisit item; Z: none left
 	beq.s	tnb_none
 	IFD	FRAME_CLOCK

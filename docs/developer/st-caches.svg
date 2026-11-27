@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 690" width="960" height="690" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="690" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#222">The caches of the ST build</text>
+
+  <!-- game files and kept blocks -->
+  <rect x="360" y="60" width="240" height="44" rx="6" fill="#f2f2f2" stroke="#888"/>
+  <text x="480" y="87" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">Game files on disk</text>
+  <line x1="480" y1="104" x2="480" y2="128" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="250" y="130" width="460" height="56" rx="6" fill="#e3f4ef" stroke="#2f8f73"/>
+  <text x="480" y="154" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">Kept file blocks · memtab</text>
+  <text x="480" y="174" font-size="13" fill="#444" text-anchor="middle">freed entries stay, unpacked, in Thalion's format (MEMORY.S)</text>
+  <path d="M480 186 V202 H169 V218" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <line x1="480" y1="202" x2="480" y2="218" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M480 202 H791 V218" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+
+  <!-- columns -->
+  <rect x="24" y="220" width="290" height="290" rx="8" fill="none" stroke="#999" stroke-dasharray="6 4"/>
+  <text x="169" y="244" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">2D map</text>
+  <rect x="335" y="220" width="290" height="290" rx="8" fill="none" stroke="#999" stroke-dasharray="6 4"/>
+  <text x="480" y="244" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">Windows and combat</text>
+  <rect x="646" y="220" width="290" height="290" rx="8" fill="none" stroke="#999" stroke-dasharray="6 4"/>
+  <text x="791" y="244" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">3D map</text>
+
+  <!-- 2D -->
+  <rect x="40" y="262" width="258" height="60" rx="6" fill="#efedfb" stroke="#6a5bb7"/>
+  <text x="169" y="286" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">Tile cache · st_kachel</text>
+  <text x="169" y="307" font-size="13" fill="#444" text-anchor="middle">a converted 16×16 map cell · 192 KB</text>
+  <rect x="40" y="346" width="258" height="60" rx="6" fill="#efedfb" stroke="#6a5bb7"/>
+  <text x="169" y="370" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">Tile pairs · st_paare</text>
+  <text x="169" y="391" font-size="13" fill="#444" text-anchor="middle">underlay and overlay in one · 34 KB</text>
+  <rect x="40" y="430" width="258" height="60" rx="6" fill="#efedfb" stroke="#6a5bb7"/>
+  <text x="169" y="454" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">Memo list · st_merk</text>
+  <text x="169" y="475" font-size="13" fill="#444" text-anchor="middle">a converted 16-point row · 32 KB</text>
+
+  <!-- windows and combat -->
+  <rect x="351" y="262" width="258" height="60" rx="6" fill="#efedfb" stroke="#6a5bb7"/>
+  <text x="480" y="286" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">Central cache · st_cpool</text>
+  <text x="480" y="307" font-size="13" fill="#444" text-anchor="middle">large blocks, zoom rows · 256 KB</text>
+  <rect x="351" y="346" width="258" height="60" rx="6" fill="#e3f4ef" stroke="#2f8f73"/>
+  <text x="480" y="370" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">+ pieces · cc_stuecke</text>
+  <text x="480" y="391" font-size="13" fill="#444" text-anchor="middle">grown by use · up to 8 × 64 KB</text>
+
+  <!-- 3D -->
+  <rect x="662" y="262" width="258" height="60" rx="6" fill="#e3f4ef" stroke="#2f8f73"/>
+  <text x="791" y="286" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">Colour copies · sab_tab</text>
+  <text x="791" y="307" font-size="13" fill="#444" text-anchor="middle">this map's 3D graphics, coloured</text>
+  <line x1="760" y1="322" x2="760" y2="344" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <line x1="822" y1="346" x2="822" y2="324" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="662" y="346" width="258" height="60" rx="6" fill="#e3f4ef" stroke="#2f8f73"/>
+  <text x="791" y="370" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">Parks · sab_parks</text>
+  <text x="791" y="391" font-size="13" fill="#444" text-anchor="middle">copies of maps left · up to 6</text>
+  <rect x="662" y="430" width="258" height="60" rx="6" fill="#e3f4ef" stroke="#2f8f73"/>
+  <text x="791" y="454" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">Wall forms · tex_form</text>
+  <text x="791" y="475" font-size="13" fill="#444" text-anchor="middle">the renderer's format · 30 KB each</text>
+
+  <!-- always -->
+  <rect x="24" y="530" width="912" height="44" rx="6" fill="#efedfb" stroke="#6a5bb7"/>
+  <text x="480" y="557" font-size="15" font-weight="bold" fill="#222" text-anchor="middle">Always: palettes · st_cache, stp_puffer   ·   pointer images · st_zg_vbilder</text>
+
+  <!-- legend -->
+  <rect x="24" y="598" width="16" height="16" rx="3" fill="#efedfb" stroke="#6a5bb7"/>
+  <text x="48" y="611" font-size="13" fill="#333">fixed, in the program's BSS</text>
+  <rect x="260" y="598" width="16" height="16" rx="3" fill="#e3f4ef" stroke="#2f8f73"/>
+  <text x="284" y="611" font-size="13" fill="#333">taken from TOS, always leaving MEM_RESERVE free; kept blocks and parks go first, oldest first</text>
+  <text x="24" y="644" font-size="13" fill="#333">3D column: leaving a map hands the copies' memory to a park; on a return the park becomes the copies again.</text>
+  <text x="24" y="664" font-size="13" fill="#333">Neither way copies any pixels. A wall form stays while its block is kept, and goes with it.</text>
+</svg>

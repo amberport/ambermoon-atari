@@ -556,12 +556,15 @@ settings_file() {
 # build_loader -- AMBER.TOS, the same for both machines: reads the cookie
 # _MCH and starts the fantasy intro, the intro, the engine and the extro of
 # its machine one after the other (lader/lader.s).  68000 only.  Both
-# builds deliver it, so either one alone leaves a complete ATARI/.
+# builds deliver it, so either one alone leaves a complete ATARI/.  Beside
+# it CREDITS.TXT, from tools/credits.txt (40 columns for low resolution).
 build_loader() {
 	vasmm68k_mot -m68000 -Fvobj -quiet -o build/lader.o lader/lader.s
 	vlink -b ataritos -s -N Lader_code .text -N Lader_daten .data \
 		-N Lader_bss .bss -o build/AMBER.TOS build/lader.o
 	deliver build/AMBER.TOS "$OUT"
+	cp tools/credits.txt build/CREDITS.TXT
+	deliver build/CREDITS.TXT "$OUT"
 }
 
 # source_checks -- the checks that read only our source, not a build.

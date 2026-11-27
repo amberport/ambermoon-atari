@@ -292,7 +292,9 @@ mp_raus:
 
 ; ***************************************************************************
 ; Mem_weg -- give the memory of an entry back to TOS (none for a fake
-; handle) and empty the entry; also a kept one.
+; handle) and empty the entry; also a kept one.  A kept one takes what the
+; machine kept with it (MEM_KEPT_GO_HOOK, vorspann.i: the renderer's form),
+; with the handle it had (place + 1); ST's wish of 2026-11-27 (docs/05c).
 ;   IN : a0 = the entry.  All registers are preserved.
 ; ***************************************************************************
 Mem_weg:
@@ -301,6 +303,11 @@ Mem_weg:
 	bne.b	mw_frei
 	move.l	MEM_LEN(a0),d0		; a kept one: no longer counted
 	sub.l	d0,mem_behalten
+	move.l	a0,d0
+	sub.l	#memtab,d0
+	divu.w	#MEM_SZ,d0
+	addq.w	#1,d0			; the handle it had
+	MEM_KEPT_GO_HOOK		; its form goes (vorspann.i)
 mw_frei:
 	move.l	MEM_ROH(a0),d0
 	beq.b	mw_leeren		; vorgetaeuscht: nichts bei TOS
@@ -817,14 +824,15 @@ Free_memory:
 	beq.b	fm_out
 	tst.b	MEM_ZAHL(a0)
 	bne.b	fm_fest
-	MEM_FREE_HOOK			; the ST: a copy of it goes (vorspann.i)
 	tst.l	MEM_KEY(a0)
 	beq.b	fm_weg			; no file entry
 	btst	#ART_UNGUELTIG,MEM_ART(a0)
 	bne.b	fm_weg			; no longer like its file
+	MEM_KEEP_HOOK			; the ST: its copy goes, the form stays
 	bsr	Mem_halten
 	bra.b	fm_out
-fm_weg:	bsr	Mem_weg
+fm_weg:	MEM_FREE_HOOK			; the ST: a copy of it goes (vorspann.i)
+	bsr	Mem_weg
 fm_out:
 	movem.l	(sp)+,d0-d1/a0
 	rts

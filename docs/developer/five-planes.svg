@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="540" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">Five planes on eight: one pixel, drawn, saved, restored</text>
+  <text x="40" y="82" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Thalion's source</text>
+  <rect x="40" y="144" width="34" height="22" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="57" y="160" font-size="14" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">1</text>
+  <text x="84" y="160" font-size="12" fill="#333" xml:space="preserve">plane 0</text>
+  <rect x="40" y="118" width="34" height="22" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="57" y="134" font-size="14" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">1</text>
+  <text x="84" y="134" font-size="12" fill="#333" xml:space="preserve">plane 1</text>
+  <rect x="40" y="92" width="34" height="22" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="57" y="108" font-size="14" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">0</text>
+  <text x="84" y="108" font-size="12" fill="#333" xml:space="preserve">plane 2</text>
+  <text x="40" y="190" font-size="12" fill="#333" xml:space="preserve">an interface layout,</text>
+  <text x="40" y="206" font-size="12" fill="#333" xml:space="preserve">three planes: value 3</text>
+  <text x="40" y="226" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">d5 = 3 (planes of the source)</text>
+  <text x="40" y="244" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">d4 = 24 (colour offset)</text>
+  <path d="M200,140 L300,140" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="250" y="128" font-size="12" font-weight="bold" text-anchor="middle" fill="#333" xml:space="preserve">draw</text>
+  <text x="310" y="82" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Falcon screen, line 50</text>
+  <rect x="310" y="274" width="34" height="22" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="327" y="290" font-size="14" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">1</text>
+  <text x="354" y="290" font-size="12" fill="#333" xml:space="preserve">plane 0</text>
+  <rect x="310" y="248" width="34" height="22" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="327" y="264" font-size="14" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">1</text>
+  <text x="354" y="264" font-size="12" fill="#333" xml:space="preserve">plane 1</text>
+  <rect x="310" y="222" width="34" height="22" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="327" y="238" font-size="14" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">0</text>
+  <text x="354" y="238" font-size="12" fill="#333" xml:space="preserve">plane 2</text>
+  <rect x="310" y="196" width="34" height="22" rx="3" fill="#fbe9e6" stroke="#b04a3a"/>
+  <text x="327" y="212" font-size="14" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">1</text>
+  <text x="354" y="212" font-size="12" fill="#333" xml:space="preserve">plane 3 ← d4</text>
+  <rect x="310" y="170" width="34" height="22" rx="3" fill="#fbe9e6" stroke="#b04a3a"/>
+  <text x="327" y="186" font-size="14" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">1</text>
+  <text x="354" y="186" font-size="12" fill="#333" xml:space="preserve">plane 4 ← d4</text>
+  <rect x="310" y="144" width="34" height="22" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="327" y="160" font-size="14" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">0</text>
+  <text x="354" y="160" font-size="12" fill="#333" xml:space="preserve">plane 5</text>
+  <rect x="310" y="118" width="34" height="22" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="327" y="134" font-size="14" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">1</text>
+  <text x="354" y="134" font-size="12" fill="#333" xml:space="preserve">plane 6</text>
+  <rect x="310" y="92" width="34" height="22" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="327" y="108" font-size="14" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">0</text>
+  <text x="354" y="108" font-size="12" fill="#333" xml:space="preserve">plane 7</text>
+  <path d="M430,94 L440,94 L440,164 L430,164" fill="none" stroke="#555" stroke-width="1.5"/>
+  <text x="448" y="134" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">bank</text>
+  <text x="310" y="320" font-size="12" fill="#333" xml:space="preserve">planes 0–4: colour 27 (3 + 24)</text>
+  <text x="310" y="338" font-size="12" fill="#333" xml:space="preserve">planes 5–7: bank 2, from the line</text>
+  <text x="310" y="356" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">Videl register 2 × 32 + 27 = 91</text>
+  <rect x="560" y="60" width="376" height="150" rx="6" fill="#fffbe6" stroke="#c9b458"/>
+  <text x="572" y="80" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">The rule of every drawing routine</text>
+  <text x="572" y="98" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">colour = bank of the line</text>
+  <text x="572" y="115" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">       + bits of d4 from plane d5 up</text>
+  <text x="572" y="132" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">       + source value</text>
+  <text x="572" y="149" font-size="12" fill="#333" xml:space="preserve">but a source value of 0 stays 0 (transparent)</text>
+  <text x="572" y="166" font-size="12" fill="#333" xml:space="preserve">Screen_depth stays 5: Thalion's code never</text>
+  <text x="572" y="183" font-size="12" fill="#333" xml:space="preserve">sees the three bank planes</text>
+  <rect x="560" y="226" width="376" height="130" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="572" y="246" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">The round trip</text>
+  <text x="572" y="264" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">draw     value 27, line 50 → 27 + bank 2</text>
+  <text x="572" y="281" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">save     Get_block, d5 = 5 → 27, no bank</text>
+  <text x="572" y="298" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">restore  line 50 again    → 27 + bank 2</text>
+  <text x="572" y="315" font-size="12" fill="#333" xml:space="preserve">Lossless only because every routine keeps the rule.</text>
+  <text x="24" y="400" font-size="15" font-weight="bold" fill="#222" xml:space="preserve">Speed: the tile cache (Kachel_holen, FALCON_LIB.S)</text>
+  <rect x="24" y="416" width="250" height="74" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="436" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Thalion's tile</text>
+  <text x="36" y="454" font-size="12" fill="#333" xml:space="preserve">16 × 16, five planes, Amiga layout,</text>
+  <text x="36" y="471" font-size="12" fill="#333" xml:space="preserve">stays as loaded</text>
+  <path d="M274,453 L316,453" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="318" y="416" width="300" height="74" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="330" y="436" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">widened once</text>
+  <text x="330" y="454" font-size="12" fill="#333" xml:space="preserve">key: address, colour, planes; valid only</text>
+  <text x="330" y="471" font-size="12" fill="#333" xml:space="preserve">while the source bytes are the same</text>
+  <path d="M618,453 L660,453" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="662" y="416" width="274" height="74" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="674" y="436" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">copied every frame</text>
+  <text x="674" y="454" font-size="12" fill="#333" xml:space="preserve">about 200 tiles a frame on the 2D</text>
+  <text x="674" y="471" font-size="12" fill="#333" xml:space="preserve">map; 456 KB, 1024 places</text>
+  <rect x="24" y="508" width="16" height="16" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="48" y="521" font-size="12" fill="#333" xml:space="preserve">Thalion's data</text>
+  <rect x="164.39999999999998" y="508" width="16" height="16" rx="3" fill="#fbe9e6" stroke="#b04a3a"/>
+  <text x="188.39999999999998" y="521" font-size="12" fill="#333" xml:space="preserve">from d4</text>
+  <rect x="258.59999999999997" y="508" width="16" height="16" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="282.59999999999997" y="521" font-size="12" fill="#333" xml:space="preserve">Falcon only</text>
+  <rect x="379.19999999999993" y="508" width="16" height="16" rx="3" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="403.19999999999993" y="521" font-size="12" fill="#333" xml:space="preserve">our layer</text>
+</svg>

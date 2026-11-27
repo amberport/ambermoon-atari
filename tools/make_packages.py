@@ -41,7 +41,7 @@ sys.path.insert(0, HERE)
 import paths                                       # noqa: E402
 
 PROGRAMS = (
-    "AMBER.TOS",
+    "AMBER.TOS", "CREDITS.TXT",
     "AMBFILES/ENGINE.TOS", "AMBFILES/ENGINEST.TOS",
     "AMBFILES/FANTASY.TOS", "AMBFILES/FANTSYST.TOS",
     "AMBFILES/INTRO.TOS", "AMBFILES/INTROST.TOS",

@@ -1,10 +1,10 @@
-# 0. The big picture
+# C0. The big picture
 
 If you read one chapter, read this one. It answers four questions: what
 Thalion released, what Thalion's code does, where the hardware begins,
 and how our library takes the place of the part Thalion never released.
 
-![The layers: Thalion's code, the library that was AM2_CPU, the hardware](layers.svg)
+![The layers: Thalion's code, the library that was AM2_CPU, the hardware](architecture.svg)
 
 ## What Thalion released, and what not
 
@@ -18,7 +18,7 @@ the time. It is probably not complete and does not match the shipped
 game in every detail. Our reference is the shipped game: the German
 version 1.20, its game files and its `AM2_CPU`. The build also reads
 1.01, 1.07 and 1.21, by moving the places of 1.20 to where they lie there;
-all offsets in this guide are those of 1.20.
+all offsets in this documentation are those of 1.20.
 
 What the release does **not** contain:
 
@@ -78,7 +78,7 @@ Everything on screen is a **module**: the 2D map, the 3D map, the
 inventory, combat, a dialogue, a requester. `MODULES.S` holds one
 descriptor per module: its routines (set up, draw, update, close), its
 lists of mouse areas and keys, and its **raster list** (which palette
-applies from which line, chapter 2). `HULL/MODULE_C.S` keeps them on a
+applies from which line, C2). `HULL/MODULE_C.S` keeps them on a
 stack. Opening the inventory pushes a module on top of the map; closing
 it pops it, and the map is back. The main loop draws the top module and
 hands it the input.
@@ -146,8 +146,7 @@ interface. There are **425**:
 | constants and structure offsets | 119 | `Screen_depth`, `Middle_Y`, `Pal_size`, the offsets of the module descriptor |
 | macros | 12 | `Get`, `Free` (memory), `Push`, `Pop` (stacks), `R_palette`, `R_range`, `R_end` (raster lists) |
 
-Every one of them is listed in [appendix B of the developer
-documentation](../developer/appendix-b-symbols.md), with the number of
+Every one of them is listed in [appendix B](appendix-b-symbols.md), with the number of
 Thalion's uses and where we define it.
 
 A name is more than a name: it is a **contract**. Which registers go in,
@@ -156,7 +155,7 @@ structure is. The linker checks only that a name exists; whether the
 contract holds shows when the game runs. That is why every routine of
 our library is written from Thalion's call sites, and where those leave
 it open, from the machine code in `AM2_CPU`
-([developer chapter 4](../developer/04-interface.md)).
+([chapter 4](04-interface.md)).
 
 ## Four ways to fill the gap
 
@@ -183,7 +182,7 @@ program never reads `AM2_CPU` while it runs.
 
 The tool refuses any piece that touches hardware, jumps out of itself or
 carries an address it cannot name ([appendix
-C](../developer/appendix-c-am2cpu.md)).
+C](appendix-c-am2cpu.md)).
 
 **2. Written by us, to the contract.** Everything that touches screen,
 blitter, interrupts or the operating system, we write for the Falcon and
@@ -206,7 +205,7 @@ the ST:
 Where a routine has to behave differently on the two machines,
 `LIBRARY.S` keeps Thalion's name and the shared part, and calls a
 machine part under a neutral name that `FALCON_LIB.S` and `ST_LIB.S`
-both define ([developer chapter 5](../developer/05-our-layer.md)).
+both define ([chapter 5](05-our-layer.md)).
 
 **3. Read from the game files at run time.** Some of what the library
 held is also in the game files, and goal 2 of the project says to read
@@ -219,7 +218,7 @@ graphics from their own file. The build only computes where in
 `tools/originalcode/vorspann.i`. A constant there means what Thalion
 meant, not what the Atari has: `Screen_depth` stays 5, although our
 Falcon screen has 8 planes, because Thalion's code uses it for the depth
-of its data (finding 191).
+of its data.
 
 ## And the other way round
 
@@ -236,13 +235,11 @@ itself:
 
 The program entry itself is ours too: `start` in `engine/src/MAIN.S`
 sets up screen, mouse, music and memory, then enters `Restart_game`.
-[Developer chapter 3](../developer/03-entry-points.md) follows the whole
-path.
+[Chapter 3](03-entry-points.md) follows the whole path.
 
-## The rest of this guide
+## The next concepts
 
-The following chapters take the hard problems of the second way one at
-a time: [five planes on a machine that has eight](01-five-planes.md),
-[the copper that becomes colour banks](02-colour-banks.md),
-[files unpacked while playing](03-files-at-run-time.md), and, planned,
-the music and the ST's 16 colours.
+C1 to C3 take the hard problems of the second way one at a time:
+[five planes on a machine that has eight](concepts-1-five-planes.md),
+[the copper that becomes colour banks](concepts-2-colour-banks.md),
+[files unpacked while playing](concepts-3-files-at-run-time.md).
