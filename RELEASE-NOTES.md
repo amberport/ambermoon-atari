@@ -6,18 +6,20 @@
 
 - **Faster 3D:** precalculated data are cached longer, so a return to a 3D map is faster now.
 - **The blitter fills boxes** (windows, text areas) on an STE or Mega STE; 2D maps need a little less work per frame.
-- **STacy, LCD screens and accelerated STs:**
-  - The screen hack that opens the lower border, so that the ST intros show about 230 of the Amiga intros' 256 lines, can be turned off: `LOWER_BORDER=CLOSED` in `AMBER.INF`. The intros then keep 200 lines and adjust their view to the relevant part of each scene. On a 68020 or faster this is always so.
-  - A crash on a 68030 at 40 MHz is fixed.
-  - Screen drawing is more stable, in 2D maps above all.
+- **STacy and other LCD screens:** the ST intros use a trick to show about 230 lines instead of the usual 200, so that more of Thalion's pictures fit. An LCD screen like the STacy's shows only 200 lines, and the bottom of the pictures (the credits, for example) is missing. Set "Lower border (intros)" to CLOSED in `AMBERCFG.PRG`: the intros then show 200 lines and move each picture so that its important part stays visible. On an accelerated ST (68020 or faster) they always do this.
+- **Accelerated STs:** a crash on a 68030 at 40 MHz is fixed, and screen drawing is more stable, in 2D maps above all.
 
 ### Both machines
 
+- **New settings window for the game's options:** `AMBERCFG.PRG` beside `AMBER.TOS` names the machine, shows its options (music, [coarse walls](docs/testers/playing.md#coarse-3d-walls), the [lower border](docs/testers/playing.md#the-lower-border-on-the-st)), saves them to `AMBER.INF` and starts the game. No more editing `AMBER.INF` by hand. [How it works](docs/testers/playing.md#the-settings-window-ambercfgprg).
 - **Faster loading:** files are copied in longwords.
-- **The settings window `AMBERCFG.PRG`** beside `AMBER.TOS`: it names the machine, shows the settings this machine reads, saves them to `AMBER.INF` and starts the game.
 - **`AMBFILES\BUGREPRT.TOS`:** after bombs on an ST, STE, Mega STE, an accelerated ST or the Falcon, start it from the desktop; it writes `BUGREPRT.TXT` for the bug report.
 - **`CREDITS.TXT`** beside `AMBER.TOS`.
-- **A guide for players:** [docs/testers/playing.md](docs/testers/playing.md), the settings and the lower border.
+
+### Documentation
+
+- **A guide for players:** [docs/testers/playing.md](docs/testers/playing.md), the settings, [the machines compared](docs/testers/playing.md#one-place-on-each-machine), the lower border.
+- **The developer documentation is rewritten** ([docs/developer/](docs/developer/)): the architecture, the Atari layer file by file, a short guide to the big ideas (five planes, colour banks, files at run time), diagrams, and the public list of where and why the port deviates from Thalion's code. Updated since 0.9.5.1.
 
 ### Not in this release
 

@@ -11,6 +11,11 @@
   <a href="SCREENSHOTS.md"><img src="docs/screenshots/falcon-lyramion.png" width="24%" alt="Falcon030: the Lyramionic Isles in 2D"></a>
   <a href="SCREENSHOTS.md"><img src="docs/screenshots/st-lyramion.png" width="24%" alt="ST/STE: the same place"></a>
   <br>
+  <a href="SCREENSHOTS.md"><img src="docs/screenshots/falcon-house.png" width="24%" alt="Falcon030: Grandfather's house in 2D"></a>
+  <a href="SCREENSHOTS.md"><img src="docs/screenshots/st-house.png" width="24%" alt="ST/STE: the same place"></a>
+  <a href="SCREENSHOTS.md"><img src="docs/screenshots/falcon-combat-crypt.png" width="24%" alt="Falcon030: combat in the Old Crypt"></a>
+  <a href="SCREENSHOTS.md"><img src="docs/screenshots/st-combat-crypt.png" width="24%" alt="ST/STE: the same combat"></a>
+  <br>
   <sub>Falcon030 and ST/STE at the same places. More in the <a href="SCREENSHOTS.md">screenshots</a>.</sub>
 </p>
 
@@ -334,6 +339,10 @@ Performance on an 8 MHz ST without a blitter remains one of the biggest technica
 ## Falcon and ST as different targets
 
 The Falcon and the ST are two clearly different target platforms.
+
+![The old crypt on the Falcon030, an STE and an STE with a 68030](docs/testers/machines-crypt.png)
+
+*The same place on a Falcon030, an STE with its 68000 and an STE with a 68030 (Hatari). Floor and ceiling textures need a 68020 or faster. More pictures, also of `COARSE_WALLS`: [docs/testers/playing.md](docs/testers/playing.md#one-place-on-each-machine).*
 
 The Falcon comes comparatively close to the technical capabilities of the more powerful Amiga systems.
 

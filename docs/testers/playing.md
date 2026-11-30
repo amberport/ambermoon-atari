@@ -51,6 +51,32 @@ the comments of the template; comments you added yourself are lost.
 makes an STE or Mega STE behave like a plain ST. The window does not show
 it and keeps its value.
 
+## Coarse 3D walls
+
+With `COARSE_WALLS=YES` the opaque walls are drawn in pairs of columns
+while the view turns or moves in 3D, which takes less time per picture.
+Once the view stands, they are drawn sharp again. A turn to the left
+close to the walls of Spannenberg, on an STE at 8 MHz:
+
+![Spannenberg during a turn, COARSE_WALLS=NO and YES](coarse-walls-ste.png)
+
+## One place on each machine
+
+Screenshots from Hatari: a Falcon030 with TOS 4.04; an STE with EmuTOS
+and its 68000 at 8 MHz; the same STE with a 68030 at 32 MHz and TT-RAM.
+The Falcon shows 32 colours per screen area, the ST 16. Floor and ceiling
+textures need a 68020 or faster, as in Thalion's code on the Amiga: the
+Falcon and an accelerated ST draw them, an ST with its 68000 fills floor
+and ceiling with one colour each. Floor and ceiling can also be switched
+off in the game's options window; the save game keeps the choice.
+
+![The old crypt on the Falcon030, an STE and an STE with a 68030](machines-crypt.png)
+
+In a city like Spannenberg the sky takes the place of the ceiling; the
+floor is textured as in the crypt.
+
+![Spannenberg on the Falcon030, an STE and an STE with a 68030](machines-spannenberg.png)
+
 ## The lower border on the ST
 
 Thalion's intro pictures are 256 rows high, made for an Amiga screen. An
