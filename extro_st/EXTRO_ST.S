@@ -18,7 +18,7 @@
 ;       the base at once); the scroll text (TEXT_ST.S): Text_begin ($420),
 ;       Text_row ($534), Text_scroll ($450), Step_wait ($43A)
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: K3, the mixing and
+; DEVIATION (goals 1 and 2) D3: K3, the mixing and
 ; the pictures in ST format are ours.
 ;
 ; **The picture.**  Three ST screens in turn (Screen_table): Text_scroll

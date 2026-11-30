@@ -7,7 +7,7 @@
 ; ***************************************************************************
 ; Objects: draw_zoomshape (D12).
 ;
-; DEVIATION (goal 1), docs/17-deviations.md D12: our loops instead of
+; DEVIATION (goal 1) D12: our loops instead of
 ; Thalion's for the objects of the 3D view.  The picture stays the same,
 ; point for point (D3CHECK, D3_FRAME.S, compares whole frames).
 ;

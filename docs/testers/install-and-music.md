@@ -3,6 +3,8 @@
 For players and testers of the release packages
 ([amberport/ambermoon-atari-packages](https://github.com/amberport/ambermoon-atari-packages)).
 The package's `README.TXT` is the short form; this page adds the details.
+Starting, the settings window `AMBERCFG.PRG` and what each setting does:
+[playing.md](playing.md).
 
 ## Installing
 
@@ -21,7 +23,7 @@ the disk images (ADF, DMS, IPF). For the YM music put `ambermon.snd`
 (`big_alec/ambermon.snd` from the SNDH archive) beside `install.py`, or name
 it with `--ym ambermon.snd`. The tool writes `MUSIK_YM.BIN`; the game reads
 only that file, never the `.snd`. Then copy `ATARI/` to the Atari and start
-`AMBER.TOS`.
+`AMBER.TOS`, or `AMBERCFG.PRG` to choose the settings first.
 
 ## Updating
 
@@ -49,6 +51,15 @@ the version check and overwrites a changed `MUSIK_YM.INF`.
 Name the machine, TOS and monitor, and send `ATARI\AMBFILES\START.TXT`:
 the engine writes its start page there at every start (the build, the game
 files it was built for, where the program lies, the settings).
+
+**After bombs on an ST, STE or Mega STE:** start
+`ATARI\AMBFILES\BUGREPRT.TOS` from the desktop right away. If the desktop
+hangs, press the reset button (a warm reset; do not switch the machine
+off) and start it then. It shows a short report on screen (a key ends it)
+and writes `BUGREPRT.TXT` beside itself: the registers and the place of
+the crash, the machine and the lines of `START.TXT`. Send `BUGREPRT.TXT`
+with your report. A second start says "no new record": each crash is
+reported once, so start it only after the crash you mean.
 
 ## `MUSIK_YM.INF`: which YM piece plays where
 

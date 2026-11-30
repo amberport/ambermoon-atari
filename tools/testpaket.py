@@ -31,6 +31,10 @@ The instructions TESTS.TXT come from the test rows (| Tnn | What | ... |
 HW |) in the status file of the worktree whose table names the test: main
 docs/05, falcon-tempo docs/05b, st docs/05c, doku docs/05d; without that
 file, that worktree's docs/05.  One TESTS.TXT, sorted by machine.
+The "What" of a test row is the tester's instruction and nothing else
+(user, 2026-11-29): one short line "Change: ..." naming what is under
+test, then what to set up, what to do, what must be seen, about five lines
+at most; background belongs elsewhere in the status file.
 
 `ordner` acts at once, without --echt; default PFAD is TEST/ in the
 repository (not versioned).  It first removes what an earlier run left in

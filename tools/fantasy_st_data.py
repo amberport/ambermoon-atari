@@ -42,7 +42,7 @@ The fairy, logo and stars lie below row 134 only (Thalion's flight path
 keeps the fairy's top row at 138 or lower, the logo starts at 146, stars and
 dust are cut at 134), so they take the lower band's table.
 
-DEVIATION (goals 1 and 2), docs/17-deviations.md D3: precomputed graphics.
+DEVIATION (goals 1 and 2) D3: precomputed graphics.
 
 **--falcon** (E30, user 2026-10-25: one tool for both machines; Falcon
 Tempo's wish, docs/05b): the same pictures from the same extraction for the

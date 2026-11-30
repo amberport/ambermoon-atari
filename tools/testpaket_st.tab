@@ -47,7 +47,7 @@
 # passed (user, 2026-11-22, ST and STE): T161	st	build/t161/T161ST.TOS	T161ST.TOS
 
 # T156: Drugged_FX colours on the ST; T50's state plus Drogen_farben.
-T156	st	build/t156/T156ST.TOS	T156ST.TOS
+# passed (user, 2026-11-20): T156	st	build/t156/T156ST.TOS	T156ST.TOS
 
 # T160: passed (2026-11-20). ST intro, the lower border open while the screens switch (contains
 # T155, passed in its core: the clouds stay light).
@@ -72,7 +72,27 @@ T156	st	build/t156/T156ST.TOS	T156ST.TOS
 # T110 failed); the crash reader now clears the record after reading.
 # passed (user, 2026-11-22): T111	st	build/t111/INTROST.TOS	INTROST.TOS
 # passed (user, 2026-11-22): T111	st	build/t111/FANTSYST.TOS	FANTSYST.TOS
-# passed (user, 2026-11-22): T111	st	build/t111/BOMBEN.TOS	BOMBEN.TOS
 
 # passed (user, 2026-11-27): T164	st	build/t164/T164ST.TOS	T164ST.TOS
 # passed (user, 2026-11-27): T165	st	build/t165/T165ST.TOS	T165ST.TOS
+
+# T166: ST intro with LOWER_BORDER=CLOSED (STacy): a 200-line window,
+# the border shut; the fairy intro with its border shut too;
+# AMBER.INF changed by hand (docs/05c-ST.md).
+# passed (user, 2026-11-29): T166	st	build/t166/INTROST.TOS	INTROST.TOS
+# passed (user, 2026-11-29): T166	st	build/t166/FANTSYST.TOS	FANTSYST.TOS
+# passed (user, 2026-11-29): T167	st	build/t167/T167ST.TOS	T167ST.TOS
+
+# T168 replaced by T169 (user, 2026-11-29: the cyan line was still there,
+# a fault of Hatari's 68030 mode, measured).
+# T169: the fairy's split from the 68020 on without the video counter; the
+# space scene's window glides from line 0 to 40; both ST intros keep the
+# border shut from the 68020 on (D14).  Release build of ef8abca+ (1.07 en).
+# passed (user, 2026-11-29): T169	st	build/t169/INTROST.TOS	INTROST.TOS
+# passed (user, 2026-11-29): T169	st	build/t169/FANTSYST.TOS	FANTSYST.TOS
+
+# T170: LOWER_BORDER=CLOSED windows: Gemstone and the cities 0-199 (a hard
+# cut), Twinlake 32-231, clouds and menu 24-223 (D14); the palette of a
+# target screen in the same frame as its base.  Release build of 8041ff2+
+# (1.07 en).
+# passed (user, 2026-11-30): T170	st	build/t170/INTROST.TOS	INTROST.TOS

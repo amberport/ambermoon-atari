@@ -132,14 +132,14 @@ fi
 
 step "Loader and tools"
 build_loader
-note "AMBER.TOS"
+note "AMBER.TOS, AMBERCFG.PRG, AMBFILES/BUGREPRT.TOS"
 if [ -n "$TESTBUILDS" ]; then
 	# FREQ.TOS measures the frame rate (50/60 Hz) for the measuring files; 68000.
 	vasmm68k_mot -m68000 -Fvobj -quiet -o build/freq.o lader/freq.s
 	vlink -b ataritos -s -N Freq_code .text -N Freq_daten .data \
 		-N Freq_bss .bss -o build/FREQ.TOS build/freq.o
 	deliver build/FREQ.TOS "$DATA"
-	note "AMBER.TOS, FREQ.TOS"
+	note "AMBER.TOS, AMBERCFG.PRG, AMBFILES/BUGREPRT.TOS, FREQ.TOS"
 fi
 
 source_checks

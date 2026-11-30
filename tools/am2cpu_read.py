@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """am2cpu_read.py -- read Thalion's unreleased library.
 
-DEVIATION (goals 1 and 2), docs/17-deviations.md D2: NAMES and STUECKE in
+DEVIATION (goals 1 and 2) D2: NAMES and STUECKE in
 am2cpu_code.py say where the pieces it takes lie in AM2_CPU.
 
 AM2_CPU is an Amiga hunk executable: Thalion's assembled game together with

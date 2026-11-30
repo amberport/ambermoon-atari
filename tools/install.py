@@ -37,8 +37,7 @@ Checks first, copies afterwards:
   version has the same names.
 
 Thalion's disks (1.01, 1.07) lack files of 1.2x; tools/thalion_prepare.py
-makes them in a temporary folder, as in the build (DEVIATION (goal 2),
-docs/17-deviations.md D7).
+makes them in a temporary folder, as in the build (DEVIATION (goal 2) D7).
 
 Usage: install.py [GAME_FILES] [--ym FILE] [--saves OLD_ATARI]
                   [--target ATARI/AMBFILES] [--force]

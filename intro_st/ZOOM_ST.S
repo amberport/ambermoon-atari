@@ -9,7 +9,7 @@
 ; In software every destination word is read and written up to 16 times;
 ; on the ST the zooms of the logos at the start alone took minutes.
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3 (K3).
+; DEVIATION (goals 1 and 2) D3 (K3).
 ;
 ; From $1C98 on the build jumps here.  Clipping and tables stay Thalion's;
 ; we write the same result into the same screen, each word once:

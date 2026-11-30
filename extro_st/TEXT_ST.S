@@ -41,7 +41,7 @@
 ;       Text_row ($534) points Thalion's writer at the ring's row 256.
 ;   Thalion's own mask (6:$320) is still cleared but no longer written.
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: our mixing instead
+; DEVIATION (goals 1 and 2) D3: our mixing instead
 ; of Thalion's blits.
 ;
 ; MIXTAKT (VASM_EXTRA="-DMIXTAKT"): register 0 red while Text_scroll runs;

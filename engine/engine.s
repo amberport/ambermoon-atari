@@ -211,7 +211,7 @@
 ; Die Daten aus AM2_CPU (Hauptpalette, Fensterkacheln, Statusleiste,
 ; Tastenrahmen, Zeichensatz, Mauszeiger ...), beim Bau herausgeholt von
 ; tools/am2cpu_extract.py.  Zur Laufzeit wird AM2_CPU nie gelesen.
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D2 (also am2cpu_code.i).
+; DEVIATION (goals 1 and 2) D2 (also am2cpu_code.i).
 	INCLUDE	"am2cpu_daten.i"
 ; Thalions Textnamen (Race_names, Age_txt, Age_nr ...) als Marken in
 ; Textdaten, den Lade_texte zur Laufzeit mit Text.amb fuellt; die Versaetze
@@ -220,11 +220,11 @@
 	INCLUDE	"intro_daten.i"		; Startmenue aus Ambermoon_intro (intro_auszug.py)
 	INCLUDE	"build_name.i"		; the build's name and its game files' version (build_name.py)
 	SECTION	Program,code
-	INCLUDE	"am2cpu_code.i"		; Thalions Rasterer, beim Bau (docs/02 A7); DEVIATION (goals 1 and 2), docs/17-deviations.md D2
+	INCLUDE	"am2cpu_code.i"		; Thalions Rasterer, beim Bau (docs/02 A7); DEVIATION (goals 1 and 2) D2
 	INCLUDE	"src/HULL/D3_SUP.S"	; 3D: Schirm, Weichen
 	INCLUDE	"src/HULL/COMBAT_SUP.S"	; Kampf: Zoom der Kampfobjekte (hinter am2cpu_code.i)
 	INCLUDE	"src/HULL/MUSIK_SUP.S"	; Musik: Schattenbloecke unter Thalions Spieler (docs/13)
-	INCLUDE	"src/HULL/D3_FLOOR.S"	; 3D: the texel loop of floor and ceiling; DEVIATION (goal 1), docs/17-deviations.md D9
+	INCLUDE	"src/HULL/D3_FLOOR.S"	; 3D: the texel loop of floor and ceiling; DEVIATION (goal 1) D9
 	SECTION	Program,code
 ; Die Farbtabelle des ST erst hier: vorn waere sie zwischen MAIN.S und
 ; D3_SUP.S gewachsen, und MAIN.S erreicht D3_einrichten mit bsr.
@@ -234,7 +234,7 @@
 	ENDC
 ; The 3D walls behind ST_LIB.S: in front, they pushed ST_LIB.S out of the
 ; reach of LIBRARY.S's bsr.
-	INCLUDE	"src/HULL/D3_WALLS.S"	; 3D: the column loop of opaque walls, both machines; DEVIATION (goal 1), docs/17-deviations.md D8, D10
+	INCLUDE	"src/HULL/D3_WALLS.S"	; 3D: the column loop of opaque walls, both machines; DEVIATION (goal 1) D8, D10
 	SECTION	Program,code
 	INCLUDE	"src/HULL/AM2_CPU_STUBS.S"
 	SECTION	Program,code

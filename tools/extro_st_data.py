@@ -37,7 +37,7 @@ mask ? B : background.
     does not vanish;
   - X = A xor B, so the mix is A xor (X and mask).
 
-DEVIATION (goals 1 and 2), docs/17-deviations.md D3: precomputed graphics,
+DEVIATION (goals 1 and 2) D3: precomputed graphics,
 16 colours.
 """
 

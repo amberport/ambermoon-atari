@@ -1,0 +1,77 @@
+BUGREPRT 1.0 - Ambermoon Atari bug report
+
+== START.TXT ==
+ Ambermoon Atari 0.9.5.1 (test)
+ Program at $0002E604 (ST-RAM)
+
+== Crash record at $380 ==
+no new record: values below are old
+exception 0 other
+D0-D7 00E006E0 00E006E0 00E006E0 00E006E0 
+      00E006E0 00E006E0 00E006E0 00E006E0 
+A0-A7 00E006E0 00E006E0 00E006E0 00E006E0 
+      00E006E0 00E006E0 00E006E0 00E006E0 
+USP   00E006E0
+stack 00E0 06E0 00E0 06E0 00E0 06E0 00E0 06E0 
+      00E0 06E0 00E0 06E0 00E0 06E0 00E0 06E0 
+frame 68010+, format/vector 06E0
+SR 00E0 PC 06E000E0
+PC outside RAM, no dump
+
+== System ==
+TOS 0206 date 06072025 conf 0007 GEMDOS 2000
+_longframe 0001
+Getrez 0000 sync FE shifter FC screen 003F8000
+Blitmode 0000 (bit 1: blitter there; FFFF: not asked)
+
+== Memory ==
+phystop 00400000 membot 000108CC memtop 003F8000
+TT-RAM top 00000000
+largest free block ST-RAM 3968 KB, TT-RAM 0 KB
+
+== Cookie jar at 000074E0, entries 10
+_CPU 0000001E
+_VDO 00000000
+_FPU 00000000
+_MCH 00000000
+_SND 00000001
+_AKP 00000303
+_IDT 0000012F
+_FDC 00415443
+XHDI 00E0A56A
+SCSI 00003D4C
+
+== MFP $FFFA01-$FFFA1D ==
+GPIP AER  DDR IERA IERB IPRA IPRB ISRA ISRB IMRA IMRB  VR TACR TBCR TCDCR
+  B1  00  00  14  60  00  00  00  00  14  60  48  00  00  51
+
+== Vectors ==
+0008 bus error      00E00664
+000C address error  00E00666
+0010 illegal instr. 00E00668
+0020 privilege      00E00934
+002C line F         00E00676
+0068 HBL            00E00748
+0070 VBL            00E0075E
+0084 trap 1 GEMDOS  00FA002A
+0088 trap 2 AES/VDI 00E12D00
+00B4 trap 13 BIOS   00E00BB2
+00B8 trap 14 XBIOS  00E00BC0
+0110 MFP Timer D    00E006E0
+0114 MFP Timer C    00E00808
+0118 MFP ACIA       00E00D14
+0120 MFP Timer B    00E006E0
+0134 MFP Timer A    00E006E0
+0400 etv_timer      00E12E78
+0404 etv_critic     00E00906
+0408 etv_term       00E13CC4
+0456 _vblqueue      000004CE
+
+== Probes ==
+VBR  00000000
+CACR 00003111
+MMU TC 80F04445 TT0 017E8107 TT1 807E8507
+FFFF820D STE video base low   reads FF
+FFFF8901 STE DMA sound ctrl   bus error
+FFFF8E21 Mega STE speed/cache bus error
+-- end --

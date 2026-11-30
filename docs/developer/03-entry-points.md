@@ -147,6 +147,12 @@ their return value:
 
 Each program also runs alone.
 
+**`AMBERCFG.PRG`** lies beside `AMBER.TOS`: a GEM program that shows the
+settings of `AMBFILES\AMBER.INF` for the machine it runs on, writes the
+file if anything changed, and starts `AMBER.TOS` from its own folder
+through `Pexec` (chapter 11). It is not part of the chain: the loader
+never starts it, and it hands nothing over but the file.
+
 ## The other entry points
 
 | Program | Entry | Our part |
@@ -155,3 +161,4 @@ Each program also runs alone.
 | `INTRO.TOS`, `EXTRO.TOS` | `start` in `intro/INTRO_SUP.S`, `extro/EXTRO_SUP.S` | hand-over to Thalion's hunks on the Amiga layer (`amiga/`, chapter 10) |
 | `FANTSYST.TOS`, `INTROST.TOS`, `EXTROST.TOS` | `start` in `fantasy_st/FANTASY_ST.S`, `intro_st/INTRO_ST.S`, `extro_st/EXTRO_ST.S` | the ST's own layers (chapter 10, "The ST") |
 | `AMBER.TOS` | `lader/lader.s` | all of it |
+| `AMBERCFG.PRG` | `tools/ambercfg/AMBERCFG.S` | all of it; keys, values and explanations from `shared/SETTINGS.S` (`set_table`, `set_help`) |

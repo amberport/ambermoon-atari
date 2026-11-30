@@ -26,7 +26,7 @@
 ; has (ST_LINES); Thalion's rows below it (248-255 of the lower clouds) are
 ; never shown and get no cloud.
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: the clouds drawn by
+; DEVIATION (goals 1 and 2) D3: the clouds drawn by
 ; our code from a shifted copy.
 ; ***************************************************************************
 

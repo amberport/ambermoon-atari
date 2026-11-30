@@ -117,4 +117,8 @@ SYNC_START	equ	ST_BORDER*ST_LINE	; line ST_BORDER
 SYNC_FROM		equ	SYNC_START+8	; read the counter from here on
 SYNC_K		equ	62		; shift count when read at the line start
 WAIT_BORDER	equ	200		; poll rounds before giving up (~15 lines)
-WAIT_SPLIT	equ	40		; poll rounds for the split (~3 lines)
+; Tb_split: the video counter ends the wait; the rounds are only a cap
+; against a hang and must last more than a line on any 68000.  40 rounds
+; (~3 lines at 8 MHz) were close to one line at 16 MHz with the Mega STE's
+; cache; 640 have room.  A 68020 or faster does not poll (Tb_split).
+WAIT_SPLIT	equ	640		; poll rounds for the split (cap, see above)

@@ -26,7 +26,7 @@
 ;       are in tools/intro_st_program.py; the names are the Falcon's where
 ;       it has them (docs/05c-ST.md).
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: K3, the blitter
+; DEVIATION (goals 1 and 2) D3: K3, the blitter
 ; and the display are ours.
 ;
 ; **Thalion's frame** (docs/11, 4.2): record in a0 = {pointer to the music
@@ -82,6 +82,7 @@ start:
 	move.w	#-1,Result
 	bsr	Machine_check
 	bne.b	.wrong
+	bsr	Border_setting		; AMBER.INF: LOWER_BORDER
 	bsr	Clouds_prepare		; our clouds (CLOUDS_ST.S)
 	bsr	Intro_setup
 	; Thalion's program, as the Amiga loader calls it: a0 = handover
@@ -117,7 +118,7 @@ start:
 
 	ifd	LADEADRESSE
 ; Load_address_show -- diagnosis build INTROSTD.TOS (T109, crash at 16 MHz on
-; the Mega STE): shows the start of TEXT, so a crash PC (tools/st_bomben)
+; the Mega STE): shows the start of TEXT, so a crash PC (BUGREPRT.TOS)
 ; minus it is the place in INTROST.map; then waits for a key.  a0 =
 ; basepage, kept.
 Load_address_show:
@@ -566,7 +567,29 @@ Mouse_vector:
 .r:	move.w	d1,Amiga_register+AR_POTGOR
 	lea	Amiga_register+AR_JOY0DAT,a1
 	move.b	2(a0),d0
-	add.b	d0,(a1)			; y
+	move.w	Window_top,d1
+	beq.b	.y
+	; LOWER_BORDER=CLOSED, DEVIATION (goal 1) D14: the pointer stays in the
+	; window (its top line from Window_top to WINDOW_LAST lines below)
+	ext.w	d0
+	bpl.b	.down
+	sub.w	Pointer_line,d1		; up: at most to the window's top
+	blt.b	.up
+	moveq	#0,d0
+	bra.b	.y
+.up:	cmp.w	d1,d0
+	bge.b	.y
+	move.w	d1,d0
+	bra.b	.y
+.down:	add.w	#WINDOW_LAST,d1		; down: at most to WINDOW_LAST
+	sub.w	Pointer_line,d1
+	bgt.b	.dn
+	moveq	#0,d0
+	bra.b	.y
+.dn:	cmp.w	d1,d0
+	ble.b	.y
+	move.w	d1,d0
+.y:	add.b	d0,(a1)			; y
 	move.b	1(a0),d0
 	add.b	d0,1(a1)		; x
 	rts
@@ -590,6 +613,13 @@ Mouse_vector:
 ; (T160); the display and Thalion's VBL wait, as they did when
 ; Screens_switch held the whole VBL off.
 ;
+; Colours: St_palette, which the display prepared at the end of the last
+; VBL, for a converted picture: its base, too, shows from this frame.  A
+; target screen shown directly (Shown_direct) has had its base since the
+; main flow; its colours are prepared here from Thalion's colour words, so
+; picture and colours change in the same frame, as on the Amiga (the cut
+; from space to a city came a frame late, 2026-11-29).
+;
 ; Frame_base: the Shifter reloads the video counter from the base registers
 ; a few lines before the VBL, and it stands still until the first line is
 ; fetched.  So the counter read here is the base this frame shows, whatever
@@ -607,15 +637,63 @@ Vbl:
 	addq.l	#1,Absturz_zaehler
 	endc
 	clr.b	MFP_TBCR.w
+	tst.b	Border_closed
+	bne.b	.closed
 	move.l	#Tb_border,VEK_TIMERB.w
 	move.b	#ST_BORDER-LEAD+1,MFP_TBDR.w
-	bclr	#0,MFP_IPRA.w
+	bra.b	.arm
+	; LOWER_BORDER=CLOSED: no border; the colour change of ST line 200
+	; at window line 200-Window_top, none when line 200 lies below it
+.closed:
+	move.w	Window_top,d0
+	beq.b	.timer_set
+	move.l	#Tb_split,VEK_TIMERB.w
+	move.w	#ST_BORDER+1,d1
+	sub.w	d0,d1
+	move.b	d1,MFP_TBDR.w
+.arm:	bclr	#0,MFP_IPRA.w
 	bclr	#0,MFP_ISRA.w
 	bset	#0,MFP_IERA.w
 	bset	#0,MFP_IMRA.w
 	move.b	#TB_EVENT_COUNT,MFP_TBCR.w
+.timer_set:
+	; a target screen shown directly: Display_switch wrote its base in the
+	; main flow, so it shows from this frame on, as Thalion's copper list
+	; does; its colours too, as Thalion's VBL copies them first ($2532)
+	tst.b	Shown_direct
+	beq.b	.palette
+	tst.b	Display_busy
+	bne.b	.palette		; a display at work: its own colours
+	cmp.l	#THALION_VBL,VEK_LEVEL3.w
+	bne.b	.palette
+	movem.l	Intro_h5_121C6,d0-d7
+	movem.l	d0-d7,Amiga_register+AR_COLOR00
+	movem.l	Intro_h5_121C6+32,d0-d7
+	movem.l	d0-d7,Amiga_register+AR_COLOR00+32
+	movem.l	a2-a3,-(sp)
+	bsr	Colours_prepare
+	movem.l	(sp)+,a2-a3
+.palette:
 	movem.l	St_palette,d0-d7	; prepared by the last display
 	movem.l	d0-d7,ST_PAL.w
+	; DEVIATION (goal 1) D14: the window glides (Window_glide); the new
+	; base shows from the next frame, with the Timer B set then
+	move.w	Window_goal,d0
+	cmp.w	Window_top,d0
+	bls.b	.glided			; it only glides down
+	moveq	#1,d0			; STE: a line each frame
+	tst.b	Is_ste
+	bne.b	.glide
+	moveq	#7,d0			; plain ST: 8 lines every 8th frame
+	and.l	Vbl_count,d0
+	bne.b	.glided
+	moveq	#8,d0
+.glide:	add.w	Window_top,d0
+	cmp.w	Window_goal,d0
+	bls.b	.apply
+	move.w	Window_goal,d0
+.apply:	bsr	Window_apply
+.glided:
 	ifd	SCREEN_DUMP
 	bsr	Dump_key		; DUMP_ST.S
 	endc
@@ -693,6 +771,7 @@ Space_begin:
 	move.l	a0,-(sp)
 	lea	Screens_space,a0
 	bsr	Screens_switch
+	bsr	Window_glide		; the credits below line 200
 	move.l	(sp)+,a0
 	moveq	#20,d7
 	jsr	Intro_h0_1250		; its flags hold at $4FC
@@ -710,6 +789,7 @@ Meteor_begin:
 	move.l	a0,-(sp)
 	lea	Screens_meteor,a0
 	bsr	Screens_switch
+	bsr	Window_none
 	move.l	(sp)+,a0
 	move.w	#200,d0
 	moveq	#4,d1
@@ -727,6 +807,7 @@ Clouds_begin:
 	bsr	Display_hold
 	lea	Screens_clouds,a0
 	bsr	Screens_switch
+	bsr	Window_menu		; the island and the menu text
 	move.l	(sp)+,a0
 	move.w	#256,d0
 	moveq	#4,d1
@@ -907,6 +988,8 @@ City_target:
 ; picture, once a city.  Covered: bsr $2ADA, the first word of bsr $240E.
 City_text:
 	move.l	d0,-(sp)
+	moveq	#WINDOW_CITY,d0		; Gemstone: a hard cut, the city whole
+	bsr	Window_next
 	move.l	Intro_h5_18,d0
 	addq.w	#1,Target_busy
 	bsr	Screen_before
@@ -935,6 +1018,10 @@ Picture_fetch:
 ; below and writes the text, all with the CPU.  Covered at $994: movea.l
 ; Intro_h5_12206,a0; at $A36: bsr $165E, the first word of bsr $240E.
 Twinlake_before:
+	move.l	d0,-(sp)
+	moveq	#WINDOW_TWINLAKE,d0	; its name whole, more of the picture
+	bsr	Window_next
+	move.l	(sp)+,d0
 	bsr	All_ensure
 	addq.w	#1,Target_busy
 	move.l	Intro_h5_12206,a0
@@ -1106,6 +1193,7 @@ Logo_begin:
 	sf	Overlay_menu
 	lea	Screens_logo,a0
 	bsr	Screens_switch
+	bsr	Window_none
 	movem.l	(sp)+,d0/a0
 	jmp	Intro_h0_1E6
 
@@ -1491,6 +1579,7 @@ Menu_hold:
 	SCENE	6
 	move.w	#MENU_TEXT_REG,Overlay_register
 	bsr	Display_hold
+	bsr	Window_menu		; with a save game the clouds are left out
 	move.l	#Intro_h6_C8C0,d0
 	jmp	Intro_h0_F54
 
@@ -1598,6 +1687,131 @@ Tb_border:
 .out:	bclr	#0,MFP_ISRA.w
 	movem.l	(sp)+,d0-d5/a0-a1
 	rte
+
+; ***************************************************************************
+; Tb_split -- LOWER_BORDER=CLOSED: the colours Thalion's copper list changes
+; at ST line 200 (Split_colours, as Tb_border's end), at the end of window
+; line 199-Window_top; the border stays shut.  DEVIATION (goal 1) D14.
+; ***************************************************************************
+Tb_split:
+	movem.l	d0-d1/a0-a1,-(sp)
+	clr.b	MFP_TBCR.w		; one event per frame
+	move.w	Split_count,d0
+	beq.b	.out
+	lea	Split_colours,a0
+	lea	ST_PAL.w,a1
+	subq.w	#1,d0
+.s:	move.w	(a0)+,d1		; register offset
+	move.w	(a0)+,0(a1,d1.w)
+	dbf	d0,.s
+.out:	bclr	#0,MFP_ISRA.w
+	movem.l	(sp)+,d0-d1/a0-a1
+	rte
+
+; ***************************************************************************
+; Border_setting -- AMBER.INF (shared/SETTINGS.S, E17): LOWER_BORDER=CLOSED
+; sets Border_closed (LCD screens, the STacy); OPEN or no line: the border
+; is opened as before.  The file in AMBFILES\ (started from AMBER.TOS) or
+; beside the program (started directly).  A 68020 and up (Cpu_cache) is
+; always CLOSED: Tb_border's nops are 68000 cycles, the switch to 60 Hz
+; misses the line (user, 2026-11-29).
+;   All registers are preserved.
+; ***************************************************************************
+Border_setting:
+	movem.l	d0/a0,-(sp)
+	lea	Inf_file,a0
+	bsr	Settings_read
+	tst.l	d0
+	bpl.b	.read
+	lea	Inf_file+9,a0		; without AMBFILES\
+	bsr	Settings_read
+.read:	cmp.b	#SET_CLOSED,Settings_lower_border
+	seq	Border_closed
+	tst.b	Cpu_cache		; DEVIATION (goal 1) D14
+	beq.b	.done
+	st	Border_closed
+.done:	clr.w	Window_top
+	clr.w	Window_goal
+	move.w	#-1,Window_pending
+	clr.l	Window_offset
+	movem.l	(sp)+,d0/a0
+	rts
+
+; ***************************************************************************
+; Window_low, Window_none -- at a scene's start: with LOWER_BORDER=CLOSED
+; the ST shows lines WINDOW_LOW..WINDOW_LOW+199 or 0..199 of the picture
+; (Base_set adds Window_offset).  DEVIATION (goal 1) D14: Thalion's picture
+; is cut to 200 lines; the way back is LOWER_BORDER=OPEN.  With the border
+; open the window stays 0.
+;
+; Window_glide -- the space scene: the window stays where it is (0, the
+; logo's) and the Vbl moves it down to WINDOW_LOW, a line each frame on the
+; STE, 8 lines every 8th frame on a plain ST (its base moves by 256 bytes).
+; The logo's stars stand still at the cut and the space scene shows them
+; where they were; a jump of the window by 40 lines moved them all at once
+; (user, 2026-11-29).  The glide is over before the sun shows.  Window_menu
+; and Window_none end a glide.
+;
+; Window_next -- at a hard cut inside a scene (Gemstone, Twinlake): the
+; window's top line d0.w from the next new picture on (Base_set takes it
+; when the base changes), so the picture still shown keeps its window.
+; Ends a glide.
+;   All registers are preserved.
+; ***************************************************************************
+Window_glide:
+	tst.b	Border_closed
+	beq.b	.out
+	move.w	#WINDOW_LOW,Window_goal
+.out:	rts
+
+Window_next:
+	tst.b	Border_closed
+	beq.b	.out
+	move.w	sr,-(sp)
+	or.w	#$0700,sr
+	move.w	d0,Window_goal
+	move.w	d0,Window_pending
+	move.w	(sp)+,sr
+.out:	rts
+
+Window_menu:
+	move.l	d0,-(sp)
+	moveq	#WINDOW_MENU,d0
+	bra.b	Window_set
+Window_none:
+	move.l	d0,-(sp)
+	moveq	#0,d0
+Window_set:
+	tst.b	Border_closed
+	bne.b	.closed
+	moveq	#0,d0
+.closed:
+	move.w	sr,-(sp)
+	or.w	#$0700,sr		; no glide step between the two
+	move.w	d0,Window_goal
+	move.w	#-1,Window_pending
+	bsr.b	Window_apply
+	move.w	(sp)+,sr
+	move.l	(sp)+,d0
+	rts
+
+; Window_apply -- the window's top line d0.w now: Window_top, Window_offset
+; and the base of the picture shown.  From the main flow and the Vbl.
+;   All registers are preserved.
+Window_apply:
+	move.l	d0,-(sp)
+	move.w	d0,Window_top
+	mulu	#ST_LINE,d0
+	cmp.l	Window_offset,d0
+	beq.b	.same
+	move.l	d0,Window_offset
+	move.l	Base_now,d0
+	beq.b	.same
+	bsr	Base_set		; the picture shown, in the new window
+.same:	move.l	(sp)+,d0
+	rts
+
+	include	"shared/SETTINGS.S"	; AMBER.INF (E17), from main
 
 	include	"SHOW_ST.S"
 	include	"TARGET_ST.S"
@@ -1761,6 +1975,8 @@ Screens_menu:
 Text_no_st:
 	dc.b	"Das Intro (INTROST.TOS) braucht einen ST oder STE",13,10
 	dc.b	"mit Farbmonitor.  Taste druecken.",13,10,0
+Inf_file:
+	dc.b	"AMBFILES\AMBER.INF",0	; Border_setting (built without -esc)
 Text_cursor_off:
 	dc.b	27,'f',0
 Text_cursor_on:
@@ -1796,6 +2012,11 @@ St_palette:		ds.w	16	; written to the ST at the next VBL
 Split_count:		ds.w	1	; colours Tb_border sets at line 200
 Screens_busy:		ds.w	1	; byte 0: Screens_switch at work (Vbl)
 Split_colours:		ds.w	2*4	; register offset, ST value
+Window_offset:		ds.l	1	; Window_top lines in bytes (Base_set)
+Window_top:		ds.w	1	; first ST line shown; 0 with the border open
+Window_goal:		ds.w	1	; Window_top glides there (Window_glide)
+Window_pending:		ds.w	1	; -1, or the top from the next picture on
+Pointer_line:		ds.w	1	; ST line of the pointer's top (Pointer_draw)
 Colour_table:		ds.w	$1000	; Amiga $0RGB -> ST register value
 Amiga_register:		ds.b	AR_SIZE
 Amiga_cia_a:		ds.b	2
@@ -1811,6 +2032,7 @@ Is_mste:		ds.b	1
 Cpu_ab_68010:		ds.b	1	; Machine_check: frames carry a format word
 Cpu_cache:		ds.b	1	; Machine_check: 0 none, 1 68020/030, 2 68040/060
 Menu_st_ready:		ds.b	1	; Menu_st holds this scene's picture
+Border_closed:		ds.b	1	; LOWER_BORDER=CLOSED (Border_setting)
 	even
 	include	"amiga_notaus_bss.i"
 			ds.b	EXEC_ENTRIES*6

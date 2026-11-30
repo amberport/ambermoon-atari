@@ -53,7 +53,7 @@
 ; writer we do not know.  Every writer of ours runs inside Target_busy, so
 ; that compare never sees lines written but not yet marked.
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: Thalion's screens
+; DEVIATION (goals 1 and 2) D3: Thalion's screens
 ; in ST format, blits redirected.
 ; ***************************************************************************
 

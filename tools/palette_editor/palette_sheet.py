@@ -466,10 +466,12 @@ def viewers(game, d, e):
 def palette_data(e):
     """What st_group.js needs of an entry: Thalion's colours, their OKLab
     points (computed here, so that no pow() of two languages has to agree),
-    the counted points and which of them Python holds as floats (py_sum)."""
+    the counted points and which of them Python holds as floats (py_sum), and
+    whether a 3D city uses it (the sky colour then has a register of its own)."""
     counts = [e.counts.get(i, 0) for i in range(32)]
     return {"pal": list(e.pal), "ok": [list(stp.oklab(w & 0xFFF)) for w in e.pal],
-            "counts": counts, "countsFloat": [isinstance(c, float) for c in counts]}
+            "counts": counts, "countsFloat": [isinstance(c, float) for c in counts],
+            "city": bool(e.city)}
 
 
 # ---------------------------------------------------------------- the check against st_palettes.py
@@ -516,7 +518,7 @@ def python_result(e, method, own, ramp, colours, ste, st):
     corr = types.SimpleNamespace(colours={n: colours}, ste={n: ste}, st={n: st},
                                  own={n: [tuple(g) for g in own]}, ramp={n: ramp})
     try:
-        x = stp.Entry(e.names, e.pal, corr, e.counts, method)
+        x = stp.Entry(e.names, e.pal, corr, e.counts, method, city=e.city)
     except SystemExit as err:
         return {"error": str(err)}
     return {"tab": x.tab, "ste": x.ste, "st": x.st}
@@ -923,6 +925,13 @@ function controls(slug) {
     String.fromCharCode(65 + k) + ": " + g.join(" "),
     el("button", {title: "dissolve this own register",
                   onclick: () => change(slug, l => { l.own.splice(k, 1); })}, "×"))));
+  // A 3D city's palette: st_palettes.py gives the sky colour a register of
+  // its own when no own line holds it (Timer B steps the sky through it);
+  // fixed, never written as a line.
+  if (s.result && !s.result.error && s.result.own.length > s.cur.own.length)
+    groups.append(el("span", {class: "grp", title: "a 3D city uses this palette: the ST's " +
+      "Timer B steps the sky through this register; st_palettes.py sets it, no line"},
+      String.fromCharCode(65 + s.cur.own.length) + ": " + STG.SKY_COLOUR + " (sky, fixed)"));
   const make = el("button", {onclick: () => {
     const cs = [...s.sel].sort((a, b) => a - b);
     if (!cs.length) return;
@@ -1014,10 +1023,10 @@ function refresh(slug, pictures) {
   controls(slug);
   if (r.error) d.err.textContent = "These lines cannot be built: " + r.error + ".";
   const cs = coloursOf(slug, r);
-  const ownOf = {};
-  s.cur.own.forEach((g, k) => g.forEach(c => { ownOf[c] = k; }));
+  const ownOf = {}, own = r.error ? s.cur.own : r.own;
+  own.forEach((g, k) => g.forEach(c => { ownOf[c] = k; }));
   const nui = r.error ? 0 : new Set(r.tab.slice(RAMP0)).size;
-  const ownRegs = new Set(r.error ? [] : s.cur.own.map((g, k) => nui + k + 1));
+  const ownRegs = new Set(r.error ? [] : own.map((g, k) => nui + k + 1));
   for (let i = 0; i < 32; i++) {
     const t = d.rows.thal.children[i + 1];
     t.style.background = css(cs.Thalion[i]);
@@ -1057,7 +1066,7 @@ function refresh(slug, pictures) {
     ". Set them again or take the old lines back." : "";
   d.info.textContent = r.error ? "" :
     (r.weighted ? "weighted by the counted points" : "unweighted") + "; registers: " + nui +
-    " UI, " + s.cur.own.length + " own, " + (new Set(r.tab.slice(1)).size - nui - s.cur.own.length) +
+    " UI, " + own.length + " own, " + (new Set(r.tab.slice(1)).size - nui - own.length) +
     " by the method" + (changed(s) ? "; changed against the file" : "; as in the file");
   // all methods
   d.cmp.textContent = "";

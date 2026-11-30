@@ -16,6 +16,7 @@
 "use strict";
 const STG = (() => {
   const RAMP0 = 26, RAMP_REGS = 5, PENALTY = 1, DEFAULT_METHOD = "unweighted";
+  const SKY_COLOUR = 9;   // C3_raster_colour: the sky gradient of 3D cities
 
   const quarter = w => [((w >> 8) & 15) * 4, ((w >> 4) & 15) * 4, (w & 15) * 4];
   // Python's round(): half to even
@@ -214,16 +215,20 @@ const STG = (() => {
   const methodSpace = m => m.endsWith(" oklab") ? "oklab" : "rgb";
   const stFromSte = v => (v >> 1) & 0x777;
 
-  // Entry of st_palettes.py.  p = {pal, ok, counts|null, countsFloat}; c = {method, own,
-  // ramp, hand: {colours: {c: r}, ste: {r: v}, st: {r: v}}}
+  // Entry of st_palettes.py.  p = {pal, ok, counts|null, countsFloat, city}; c = {method,
+  // own, ramp, hand: {colours: {c: r}, ste: {r: v}, st: {r: v}}}.  The result's own is
+  // c.own plus, for a 3D city's palette (p.city), the sky colour's group of its own
+  // when no group holds it, as Entry appends it.
   function compute(p, c) {
     const floor = methodFloor(c.method);
     const weights = floor !== null && p.counts ? floored(p.counts, p.countsFloat, floor) : null;
+    const own = c.own.map(g => g.slice());
+    if (p.city && !own.some(g => g.includes(SKY_COLOUR))) own.push([SKY_COLOUR]);
     const values = [];
-    c.own.forEach(g => g.forEach(i => values.push(p.pal[i] & 0xFFF)));
+    own.forEach(g => g.forEach(i => values.push(p.pal[i] & 0xFFF)));
     if (new Set(values).size < values.length)
       return {error: "two own groups hold the same colour value"};
-    const r = stRamp(p, c.ramp, weights, methodSpace(c.method), c.own);
+    const r = stRamp(p, c.ramp, weights, methodSpace(c.method), own);
     if (r.error) return r;
     const tab = r.tab.slice(), auto = r.tab;
     const hand = c.hand || {colours: {}, ste: {}, st: {}};
@@ -239,7 +244,7 @@ const STG = (() => {
       for (let i = 1; i < 32; i++) if (tab[i] === reg) { f = i; break; }
       rep.push(f);
     }
-    return {tab, auto, mean, ste, st, rep, weighted: weights !== null};
+    return {tab, auto, mean, ste, st, rep, own, weighted: weights !== null};
   }
 
   // Corrections of st_palettes.py: {names: {name: {method, note, own: [[c..]],
@@ -298,6 +303,6 @@ const STG = (() => {
     return {names, keep: keep.join(""), bad};
   }
 
-  return {compute, readFile, methodKey, methodFloor, RAMP0, RAMP_REGS, DEFAULT_METHOD, pyRound};
+  return {compute, readFile, methodKey, methodFloor, RAMP0, RAMP_REGS, DEFAULT_METHOD, SKY_COLOUR, pyRound};
 })();
 if (typeof module !== "undefined") module.exports = STG;

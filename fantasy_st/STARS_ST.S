@@ -8,7 +8,7 @@
 ; CLAUDE.md (goal 1) allows own routines here, it names the logo build-up
 ; in the fantasy intro.
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3 (E41).
+; DEVIATION (goals 1 and 2) D3 (E41).
 ;
 ; **What stays Thalion's:** FAIRY.S is not changed, its make_magic and
 ; make_funkel2 just are not called (Fairy_flow).  Ours keep Thalion's

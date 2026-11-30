@@ -2,6 +2,10 @@
 ; MUSIK_YM.S -- Big Alecs YM-Fassung der Musik und die Weiche davor.
 ; Eingebunden am Ende von MUSIK_SUP.S, im Falcon- und im ST-Bau.  docs/13 6.
 ;
+; DEVIATION (goals 1 and 2) D6: Big Alec's arrangement and player, taken
+; from the SNDH file at build time (MUSIK_YM.BIN, loaded by ym_install),
+; play instead of Thalion's music from Music.amb.
+;
 ; **Die Weiche.**  Thalions Set_music und Remove_music rufen ueber das Makro
 ; music (vorspann.i) Music_routine+0/+12/+16.  Seit 2026-10-10 ist
 ; Music_routine diese Sprungtabelle; Thalions Spieler aus AM2_CPU heisst

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """am2cpu_code.py -- Thalions Routinen der Bibliothek, beim Bau aus AM2_CPU.
 
-DEVIATION (goals 1 and 2), docs/17-deviations.md D2: Thalion's library
+DEVIATION (goals 1 and 2) D2: Thalion's library
 routines taken from AM2_CPU at build time.
 
 **Entscheidung (Nutzer, 2026-09-28).**  Die CPU-Fassungen der 3D-Rasterer

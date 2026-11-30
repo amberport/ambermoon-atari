@@ -26,6 +26,8 @@ Keys and defaults:
                    ambermoon_gamedata/ambermon.snd
     AMBER_TOS      TOS image for Hatari (tools/hatari/teste.sh)
                    ambermoon_gamedata/TOS404.IMG
+    AMBER_TOS_ST   ST/STE TOS image for Hatari (tools/trailer/)
+                   ambermoon_gamedata/TOS162.IMG
     AMBER_OBJDUMP  m68k objdump; no default, am2cpu_read.objdump() searches
     AMBER_FALCON   the test Falcon's address for uIPtool (testpaket.py
                    falcon); no default, an address, not a path
@@ -61,6 +63,7 @@ KEYS = {
     "AMBER_URCODE": ("URCODE", "ambermoon-main-asm/src"),
     "AMBER_YMSNDH": ("YMSNDH", "ambermon.snd"),
     "AMBER_TOS": ("TOS", "TOS404.IMG"),
+    "AMBER_TOS_ST": ("TOS_ST", "TOS162.IMG"),
     "AMBER_OBJDUMP": ("OBJDUMP", None),
     "AMBER_FALCON": ("FALCON_IP", None),
     "AMBER_DOWNLOAD": ("DOWNLOAD", None),

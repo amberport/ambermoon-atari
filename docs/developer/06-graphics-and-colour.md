@@ -42,7 +42,9 @@ backgrounds with `Get_block` (`d5` = 5) and puts them back later. That
 round trip is lossless only if every routine keeps the rule: the bank is
 dropped on saving and comes back from the line on restoring. A graphic widened in advance would break it.
 
-**Speed**. Thalion redraws the 2D map in every frame,
+**Speed**. The widening is work of our library, not of Thalion's code:
+Thalion hands over five planes as on the Amiga, and the conversion costs
+time only here. Thalion redraws the 2D map in every frame,
 about 200 tiles. `Kachel_holen` widens each tile once and afterwards
 only copies. An entry is valid only for identical source contents,
 because Thalion keeps restoring backgrounds at the same address.

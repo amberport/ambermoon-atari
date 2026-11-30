@@ -15,7 +15,7 @@ Ours uses Thalion's pieces only at the entries named below.
 Places are 1.20 offsets, (hunk, offset).
 """
 
-# DEVIATION (goal 1), docs/17-deviations.md D8, D9, D12: our put_dpoly,
+# DEVIATION (goal 1) D8, D9, D12: our put_dpoly,
 # draw_zoomshape, Draw_ceiling and Draw_floor (D3_WALLS.S, D3_ZOOM.S,
 # D3_FLOOR.S) carry Thalion's names; Thalion's pieces get these instead.
 UMBENENNEN = {

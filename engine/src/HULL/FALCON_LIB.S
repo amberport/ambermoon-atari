@@ -1108,3 +1108,8 @@ Dr_anzahl:	ds.w	1		; places in Dr_puffer, 0 = nothing to write
 Dr_rl:		ds.l	1		; Letzte_RL when Dr_puffer was filled
 Dr_puffer:	ds.l	PLAETZE*32	; per place: VIDEL address, 31 colours
 	SECTION	Program,code
+
+; Swap_check -- after Anzeige_setzen's wait (LIBRARY.S).  The ST reads its
+; video counter there (ST_LIB.S); the Falcon's VBL count is no late one.
+Swap_check:
+	rts

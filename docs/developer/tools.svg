@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" width="960" height="390" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 408" width="960" height="408" font-family="Helvetica, Arial, sans-serif">
   <defs>
     <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
     </marker>
   </defs>
-  <rect x="0" y="0" width="960" height="390" rx="12" fill="#ffffff"/>
-  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">The tools in six groups (tools/)</text>
+  <rect x="0" y="0" width="960" height="408" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">The tools in seven groups (tools/)</text>
   <rect x="24" y="60" width="280" height="124" rx="6" fill="#ffffff" stroke="#888888"/>
   <text x="36" y="80" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">1 · Paths and build</text>
   <text x="36" y="97" font-size="12" fill="#333" xml:space="preserve">paths.py: where things lie</text>
@@ -43,7 +43,12 @@
   <text x="668" y="237" font-size="12" fill="#333" xml:space="preserve">st_palettes.py + st_palettes.txt (D1)</text>
   <text x="668" y="254" font-size="12" fill="#333" xml:space="preserve">palette_editor/ (the page)</text>
   <text x="668" y="271" font-size="12" fill="#333" xml:space="preserve">farbreduktion.py, *_st_build.sh,</text>
-  <text x="668" y="288" font-size="12" fill="#333" xml:space="preserve">st_shot.py, st_rand/, st_bomben/</text>
-  <rect x="24" y="326" width="912" height="40" rx="6" fill="#ffffff" stroke="#888888"/>
-  <text x="480.0" y="346" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">What tools write from Thalion's files goes into build/ and never into the repository; the repository holds the tools and the places they read.</text>
+  <text x="668" y="288" font-size="12" fill="#333" xml:space="preserve">st_shot.py, st_rand/</text>
+  <rect x="24" y="326" width="280" height="64" rx="6" fill="#ececec" stroke="#666666"/>
+  <text x="36" y="346" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">7 · On the Atari</text>
+  <text x="36" y="363" font-size="12" fill="#333" xml:space="preserve">ambercfg/: AMBERCFG.PRG</text>
+  <text x="36" y="380" font-size="12" fill="#333" xml:space="preserve">bugreport/: BUGREPRT.TOS</text>
+  <rect x="340" y="326" width="596" height="64" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="638.0" y="346" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">What tools write from Thalion's files goes into build/ and never</text>
+  <text x="638.0" y="363" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">into the repository; the repository holds the tools and the places they read.</text>
 </svg>

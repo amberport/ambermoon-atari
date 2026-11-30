@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """am2cpu_extract.py -- the data of the unreleased library, at build time.
 
-DEVIATION (goals 1 and 2), docs/17-deviations.md D2: library data taken
+DEVIATION (goals 1 and 2) D2: library data taken
 from AM2_CPU at build time.
 
 Thalion's code addresses data that is in no released source and no game file,

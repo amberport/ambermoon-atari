@@ -1,5 +1,28 @@
 # Release notes
 
+## 0.9.6
+
+### ST/STE
+
+- **Faster 3D:** precalculated data are cached longer, so a return to a 3D map is faster now.
+- **The blitter fills boxes** (windows, text areas) on an STE or Mega STE; 2D maps need a little less work per frame.
+- **STacy, LCD screens and accelerated STs:**
+  - The screen hack that opens the lower border, so that the ST intros show about 230 of the Amiga intros' 256 lines, can be turned off: `LOWER_BORDER=CLOSED` in `AMBER.INF`. The intros then keep 200 lines and adjust their view to the relevant part of each scene. On a 68020 or faster this is always so.
+  - A crash on a 68030 at 40 MHz is fixed.
+  - Screen drawing is more stable, in 2D maps above all.
+
+### Both machines
+
+- **Faster loading:** files are copied in longwords.
+- **The settings window `AMBERCFG.PRG`** beside `AMBER.TOS`: it names the machine, shows the settings this machine reads, saves them to `AMBER.INF` and starts the game.
+- **`AMBFILES\BUGREPRT.TOS`:** after bombs on an ST, STE, Mega STE, an accelerated ST or the Falcon, start it from the desktop; it writes `BUGREPRT.TXT` for the bug report.
+- **`CREDITS.TXT`** beside `AMBER.TOS`.
+- **A guide for players:** [docs/testers/playing.md](docs/testers/playing.md), the settings and the lower border.
+
+### Not in this release
+
+- **YM music for the intro and the extro.**
+
 ## 0.9.5.1 (bugfix)
 
 - **ST/STE with a 68020/68030 accelerator:** the ST programs run again on an ST or STE with a 68020 or 68030 (and in emulators set up that way); 0.9.5 crashed there in the game, the intro and the extro. Nothing else changed.
@@ -60,7 +83,7 @@ Every part of the game now runs on the Falcon: 2D and 3D maps with floor and cei
 
 ### Faster 3D on both machines
 
-To speed up 3D, some of Thalion's 3D code is now replaced by our own. What changed, how much it gains and how to switch each part back to Thalion's code at build time is in [docs/17-deviations.md](docs/17-deviations.md).
+To speed up 3D, some of Thalion's 3D code is now replaced by our own. What changed, how much it gains and how to switch each part back to Thalion's code at build time is in [docs/developer/13-deviations.md](docs/developer/13-deviations.md).
 
 Optional: `COARSE_WALLS=YES` in `AMBER.INF` draws the walls coarser while the view moves and sharp again when it stands. Off by default.
 

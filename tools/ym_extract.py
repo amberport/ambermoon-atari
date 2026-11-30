@@ -9,6 +9,9 @@ pieces into one file, which the SNDH archive carries as
 never supplied with the port and never goes into the repository, nor does
 anything this tool writes.
 
+DEVIATION (goals 1 and 2) D6: Big Alec's arrangement and player from the
+SNDH file instead of Thalion's music.
+
 The way (worked out 2026-10-27 against the block of the demo disk, which
 the build took until then):
 

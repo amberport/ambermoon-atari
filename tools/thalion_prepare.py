@@ -21,7 +21,7 @@ Made files (raw, Load_file reads raw files as they are):
                       puts up the character editor)
     Save.00-Save.10   each a copy of Initial/
 
-DEVIATION (goal 2), docs/17-deviations.md D7: Text.amb, Objects.amb and
+DEVIATION (goal 2) D7: Text.amb, Objects.amb and
 Button_graphics are made from AM2_CPU before run time and delivered as game
 files; 1.2x has them as files of its own.  The way back:
 read them from AM2_CPU at run time (the places are those of the virtual

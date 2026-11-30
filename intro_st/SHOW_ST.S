@@ -22,7 +22,7 @@
 ;      list for Tb_border
 ;   5. the mouse pointer (sprites 0 and 1) into the shown ST screen
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: 16 colours, plane 4
+; DEVIATION (goals 1 and 2) D3: 16 colours, plane 4
 ; as an overlay, the pointer in the nearest registers (docs/17 lists what
 ; looks different).
 ;
@@ -43,7 +43,7 @@
 ; logo zooms (it leaves 13 and 14 unused; Zoom_clear, INTRO_ST.S) and 15 in
 ; the menu (its picture leaves 15 unused in every version, 1.01 to 1.21;
 ; with 1 the clouds' colour eed faded with Thalion's text, T150).
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: those 8 THALION
+; DEVIATION (goals 1 and 2) D3: those 8 THALION
 ; pixels show the stars' white.  The menu's text colours 16-31 are one
 ; colour (31) apart from 30, its background colour 9 shows as 8 (T150).
 ;
@@ -312,14 +312,27 @@ Show_new:
 ; ***************************************************************************
 ; Base_set -- d0.l = the video base, from the next frame on.  High, mid,
 ; then the STE's low byte (a write to high or mid clears it).  Which base
-; a frame shows, the Vbl reads from the counter (Frame_base).
+; a frame shows, the Vbl reads from the counter (Frame_base).  With
+; LOWER_BORDER=CLOSED the Shifter gets d0 + Window_offset (Window_set,
+; INTRO_ST.S); Base_now stays the picture's base.  A window Window_next
+; left pending is taken with a new base, at the cut.
 ;   All registers are preserved.
 ; ***************************************************************************
 Base_set:
 	movem.l	d0-d1,-(sp)
 	move.w	sr,-(sp)
 	or.w	#$0700,sr		; the VBL calls it too: no mixed base
+	move.w	Window_pending,d1	; DEVIATION (goal 1) D14: a hard cut's
+	bmi.b	.window			; window from the new picture on
+	cmp.l	Base_now,d0
+	beq.b	.window
+	move.w	d1,Window_top
+	mulu	#ST_LINE,d1
+	move.l	d1,Window_offset
+	move.w	#-1,Window_pending
+.window:
 	move.l	d0,Base_now
+	add.l	Window_offset,d0	; DEVIATION (goal 1) D14: CLOSED's window
 	move.l	d0,d1
 	swap	d1
 	move.b	d1,VBASE_HIGH.w
@@ -719,7 +732,7 @@ Overlay_apply:
 ;   anything else (the text, colour 31)       -> MENU_TEXT_REG
 ; Used by Menu_overlay (rows already in the ST screen) and Text_bring
 ; (TARGET_ST.S: straight from the buffer, each word written once).
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: the menu's colour 9
+; DEVIATION (goals 1 and 2) D3: the menu's colour 9
 ; shows as colour 8.
 ; ***************************************************************************
 	if	(MENU_HIGH_REG<>9)|(MENU_HIGH_AS<>8)|(MENU_TEXT_REG<>15)
@@ -918,6 +931,7 @@ Pointer_draw:
 	bls.b	.lines
 	moveq	#POINTER_LINES,d4
 .lines:	sub.w	#RASTER_TOP,d3		; ST line
+	move.w	d3,Pointer_line		; Mouse_vector keeps it in the window
 	tst.w	d2
 	bmi	.out
 	cmp.w	#320-32,d2

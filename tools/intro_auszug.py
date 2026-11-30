@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """intro_auszug.py -- was die Bibliothek aus Ambermoon_intro braucht, beim Bau.
 
-DEVIATION (goals 1 and 2), docs/17-deviations.md D4: the texts of our own
+DEVIATION (goals 1 and 2) D4: the texts of our own
 start menu, taken from Ambermoon_intro at build time.
 
 Das Startmenue (WEITERSPIELEN, NEUE QUEST STARTEN, INTRO, QUIT) steht im

@@ -1350,12 +1350,8 @@ lf_kein_jh:
 	beq	lf_rohfrei
 	move.w	d0,d4
 	bsr	Block_adresse
-	move.l	d0,a1
-	move.l	a2,a0
-	move.l	d6,d0
-	bsr	Copy_memory		; gepackten Block hineinkopieren
-	move.l	a1,a0
-	bsr	Decompress		; an Ort und Stelle
+	move.l	d0,a1			; a1 = buffer, a2 = the LOB block
+	bsr	Decompress_from		; body straight to the buffer end, unpacked
 	moveq	#0,d0			; auf die entpackte Groesse verkleinern
 	move.w	d4,d0
 	move.l	d5,d1
@@ -1534,6 +1530,13 @@ os_zurueck:
 ;
 ;   IN : a0 = Puffer, der den gepackten Block am Anfang traegt
 ;   Alle Register werden erhalten.
+;
+; The body moves with Copy_memory_back (longwords, docs/05c wish
+; 2026-11-26).  So that source and destination have the same parity, the
+; body may end one byte before the buffer end (dc_place); the LOB blocks of
+; the game files need at most 72 of the 256 bytes of Default_safety_factor
+; (1.07 en, all 17 blocks unpacked through Decompress and Load_file, counted
+; on 2026-11-26 with the reader and writer positions of LOB).
 ; ***************************************************************************
 Decompress:
 	addq.w	#1,Data_change_count	; new data (MEMORY.S, the ST's tile cache)
@@ -1544,31 +1547,57 @@ Decompress:
 	bne.b	dc_out
 	cmp.b	#'B',3(a0)
 	bne.b	dc_out
-	move.l	4(a0),d1
-	and.l	#$00FFFFFF,d1		; entpackte Groesse (Byte 4 ist Kennung)
-	move.l	8(a0),d2		; gepackte Rumpflaenge
 	move.l	a0,a3			; Pufferanfang = spaeteres Ziel
-	; ---- Rumpf ans Pufferende schieben ----
-	move.l	a3,a1
-	add.l	d1,a1
-	add.l	#Default_safety_factor,a1
-	sub.l	d2,a1			; a1 = neuer Rumpfanfang
+	move.l	a0,a2			; the block lies at the buffer start
+	bsr.b	dc_place		; d1, d2, a1
+	lea	12(a3),a0		; ---- Rumpf ans Pufferende schieben ----
 	move.l	d2,d0
-	beq.b	dc_entpacken		; leerer Rumpf
-	lea	12(a3),a0		; hinter das alte Rumpfende
-	add.l	d2,a0
-	move.l	a1,a2			; hinter das neue Rumpfende
-	add.l	d2,a2
-dc_kop:	move.b	-(a0),-(a2)		; rueckwaerts -- die Bereiche ueberlappen
-	subq.l	#1,d0
-	bne.b	dc_kop
-dc_entpacken:
+	bsr	Copy_memory_back	; backwards: the areas overlap
+	bra.b	dc_unpack
+
+; ***************************************************************************
+; Decompress_from -- ours, the second entry into Decompress, for Load_file:
+; the packed block lies in a memory block of its own, so its body goes
+; straight to where Decompress would move it.  One pass less.
+;   IN : a1 = buffer (unpacked size + Default_safety_factor)
+;        a2 = the LOB block (checked by the caller)
+;   All registers kept.
+; ***************************************************************************
+Decompress_from:
+	addq.w	#1,Data_change_count	; new data (MEMORY.S, the ST's tile cache)
+	movem.l	d0-d2/a0-a3,-(sp)
+	move.l	a1,a3			; the buffer start, the later destination
+	bsr.b	dc_place		; d1, d2, a1
+	lea	12(a2),a0
+	move.l	d2,d0
+	bsr	Copy_memory		; separate blocks: forwards
+dc_unpack:
 	move.l	a1,a0			; Quelle: der verschobene Rumpf
 	move.l	a3,a1			; Ziel:   der Pufferanfang
 	move.l	d1,d0			; entpackte Groesse
 	bsr	LOB_decompress
 dc_out:
 	movem.l	(sp)+,d0-d2/a0-a3
+	rts
+
+; Where the body goes.  IN: a2 = the LOB block, a3 = the buffer.
+; OUT: d1 = unpacked size, d2 = packed body length, a1 = the new body start:
+; buffer end less the body, one byte lower if its parity differs from the
+; body's now (12(a2)), so that the copy takes longwords.  d0 is destroyed.
+dc_place:
+	move.l	4(a2),d1
+	and.l	#$00FFFFFF,d1		; entpackte Groesse (Byte 4 ist Kennung)
+	move.l	8(a2),d2		; gepackte Rumpflaenge
+	move.l	a3,a1
+	add.l	d1,a1
+	add.l	#Default_safety_factor,a1
+	sub.l	d2,a1			; a1 = neuer Rumpfanfang
+	move.l	a1,d0
+	sub.l	a2,d0
+	btst	#0,d0
+	beq.b	dcp_out
+	subq.l	#1,a1
+dcp_out:
 	rts
 
 ; ***************************************************************************

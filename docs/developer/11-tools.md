@@ -1,15 +1,15 @@
 # 11. Tools
 
-![The tools in six groups](tools.svg)
+![The tools in seven groups](tools.svg)
 
 Everything in `tools/` runs on the host, not on the Atari, except the
 small Atari programs in their own folders (`tools/st_rand/`,
-`tools/st_bomben/`). The Python tools need Python 3.9 or newer and the
+`tools/ambercfg/`, `tools/bugreport/`). The Python tools need Python 3.9 or newer and the
 standard library only; `PIL` is loaded only where a tool writes a picture. Most of them are
 German inside, comments and messages; their header says what they are
 for.
 
-The tools fall into six groups:
+The tools fall into seven groups:
 
 1. **Paths and build**: where the outside material lies, and the build
    scripts.
@@ -21,6 +21,7 @@ The tools fall into six groups:
 5. **Testing, hardware and measuring**: the emulator, the test package,
    crash reports, save games, measuring versions.
 6. **The ST's own tools**: palettes and the ST intros.
+7. **Programs on the Atari**: the settings dialog beside the loader.
 
 Chapter 9 says what the build does step by step and what each check
 guarantees. This chapter is the index: what each tool is for, how to
@@ -53,7 +54,7 @@ folder you name, never into the repository.
 | `amiga_bauen.sh` | intro or extro alone, into `build/` | `sh tools/amiga_bauen.sh intro\|extro` |
 | `einheiten_verbinden.py` | the export lists between `engine.s` and `spiel.s`; stops on a name in both units or in neither | called by `build_engine.sh` |
 | `doku_listen.py` | appendices A–C of this documentation | every Falcon build writes them to `build/doku/`; `--docs` writes them here |
-| `doc_pictures/` | the pictures of this documentation: `svgkit.py` draws boxes and arrows in the style of `architecture.svg`, one script per picture; `architecture.svg` and `st-caches.svg` are drawn by hand | `python3 tools/doc_pictures/make.py` (writes into `docs/developer/`) |
+| `doc_pictures/` | the pictures of this documentation: `svgkit.py` draws boxes and arrows in the style of `architecture.svg`, one script per picture; `architecture.svg` and `st-caches.svg` are drawn by hand. `lower_border.py` draws `lower-border-intro.png` and `lower-border-fairy.png` (chapter 13, D14) from Hatari frames of the Falcon intros at RGB, which show all 256 rows; its header names the frames | `python3 tools/doc_pictures/make.py` (writes into `docs/developer/`); `python3 tools/doc_pictures/lower_border.py FRAMES [OUT]` |
 | `originalcode/vorspann.i` | not a tool but the stand-in for Thalion's unreleased include file (chapter 4) | included by the build |
 
 The partial builds write to `build/` only; only `build_falcon.sh` and
@@ -175,4 +176,10 @@ ST's intros (chapter 10).
 | `extro_st_build.sh`, `extro_st_program.py`, `extro_st_data.py` | the ST extro `EXTROST.TOS`: Thalion's hunks with K1, K2 and its own K3 hooks, the pictures and the scroll text's data in ST format at build time; called by `build_st.sh` |
 | `st_shot.py` | `SHOTnn.RAW` of the ST intro's test build (key S) as a PNG |
 | `st_rand/` | probe programs for the lower border on the ST, at three delays |
-| `st_bomben/` | `BOMBEN.TOS`, the crash reader for the ST: after bombs TOS keeps registers, exception number and 16 words of the supervisor stack at `$380`; started from the desktop right after the bombs (or after a warm reset, which keeps `$380`), it shows them, reads the 68000 frame (bus and address error: access address, instruction, SR, PC), dumps 64 bytes around the PC, which find the place in the program file without its load address, and writes the same into `BOMBEN.TXT` beside itself. It clears the record after reading. Standalone, without Thalion's source; `sh tools/st_bomben/baue.sh` builds it into `build/st_bomben/` |
+
+## 7. Programs on the Atari
+
+| Tool | What for | Call |
+|---|---|---|
+| `ambercfg/AMBERCFG.S`, `build.sh` | `AMBERCFG.PRG`, beside `AMBER.TOS` in `ATARI\`: the settings in a GEM dialog, then the game. At the top the machine as it reports itself: the cookies `_MCH`, `_CPU`, `_FPU` (no cookie jar: ST, 68000), the TOS version from the ROM header (with EmuTOS its own version from the extended header, `OSXH` at offset `$34`, instead of the TOS version it acts as), ST-RAM total (`phystop`) and its largest free block, TT-RAM or Fast RAM when `ramvalid` is set, otherwise Alt-RAM's largest free block from `Mxalloc(-1, 1)` when GEMDOS knows it and there is any, the Falcon's monitor (`VgetMonitor`), the build and the game version from `AMBFILES\BUILD.TXT`. Below, the keys of `AMBFILES\AMBER.INF` that this machine reads, without the developer switches (`SET_FOR_NONE` in `set_help`, such as `PLAIN_ST`; their value is kept on save): keys, values and the current state from `shared/SETTINGS.S` (`set_table`, `Settings_read`), the defaults on the Falcon and on the ST, the machines, the title and one explanation per value from `set_help` (assembled with `SETTINGS_HELP`); the explanation of this machine's default says "(default)", and a click on a value takes the next one. A missing line or a value the table does not know shows this machine's default. On the ST, `MUSIC` shows only `OFF` and `YM`; switched on it writes the value the file had, else the Falcon's default, so the Falcon's music stays. Start (Return) writes `AMBER.INF` anew from the template `tools/amber.inf` (built in; its comments stay, in their column where the value leaves room; the file's own comments, unknown keys and unknown values are lost) if a value changed, a line was missing or a value unknown, so that every key stands in it; then starts `AMBER.TOS` from the same folder through `Pexec` (mouse off, `v_enter_cur`); Quit ends without writing. No resource file: the object tree is built in code and converted by `rsrc_obfix`; the machine lines and the explanations are `G_TEXT` in the small system font. At most 38 characters wide, so it fits ST low. 68000 only; TOS 1.00 to 4.0x | `sh tools/ambercfg/build.sh [OUT]` (default `build/AMBERCFG.PRG`) |
+| `bugreport/` (`bugreprt.s`, `baue.sh`, `crash.s`, `run.py`) | `BUGREPRT.TOS`, the bug report program for the ST, STE, Mega STE and accelerated STs (68000 to 68030), in `ATARI\AMBFILES\`. Started from the desktop after bombs (or after a warm reset, which keeps the record), it reads TOS's crash record at `$380`: d0–d7, a0–a7, exception number, USP and 16 stack words; the exception frame decoded for a 68000 or, with `_longframe` set, for a 68010 and up (format $A/$B: SSW and fault address of a 68030 bus error); 64 bytes around the PC, which find the place in the program file without its load address. It then clears the record's magic, so a record shows only once. Then the machine: TOS header, system variables, the cookie jar, MFP registers, vectors, GEMDOS version, free memory, resolution, blitter, and `AMBFILES\START.TXT` (or `START.TXT` beside it), the engine's start page, whose load address turns the PC into an offset in the symbol map of the same build (chapter 9). It writes `BUGREPRT.TXT` beside itself at once, then probes with interrupts off and its own catchers for bus error, address error, illegal instruction, privilege violation, line A and line F (VBR and CACR from `_CPU` 10 or 20; TC, TT0, TT1 of the 68030 MMU; three STE registers a plain ST answers with a bus error) and writes the file again. A short version stays on screen until a key. `CRASH.TOS` is the test helper, a bus error in user mode. `run.py` runs both in Hatari from `AUTO\` with a made-up `START.TXT`, sends the keys through `--cmd-fifo` and keeps report, console output and screenshot in `build/bugreport/runs/NAME/`; `examples/` holds four such reports (ST and STE with 68000, ST with a 68030 with and without a crash). Standalone, without Thalion's source or game files; 68000 code | `sh tools/bugreport/baue.sh` (into `build/bugreport/`); `python3 tools/bugreport/run.py NAME st\|ste CPULEVEL MHZ TOS_IMAGE [HATARI_ARGS…]` (`CRASH=0`: without the crash) |

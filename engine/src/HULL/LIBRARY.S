@@ -1387,6 +1387,10 @@ zt_max:		ds.w	1		; groesster Abstand darin
 ; Beginn des naechsten Bildes.  Wechselt danach VBL_counter, ist das Bild
 ; mit dem neuen Schirm angefangen -- oder, falls die Uebernahme erst nach dem
 ; VBL kommt, liegt das Bild noch im Austastbereich.  Beides ist sicher.
+;
+; Not on a fast ST (STacy, 68030 at 40 MHz): our VBL count runs in TOS's VBL
+; queue, so a base written between the shifter's load and that count looks
+; taken although it is not.  Swap_check (machine part) asks the hardware.
 ; ***************************************************************************
 Anzeige_setzen:
 	move.w	d0,-(sp)
@@ -1397,6 +1401,7 @@ Anzeige_setzen:
 as_warten:
 	cmp.w	VBL_counter,d0
 	beq.b	as_warten
+	jsr	Swap_check		; did the hardware take the new base?
 as_out:	move.w	(sp)+,d0
 	rts
 
@@ -2953,8 +2958,8 @@ pmsb_out:
 ; VblQ_handler und Musik_vbl retten alle Register; VblQ_handler prueft
 ; Module_Sp und Q_block selbst.
 ;
-;   Timer        capped at TIMER_CAP after the queue.  DEVIATION (goal 1),
-;                docs/17-deviations.md D11: Thalion's Make_2D_move compares
+;   Timer        capped at TIMER_CAP after the queue.  DEVIATION (goal 1) D11:
+;                Thalion's Make_2D_move compares
 ;                only the low word of the long Timer (cmp.w d3,d2 / bmi), and
 ;                in 2D Timer is cleared only after a step.  Standing still for
 ;                32768 frames (9:06 min at VGA, 10:55 min at RGB) made the low
@@ -2975,7 +2980,7 @@ Bibliothek_vbl:
 	bsr	Zeiger_vbl		; der Zeiger folgt in jedem Bild (269)
 	jsr	Drogen_farben		; Drugged_FX on the colours (FALCON_LIB.S; ST: none)
 	jsr	VblQ_handler
-	; DEVIATION (goal 1), docs/17-deviations.md D11: keep Thalion's word
+	; DEVIATION (goal 1) D11: keep Thalion's word
 	; compare in Make_2D_move from going negative.
 	cmp.l	#TIMER_CAP,Timer
 	bls.s	bv_timer_ok

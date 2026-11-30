@@ -12,6 +12,8 @@
 ;	MUSIC=DSP        ; OFF, DSP, CPU, YM
 ;	PLAIN_ST=NO      ; NO: as detected; YES: an STE runs like a plain ST
 ;	COARSE_WALLS=NO  ; YES: coarse 3D walls while the view moves (D10)
+;	LOWER_BORDER=OPEN ; CLOSED: the ST intros show 200 lines (LCD, STacy)
+;			  (on a 68020 or faster always 200 lines)
 ;
 ; One KEY=VALUE per line, case does not matter, blanks around "=" are
 ; allowed.  ";" or "#" starts a comment, to the end of the line.  A key
@@ -20,8 +22,8 @@
 ; (Settings_bad).  Read are the first SET_MAX bytes, into set_file, not
 ; onto the stack: Settings_read may run on TOS's small supervisor stack.
 ;
-; A new setting is one entry in set_table and one result byte below; its
-; values count from 0 in the order of the table.
+; A new setting is one entry in set_table, one result byte below and one
+; entry in set_help; its values count from 0 in the order of the table.
 ;
 ; **Entry points** (user or supervisor mode):
 ;   Settings_read  a0 = file name, with its path.  Fills the results.
@@ -36,12 +38,18 @@
 ;                      HULL/MUSIK_SUP.S)
 ;   Settings_plain_st  SET_NO, SET_YES
 ;   Settings_coarse_walls  SET_NO, SET_YES
+;   Settings_lower_border  SET_OPEN, SET_CLOSED (ST intros only)
+;
+; **For AMBERCFG.PRG** (assembled with SETTINGS_HELP defined): set_help, the
+; explanations of the keys, see there.  The games leave it out.
 ; ***************************************************************************
 
 SET_MAX		equ	2048		; bytes of AMBER.INF that are read (512 cut the
 					; template's comments short, T41)
 SET_TOKEN	equ	16		; a key or value, 15 characters and the null
-SET_TEXT_LEN	equ	80		; the buffer for Settings_text
+SET_TEXT_LEN	equ	128		; the buffer for Settings_text (every key
+					; with its longest value and an unknown
+					; key: 99 bytes)
 
 SET_NONE	equ	-1
 SET_OFF		equ	0		; MUSIC
@@ -50,6 +58,8 @@ SET_CPU		equ	2
 SET_YM		equ	3
 SET_NO		equ	0		; PLAIN_ST, COARSE_WALLS
 SET_YES		equ	1
+SET_OPEN	equ	0		; LOWER_BORDER
+SET_CLOSED	equ	1
 
 ; ---------------------------------------------------------------------------
 ; Settings_read -- a0 = file name.  d0 = 0 read, -1 no file.
@@ -315,7 +325,54 @@ set_table:
 	dc.w	Settings_coarse_walls-Settings
 	dc.b	"COARSE_WALLS",0,"NO",0,"YES",0,0
 	even
+	dc.w	Settings_lower_border-Settings
+	dc.b	"LOWER_BORDER",0,"OPEN",0,"CLOSED",0,0
+	even
 	dc.w	-1
+
+	IFD	SETTINGS_HELP
+; ---------------------------------------------------------------------------
+; set_help -- for AMBERCFG.PRG: one entry per key, in the order of set_table:
+;   dc.b  the number of the default value on the Falcon, the same on the
+;         ST (what a program does without the line), the machines
+;         (SET_FOR_*), the title, then one text per value in the order of
+;         set_table, an extra null; then even.
+; The texts hold for both machines and do not say which value is the
+; default: the tool marks it from the two numbers.  Every text is at most
+; 34 characters: AMBERCFG.PRG cuts it there (EXP_W), the value's button
+; stands beside it in the 38 columns of the dialog.  A key added to
+; set_table gets its entry here; tools/amber.inf says the same in its
+; comments.  SET_FOR_NONE: a developer switch; the
+; tool does not show it and keeps its value when it saves.
+SET_FOR_BOTH	equ	0
+SET_FOR_FALCON	equ	1
+SET_FOR_ST	equ	2
+SET_FOR_NONE	equ	3
+
+set_help:
+	dc.b	SET_DSP,SET_YM,SET_FOR_BOTH	; the ST plays YM unless OFF
+	dc.b	"Music",0
+	dc.b	"no sound",0
+	dc.b	"the DSP mixes (Falcon)",0
+	dc.b	"the processor mixes (Falcon)",0
+	dc.b	"Big Alec's YM version",0,0
+	even
+	dc.b	SET_NO,SET_NO,SET_FOR_NONE	; developer switch
+	dc.b	"Plain ST",0
+	dc.b	"the machine as detected",0
+	dc.b	"an STE runs like a plain ST",0,0
+	even
+	dc.b	SET_NO,SET_NO,SET_FOR_BOTH
+	dc.b	"Coarse 3D walls",0
+	dc.b	"3D walls always sharp",0
+	dc.b	"coarse while moving, faster",0,0
+	even
+	dc.b	SET_OPEN,SET_OPEN,SET_FOR_ST
+	dc.b	"Lower border (intros)",0
+	dc.b	"230 lines",0
+	dc.b	"200 lines: LCD, STacy, 68020+",0,0
+	even
+	ENDC
 
 set_t_head:	dc.b	"AMBER.INF:",0
 set_t_missing:	dc.b	" missing, defaults",0
@@ -327,6 +384,7 @@ Settings:
 Settings_music:		dc.b	SET_NONE
 Settings_plain_st:	dc.b	SET_NONE
 Settings_coarse_walls:	dc.b	SET_NONE
+Settings_lower_border:	dc.b	SET_NONE
 Settings_found:		dc.b	0	; set: the file was there
 Settings_bad:		ds.b	SET_TOKEN	; the first unknown key, or empty
 	even

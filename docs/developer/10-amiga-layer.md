@@ -620,7 +620,41 @@ CPU where the Falcon has a blitter. No music in intro and extro on the ST: no YM
 version of those songs is known.
 
 What the ST changes and what looks different from the Amiga is listed in
-[chapter 13](13-deviations.md), D3.
+[chapter 13](13-deviations.md), D3 and D14.
+
+### The lower border (`LOWER_BORDER`)
+
+Thalion's pictures are 256 rows high, the ST shows 200 lines with its
+border shut. With `LOWER_BORDER=OPEN` in `AMBFILES\AMBER.INF` (the
+default, also without the line) both ST intros open the lower border:
+Timer B (`Tb_border`, the same code in both) switches to 60 Hz at the
+last line and back, so the Shifter keeps on drawing. The intro fills ST
+lines 0–247 from Amiga row 0 (raster line $2C), the fantasy intro lines
+0–233 from Amiga row 22; a monitor shows about 230 of them.
+
+With `LOWER_BORDER=CLOSED` (LCD screens such as the STacy's) the border
+stays shut and both show 200 lines:
+
+- the fantasy intro keeps its picture in place, Amiga rows 22–221;
+- the intro shows a 200-line window per scene, starting at a multiple of
+  8 lines: rows 0–199 for the logo, the meteor and, from Gemstone on, the
+  cities and the space between them; 40–239 for the space scene up to the
+  first city, which glides there from 0 so the stars stand still; 32–231
+  for Twinlake; 24–223 for the clouds and the menu.
+
+From a 68020 on both intros keep the border shut whatever the file says
+(cookie `_CPU` 20 or more): the switch to 60 Hz is timed in 68000 cycles
+and misses its line on a faster processor. The Falcon programs, the
+game and the extro ignore the key; `AMBERCFG.PRG` shows it on the ST.
+
+![Which of the 256 rows the ST intro shows](lower-border-intro.png)
+
+![Which of the 256 rows the ST fantasy intro shows](lower-border-fairy.png)
+
+Each scene as the Falcon shows it at RGB, all 256 rows; dashed, the
+lines the ST fills with the opened border; solid, the 200 lines with
+`CLOSED`. The numbers are Amiga rows. How the window is set, moved and
+taken at a cut, and the way back: [chapter 13](13-deviations.md), D14.
 
 ## Files
 

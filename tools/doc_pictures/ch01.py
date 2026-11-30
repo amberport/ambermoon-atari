@@ -11,7 +11,7 @@ p.box(24,268,300,184,'files',"Outside the repository",["AMBER_URCODE: Thalion's 
 p.line([(324,360),(356,360)])
 p.box(358,86,250,366,'ours',"sh tools/build_all.sh",["vasm 1.9a, vlink 0.17a","(fetched on Linux x86-64),","Python 3.9+, objdump,","a56 only for the DSP mixer","","one line per step,","everything else in","build/build.log;","the last line names","the build: version,","commit, game files"],size=12)
 p.line([(608,270),(640,270)])
-p.box(642,86,294,300,'hw',"ATARI/",["`AMBER.TOS        the loader`","`AMBFILES/`","`  ENGINE.TOS     Falcon`","`  ENGINEST.TOS   ST`","`  FANTASY, INTRO, EXTRO`","`  FANTSYST, INTROST, EXTROST`","`  Thalion's files (8.3)`","`  SAVE.00 … SAVE.10, SAVES`","`  AMBER.INF      settings`","`  BUILD.TXT, STPAL.DAT`"],size=12)
+p.box(642,86,294,300,'hw',"ATARI/",["`AMBER.TOS        the loader`","`CREDITS.TXT      who did what`","`AMBFILES/`","`  ENGINE.TOS     Falcon`","`  ENGINEST.TOS   ST`","`  FANTASY, INTRO, EXTRO`","`  FANTSYST, INTROST, EXTROST`","`  Thalion's files (8.3)`","`  SAVE.00 … SAVE.10, SAVES`","`  AMBER.INF      settings`","`  BUILD.TXT, STPAL.DAT`"],size=12)
 p.line([(789,386),(789,412)])
 p.box(642,414,294,38,'machine',None,["copy to the Falcon or ST, start AMBER.TOS"],size=12,center=True)
 p.text(24,486,"A build empties ATARI/ except *.INF and the other machine's programs: copy your save games away first.",12)

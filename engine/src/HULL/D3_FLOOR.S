@@ -2,7 +2,7 @@
 ; D3_FLOOR.S -- floor and ceiling (Draw_floor/Draw_ceiling).
 ; Unit "bibliothek" (engine.s).
 ;
-; DEVIATION (goal 1), docs/17-deviations.md D9: our Draw_floor and
+; DEVIATION (goal 1) D9: our Draw_floor and
 ; Draw_ceiling instead of Thalion's (AM2_CPU), with our texel loop.  The
 ; picture stays the same, point for point (D3CHECK, D3_FRAME.S, proves it
 ; frame by frame).

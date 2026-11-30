@@ -44,6 +44,10 @@
 # Default: ambermoon_gamedata/TOS404.IMG
 #AMBER_TOS=~/ambermoon_gamedata/TOS404.IMG
 
+# Optional: an ST/STE TOS image, for the trailer's STE recordings
+# (tools/trailer/).  Default: ambermoon_gamedata/TOS162.IMG
+#AMBER_TOS_ST=~/ambermoon_gamedata/TOS162.IMG
+
 # Optional: an m68k objdump.  Without it the build searches PATH and the
 # VS Code extension atari-st-dev.
 #AMBER_OBJDUMP=/opt/cross-mint/bin/m68k-atari-mintelf-objdump

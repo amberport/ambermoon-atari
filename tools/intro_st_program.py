@@ -12,7 +12,7 @@ hunks, K1, K2, K3, the dc output) and does not change that file.
     K3  HOOKS below: Thalion's instruction (6 bytes) -> jmp <label>; the
         original bytes are checked, a different file stops the build
 
-DEVIATION (goals 1 and 2), docs/17-deviations.md D3: the K3 hooks.
+DEVIATION (goals 1 and 2) D3: the K3 hooks.
 
 Writes build/st_intro/intro_hunks.i and the data hunks as .bin next to
 it.  Extracted hunks never go into the repository.  The German names

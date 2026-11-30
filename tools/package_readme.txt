@@ -34,6 +34,7 @@ INSTALLING
 3. Copy the folder ATARI to the Atari's hard disk.
 
 4. Start ATARI\AMBER.TOS. The one folder serves both the Falcon and the ST.
+   To choose the settings first, start ATARI\AMBERCFG.PRG instead.
 
 
 MUSIC
@@ -49,7 +50,9 @@ It can also come later, on its own:
 
     python3 install.py --ym "Ambermoon.sndh"
 
-Settings, such as MUSIC=YM on the Falcon, are in ATARI\AMBFILES\AMBER.INF.
+Settings, such as MUSIC=YM on the Falcon: ATARI\AMBERCFG.PRG shows them for
+the machine it runs on, saves them to ATARI\AMBFILES\AMBER.INF with Start and
+then starts the game. The file can also be edited by hand.
 
 
 UPDATING

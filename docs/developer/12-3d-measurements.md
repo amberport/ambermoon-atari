@@ -84,6 +84,53 @@ What follows from it:
 - The Falcon's two runs differ by 0.8 VBL standing at cellar A (8.15
   against 9.0) with the same kind of build; the cause is not known.
 
+## Why Thalion's loops cost more here
+
+The tables below compare Thalion's routines with ours on machines Thalion
+did not write them for. Where Thalion's loop takes longer, the reason is
+the machine it runs on, not how Thalion wrote it:
+
+- **The library version.** The 3D routines of `AM2_CPU` are the processor
+  versions behind `Blitter_or_CPU`. Their loader asks for fast RAM for
+  walls and objects, so they are written for Amigas with fast RAM. The
+  A500 draws through `AM2_BLIT`, with the blitter (below, "A500"). The ST
+  and the Falcon have no Amiga blitter, so both run the processor
+  versions, and the ST runs them on a 68000 at 8 MHz.
+- **The Falcon's memory.** On the hardware, pure arithmetic runs as fast
+  as in Hatari, but memory accesses take 1.42 to 1.65 times as long
+  (above, "Hatari and the real Falcon"). Thalion's floor loop takes 62
+  cycles a pixel on the hardware against 15 in Hatari. A loop that goes
+  to memory often loses the most on this machine.
+- **The floor loop and the data cache.** Thalion writes each texel as a
+  byte into a line, reads it back and converts four bytes at a time
+  through a 64 KB table into the 3D buffer. The 68030's data cache holds
+  256 bytes, so nearly every look-up in the table goes to memory. This
+  conversion is part of Thalion's design and runs on the Amiga too.
+- **Read-modify-write.** Thalion's wall loop reads and writes the 3D
+  buffer twice for each point.
+
+Our deviations keep Thalion's arithmetic and save memory accesses: D8 and
+D9 gather the points of a longword of the 3D buffer in a register and
+write it once. Hatari barely shows this gain, but the hardware does.
+
+**What our layer adds.** Some parts of a frame come from our layer, not
+from Thalion's code:
+
+- `Show_MOVEP_screen`, which writes the 3D buffer onto our 8-plane screen
+  with the bank planes and the gradients: 0.67 of 8.08 VBL on the Falcon
+  030 at cellar A, and on the STE 104 k of 1,863 k cycles. Thalion's
+  Amiga library has the same step under the same name.
+- The VBL interrupt, 1.06 VBL on the Falcon, mostly from handing the
+  mixed music to the DSP. On the Amiga the sound chip plays Thalion's
+  samples itself.
+- The mouse pointer, which is drawn into the picture
+  ([chapter 6](06-graphics-and-colour.md)). On the Amiga it is a hardware
+  sprite.
+- In 2D, widening Thalion's five planes to eight while drawing, with the
+  colour bank of each line ([chapter 6](06-graphics-and-colour.md)). In
+  3D nothing is converted while Thalion's rasterisers draw. They write
+  the 3D buffer in Thalion's own format, as on the Amiga.
+
 ## Where a frame's time goes
 
 ### STE

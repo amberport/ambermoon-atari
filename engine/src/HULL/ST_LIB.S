@@ -3577,7 +3577,7 @@ stg_raus:
 	rts
 
 ; ***************************************************************************
-; **DEVIATION (goal 2), docs/17-deviations.md D1: precomputed palettes.**
+; **DEVIATION (goal 2) D1: precomputed palettes.**
 ;
 ; St_bauen needs about one second on 8 MHz for every palette it has not
 ; seen.  The build therefore reduces every palette the game puts into a
@@ -5231,6 +5231,7 @@ VEC_ACIA	= $118
 
 St_tos_vor_an:
 	bsr	St_cpu_lesen		; before any of our handlers runs
+	bsr	St_spur_an
 	IFND	TOS_IPL6
 	tst.b	stv_da
 	bne.b	stva_x
@@ -5247,6 +5248,7 @@ stva_x:
 	rts
 
 St_tos_vor_aus:
+	bsr	St_spur_aus
 	IFND	TOS_IPL6
 	tst.b	stv_da
 	beq.b	stvo_x
@@ -5291,6 +5293,96 @@ St_acia_vor:
 	move.l	stv_tos_acia,-(sp)
 	rts				; into TOS's ACIA handler
 	ENDC
+
+; ***************************************************************************
+; St_spur_an / St_spur_aus -- vector 24 (spurious interrupt) to an rte while
+; the game runs (STacy with a 68030 at 40 MHz, bug reports of 2026-11-21).
+;
+; St_tc_vor masks the ACIA in IMRB and lowers the mask to 5 at once;
+; St_raster_vbl turns Timer B off under IPL 4.  If that channel had just
+; requested, the MFP still drives IRQ 6 for some of its own clocks after
+; the write.  A fast CPU takes the interrupt in that gap, the MFP gives no
+; vector for the masked channel, the acknowledge ends in a bus error, and
+; the CPU takes vector 24: TOS's handler shows bombs.  The spurious
+; interrupt itself is harmless (the request stays pending in the MFP and
+; comes at the unmask), so the handler only counts it.  At 8 MHz on the
+; 68000 the gap is over before the mask drops.  Hatari does not model it.
+; Also with -DTOS_IPL6 (St_raster_vbl has the same race).  Keeps all
+; registers.
+; ***************************************************************************
+VEC_SPURIOUS	= $60
+
+St_spur_an:
+	tst.l	stv_tos_spur
+	bne.b	ssa_x
+	move.w	sr,-(sp)
+	move.w	#$2700,sr
+	move.l	VEC_SPURIOUS.w,stv_tos_spur
+	move.l	#St_spurious,VEC_SPURIOUS.w
+	move.w	(sp)+,sr
+ssa_x:	rts
+
+St_spur_aus:
+	tst.l	stv_tos_spur
+	beq.b	sso_x
+	move.w	sr,-(sp)
+	move.w	#$2700,sr
+	move.l	stv_tos_spur,VEC_SPURIOUS.w
+	clr.l	stv_tos_spur
+	move.w	(sp)+,sr
+sso_x:	rts
+
+St_spurious:
+	addq.l	#1,st_spurious		; for a savestate or a debugger
+	rte
+
+; ***************************************************************************
+; Swap_check -- after the swap, is the new screen really shown?  Called from
+; Anzeige_setzen (LIBRARY.S) once VBL_counter has changed.
+;
+; STacy with a 68030 at 40 MHz (hotfix 0.9.5.1i, 2026-11-29): a few times a
+; second, standing in 2D, a frame showed the back screen while the game
+; redrew it (pointer, HDOBs and the front layer missing).  Assumed: the
+; shifter loads the video base at the start of the frame, but our VBL count
+; (in TOS's VBL queue) runs later, behind TOS's VBL work and any interrupt at
+; IPL 5 or 6.  A base written in that gap counts as taken although it is
+; not.  The video counter tells: if it is not inside the new screen (with its
+; border lines for the shake), wait one more VBL and count it in
+; st_swap_late.  At most two extra VBLs, so an unexpected counter cannot
+; hang the game.  Supervisor.  Keeps all registers.
+; ***************************************************************************
+VIDEO_CNT_H	= $FFFF8205		; video address counter, high/mid/low
+VIDEO_CNT_M	= $FFFF8207
+VIDEO_CNT_L	= $FFFF8209
+
+Swap_check:
+	movem.l	d0-d3,-(sp)
+	moveq	#1,d3			; at most two more VBLs
+sc_neu:
+	moveq	#0,d0			; the counter, high byte first
+	move.b	VIDEO_CNT_H.w,d0
+	swap	d0
+	move.b	VIDEO_CNT_M.w,d0
+	lsl.w	#8,d0
+	move.b	VIDEO_CNT_L.w,d0
+	move.l	Schirm_vorn,d1
+	beq.b	sc_x
+	move.l	d1,d2
+	sub.l	#SCHIRM_RAND*SCRROW,d1
+	add.l	#(SCRH+SCHIRM_RAND)*SCRROW,d2
+	cmp.l	d1,d0
+	bcs.b	sc_spaet
+	cmp.l	d2,d0
+	bcs.b	sc_x			; inside the new screen
+sc_spaet:
+	addq.l	#1,st_swap_late
+	move.w	VBL_counter,d0		; the base stays written: next frame
+sc_warten:
+	cmp.w	VBL_counter,d0
+	beq.b	sc_warten
+	dbf	d3,sc_neu
+sc_x:	movem.l	(sp)+,d0-d3
+	rts
 
 ; ***************************************************************************
 ; E12, Weg B: Abschriften der 3D-Bloecke in Registernummern (docs/12,
@@ -6541,6 +6633,9 @@ tbc_hist:	ds.l	3*64		; TEMPORARY: wait turns per boundary
 str_aktiv:	ds.l	1		; die geltende (0: noch keine)
 stv_tos_tc:	ds.l	1		; TOS's Timer C vector (St_tos_vor_an, E45)
 stv_tos_acia:	ds.l	1		; TOS's ACIA vector
+stv_tos_spur:	ds.l	1		; TOS's vector 24 (St_spur_an), 0: not hooked
+st_spurious:	ds.l	1		; spurious interrupts counted (St_spurious)
+st_swap_late:	ds.l	1		; swaps the shifter took a frame late (Swap_check)
 str_zeiger:	ds.l	1		; St_raster_int: naechste Grenze
 str_rest:	ds.w	1		; Grenzen in diesem Bild
 str_warte:	ds.b	1		; lines the interrupt waits out (TBDR reload)

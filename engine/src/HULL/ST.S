@@ -240,8 +240,7 @@ os_setscreen:
 os_50hz:
 
 	; ---- The precomputed palettes (STPAL.DAT, ST_LIB.S), before
-	; Palette_anfang looks up the first one.  DEVIATION (goal 2),
-	; docs/17-deviations.md D1 ----
+	; Palette_anfang looks up the first one.  DEVIATION (goal 2) D1 ----
 	bsr	St_load_palettes
 	; ---- Palette erst jetzt: der Moduswechsel setzt die Register ----
 	jsr	Palette_anfang		; far since ST_LIB.S grew (vasm 2047)

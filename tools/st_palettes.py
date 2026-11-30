@@ -50,8 +50,7 @@ Hatari on a plain ST the tables and masks matched this recomputation
 exactly (docs/12).
 
     st_palettes.py build [-o build/STPAL.DAT]
-        The palette file of the ST build -- DEVIATION (goal 2),
-        docs/17-deviations.md D1: every
+        The palette file of the ST build -- DEVIATION (goal 2) D1: every
         palette the game puts into a raster list -- Palettes.amb, Main_pal,
         Tactic_pal, Automap_pal and the combat palettes -- reduced like
         St_bauen, with the hand corrections from tools/st_palettes.txt

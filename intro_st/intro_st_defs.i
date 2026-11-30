@@ -105,6 +105,24 @@ RASTER_TOP	equ	$2C		; Amiga raster line of ST line 0
 ST_LINE		equ	160
 ST_LINES	equ	248		; per screen; the opened border shows ~246
 ST_SCREEN	equ	ST_LINES*ST_LINE
+; LOWER_BORDER=CLOSED in AMBER.INF (LCD screens, the STacy): the border stays
+; shut, the ST shows 200 lines from ST line Window_top on (Window_set,
+; INTRO_ST.S).  DEVIATION (goal 1) D14: the space scene shows lines 40-239
+; (the credits reach line 233, measured in Hatari 2026-11-27); it starts at
+; 0, as the logo before it, and glides to 40 (Window_glide).  From the
+; first city on (Gemstone, a hard cut) lines 0-199: the city picture
+; 36-163, its name 170-191 (Thalion's $7B2, the big font 22 rows).
+; Twinlake from line 32: its name at 203-224 ($A00).  Clouds and menu from
+; line 24: the menu's four entries lie at 70-181 (hunk 1 $297), so with
+; CONTINUE they sit in the middle (user, 2026-11-29).  The other scenes
+; 0-199.  Multiples of 8: a plain ST sets its base only on 256 bytes (8
+; lines = 1280 bytes).
+WINDOW_LOW	equ	40		; the space scene, the credits
+WINDOW_CITY	equ	0		; Gemstone, Illien, Snakesign
+WINDOW_TWINLAKE	equ	32
+WINDOW_MENU	equ	24		; clouds and menu
+WINDOW_LAST	equ	200-8		; the pointer's top line at most this far
+					; below Window_top: 8 lines of it show
 AMIGA_ROW	equ	40		; bytes of one plane row
 FOLLOW_ROWS	equ	24		; rows of the shown picture per VBL
 

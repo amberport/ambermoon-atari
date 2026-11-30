@@ -12,7 +12,7 @@
 ;                            the OS on the Amiga, in Thalion's order (Hunk 1
 ;                            $110-$2B0), for the ST.
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: Thalion's main flow,
+; DEVIATION (goals 1 and 2) D3: Thalion's main flow,
 ; the sprites, plots, blits and copper split are ours here, the graphics
 ; in ST format from the build (what differs from the Amiga: docs/17).
 ;
@@ -20,7 +20,9 @@
 ; operands of FAIRY.S to Amiga_register after linking.
 ;
 ; **The picture:** low resolution, ST line 0 = Amiga row AMIGA_FIRST, the
-; lower border opened (fantasy_st_defs.i).  Thalion draws into workbase, an
+; lower border opened (fantasy_st_defs.i); with LOWER_BORDER=CLOSED in
+; AMBER.INF the border stays shut, the same picture shows lines 0-199 (D14,
+; Border_setting).  Thalion draws into workbase, an
 ; Amiga buffer nobody shows; what shows is two ST screens, drawn by the
 ; hooks (step 4: plot_jmptab, Blitter_wait, the sprites).
 ;
@@ -78,6 +80,7 @@ start:
 
 	bsr	Machine_check
 	bne.b	.wrong
+	bsr	Border_setting		; AMBER.INF: LOWER_BORDER
 	bsr	Fairy_setup
 	bsr	Fairy_flow
 	bsr	Fairy_teardown
@@ -108,18 +111,25 @@ start:
 ; Machine_check -- Z set on an ST, STE or Mega STE with a colour monitor.
 ; Sets Is_ste (STE palette, four bits a channel) and Is_mste.  No cookie
 ; jar: a plain ST with TOS 1.0x.  TT and Falcon: no (the Falcon has
-; FANTASY.TOS; the opened border needs the ST GLUE).
+; FANTASY.TOS; the opened border needs the ST GLUE).  _CPU 20 and up (an
+; accelerator, Hatari's STE with a 68030) sets Cpu_fast: Border_setting.
 ; ***************************************************************************
 Machine_check:
 	sf	Is_ste
 	sf	Is_mste
+	sf	Cpu_fast
 	move.l	COOKIES.w,d0
 	beq.b	.monitor
 	move.l	d0,a0
 .search:	move.l	(a0)+,d0
 	beq.b	.monitor
 	move.l	(a0)+,d1
-	cmp.l	#'_MCH',d0
+	cmp.l	#'_CPU',d0
+	bne.b	.mch
+	cmp.l	#20,d1
+	scc	Cpu_fast
+	bra.b	.search
+.mch:	cmp.l	#'_MCH',d0
 	bne.b	.search
 	cmp.l	#MCH_MSTE,d1
 	seq	Is_mste
@@ -127,6 +137,7 @@ Machine_check:
 	cmp.w	#MCH_STE,d1
 	bhi.b	.no
 	seq	Is_ste
+	bra.b	.search			; _CPU may come later
 .monitor:
 	move.w	#Getrez,-(sp)
 	trap	#14
@@ -1035,7 +1046,8 @@ Fairy_mouse:
 ;
 ; Timer B as in tools/st_rand/untrand.s: the pending bit goes before the
 ; enable, or an event latched last frame fires at once.  TBDR n fires at
-; the end of line n-1: Tb_split at the end of line ST_SPLIT-2.
+; the end of line n-1: Tb_split at the end of line ST_SPLIT-2.  A 68020 or
+; faster (Cpu_fast): at the end of line ST_SPLIT-1, see Tb_split.
 ; ***************************************************************************
 Fairy_vbl:
 	movem.l	d0-d3/a0-a3,-(sp)
@@ -1045,7 +1057,11 @@ Fairy_vbl:
 	endc
 	clr.b	MFP_TBCR.w
 	move.l	#Tb_split,VEK_TIMERB.w
-	move.b	#ST_SPLIT-1,MFP_TBDR.w
+	moveq	#ST_SPLIT-1,d0
+	tst.b	Cpu_fast
+	beq.b	.tbdr
+	moveq	#ST_SPLIT,d0
+.tbdr:	move.b	d0,MFP_TBDR.w
 	bclr	#0,MFP_IPRA.w
 	bclr	#0,MFP_ISRA.w
 	bset	#0,MFP_IERA.w
@@ -1108,10 +1124,20 @@ Screen_base:
 ; is over, and the 16 colours go in during its border, before line
 ; ST_SPLIT shows.  Then count to line ST_BORDER-LEAD (untrand.s tb_split):
 ; restarted during the border, line ST_SPLIT counts as the first.
+;
+; A 68020 or faster (Cpu_fast): Timer B comes at the end of line ST_SPLIT-1
+; and the colours go in at once, without the video counter.  The CPU is
+; done long before line ST_SPLIT shows.  Hatari's 68030 on the STE counts
+; the video counter about four times too fast (2026-11-29: 152 bytes in
+; 324 cycles at 32 MHz), so the poll ended a line early there: the cyan
+; line of T168.  Cpu_fast is always LOWER_BORDER=CLOSED (Border_setting),
+; Tb_border never follows.
 ; ***************************************************************************
 Tb_split:
 	movem.l	d0-d7/a0-a5,-(sp)
 	movem.l	Colours_lower,d0-d3/a2-a5
+	tst.b	Cpu_fast
+	bne.b	.now
 	lea	VID_CNT.w,a0
 	bsr	Screen_base
 	addq.l	#2,a0			; mid and low byte, for movep.w
@@ -1120,11 +1146,16 @@ Tb_split:
 	sub.w	d4,d5			; offset into the picture
 	cmp.w	#ST_SPLIT*ST_LINE,d5
 	dbcc	d7,.w
-	movem.l	d0-d3/a2-a5,ST_PAL.w
+.now:	movem.l	d0-d3/a2-a5,ST_PAL.w
 	clr.b	MFP_TBCR.w
+	; LOWER_BORDER=CLOSED, DEVIATION (goal 1) D14: no Tb_border, no switch
+	; to 60 Hz at line ST_BORDER; Timer B stays off until Fairy_vbl
+	tst.b	Border_closed
+	bne.b	.closed
 	move.l	#Tb_border,VEK_TIMERB.w
 	move.b	#(ST_BORDER-LEAD)-(ST_SPLIT-1),MFP_TBDR.w
 	move.b	#TB_EVENT_COUNT,MFP_TBCR.w
+.closed:
 	movem.l	(sp)+,d0-d7/a0-a5
 	bclr	#0,MFP_ISRA.w
 	rte
@@ -1187,7 +1218,38 @@ Tb_border:
 ; ***************************************************************************
 ; Data
 ; ***************************************************************************
+; ***************************************************************************
+; Border_setting -- AMBER.INF (shared/SETTINGS.S, E17): LOWER_BORDER=CLOSED
+; sets Border_closed (LCD screens, the STacy): the lower border stays shut,
+; the picture stays where it is, Thalion's crystal below line 200 is not
+; shown (D14).  OPEN or no line: the border is opened as before.  The file
+; in AMBFILES\ (started from AMBER.TOS) or beside the program.
+; A 68020 and up (Cpu_fast) is always CLOSED: Tb_border's nops are 68000
+; cycles, the switch to 60 Hz misses the line (user, 2026-11-29).
+;   All registers are preserved.
+; ***************************************************************************
+Border_setting:
+	movem.l	d0/a0,-(sp)
+	lea	Inf_file,a0
+	bsr	Settings_read
+	tst.l	d0
+	bpl.b	.read
+	lea	Inf_file+9,a0		; without AMBFILES\
+	bsr	Settings_read
+.read:	cmp.b	#SET_CLOSED,Settings_lower_border
+	seq	Border_closed
+	tst.b	Cpu_fast		; DEVIATION (goal 1) D14
+	beq.b	.done
+	st	Border_closed
+.done:	movem.l	(sp)+,d0/a0
+	rts
+
+	include	"shared/SETTINGS.S"	; AMBER.INF (E17), from main
+
 	SECTION	Fee_daten,data
+Inf_file:
+	dc.b	"AMBFILES\AMBER.INF",0	; Border_setting (built without -esc)
+	even
 ; Amiga level 0-15 -> ST level: three bits; STE: four, the lowest on top
 Levels_st:
 	dc.b	0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7
@@ -1237,6 +1299,8 @@ Old_iera:		ds.b	1
 Old_imra:		ds.b	1
 Ab_clock:		ds.b	1	; Mega STE clock switched to 8 MHz (setup)
 Old_mste_clock:	ds.b	1
+Border_closed:		ds.b	1	; LOWER_BORDER=CLOSED (Border_setting)
+Cpu_fast:		ds.b	1	; _CPU >= 20 (Machine_check)
 Is_ste:		ds.b	1
 Is_mste:		ds.b	1
 			even

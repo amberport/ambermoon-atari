@@ -27,6 +27,9 @@ on the other. The program names are unique per machine:
 | fantasy intro | `FANTASY.TOS` | `FANTSYST.TOS` |
 | intro, extro | `INTRO.TOS`, `EXTRO.TOS` | `INTROST.TOS`, `EXTROST.TOS` |
 
+Beside the loader lies `CREDITS.TXT`, copied from `tools/credits.txt`
+(40 columns, for low resolution); both builds deliver it.
+
 `AMBER.TOS` skips a missing program silently. Only the ST build delivers
 `STPAL.DAT`, the precomputed ST palettes (`tools/st_palettes.py build`; deviation D1 in
 [chapter 13](13-deviations.md)).
@@ -219,6 +222,7 @@ one byte off. A new warning 58 in our code means a missing
 | `vars_pruefen.py` | no two `a5` variables in `FALCON_OFF.S` overlap |
 | `platzhalter_pruefen.py` | no placeholder addressed with `lea` in a code section |
 | `amiga_names_convert.py --check` | no place of Thalion's intro or extro left in the old form `<label><hunk>+$hex`, which would keep the 1.20 offset in every other version without an error (chapter 10) |
+| deviation markers (`grep` in `build_common.sh`) | every `DEVIATION (goal N)` comment carries its number Dn on the same line right behind it (chapter 13) |
 | `platzhalter_karte.py`, `vollprobe.py` | which call paths still lead to a placeholder; the complete list of names Thalion never released |
 
 ## Diagnostic switches
@@ -274,7 +278,7 @@ refused.
   no YM SNDH, and `AMBER_DOWNLOAD=NO`.
 - A zip holds `README.TXT` (from `tools/package_readme.txt`, with the
   build's name and the game version filled in), `install.py`, the tools
-  `install.py` needs, and of `ATARI/` only the programs, `STPAL.DAT`,
+  `install.py` needs, and of `ATARI/` only the programs, `CREDITS.TXT`, `STPAL.DAT`,
   `MUSIK_YM.INF`, `AMBER.INF` and `BUILD.TXT`. Game files and
   `MUSIK_YM.BIN` stay out; the player brings them.
 - Then it unpacks each zip and runs its `install.py` with the same game

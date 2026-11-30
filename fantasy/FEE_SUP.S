@@ -32,7 +32,7 @@
 ; frame (Thalion's $BC0 blit), and that erases dust and stars.  No blitter
 ; and no line conversion any more: everything is drawn by the CPU.
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3: Thalion's main flow,
+; DEVIATION (goals 1 and 2) D3: Thalion's main flow,
 ; the sprites, plots, blits and copper split are ours here, the graphics in
 ; Falcon format from the build.
 ;

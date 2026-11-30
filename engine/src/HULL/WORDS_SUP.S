@@ -40,7 +40,7 @@ Found_version:	ds.b	80
 ; ***************************************************************************
 ; Lade_texte -- Text.amb ganz nach Textdaten (build/textmarken.i).
 ;
-; DEVIATION (goal 2), docs/17-deviations.md D5: the positions inside the
+; DEVIATION (goal 2) D5: the positions inside the
 ; file are fixed at build time; at run time only the length is checked.
 ;
 ; Nur wenn die entpackte Laenge die ist, fuer die gebaut wurde; eine andere

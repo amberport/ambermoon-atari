@@ -435,17 +435,127 @@ mev_puffer:	ds.w	MEV_ANZ*3	; je X, Y, Tasten
 	SECTION	Program,code
 
 ; ***************************************************************************
-; Copy_memory -- d0 Byte von (a0) nach (a1).  Alle Register bleiben.
+; Copy_memory -- d0 bytes from (a0) to (a1).  All registers kept (Thalion's
+; contract).
+;
+; Forwards, also where the destination lies below an overlapping source
+; (Packkopf_aufloesen moves data 4 bytes down): a movem block reads its 48
+; bytes before it writes them.  When source and destination have the same
+; parity, at most one byte first, then movem blocks of 48 bytes, longwords and
+; the last bytes: about 5 cycles a byte on the 68000 instead of 30.  Different
+; parity, or fewer than COPM_MIN bytes, stays a byte loop (the 68000 moves no
+; word from an odd address).  ST's wish of 2026-11-26 (docs/05c): the loading
+; path crossed memory byte by byte.
 ; ***************************************************************************
+COPM_MIN	equ	64			; below this the byte loop is as fast
+
 Copy_memory:
-	movem.l	d0/a0-a1,-(sp)
+	movem.l	d0-d1/a0-a1,-(sp)
 	tst.l	d0
 	beq.b	copm_out
-copm_l:	move.b	(a0)+,(a1)+
+	cmp.l	#COPM_MIN,d0
+	blo.b	copm_byte
+	move.l	a0,d1
+	sub.l	a1,d1
+	btst	#0,d1			; same parity?
+	bne.b	copm_byte
+	move.w	a0,d1
+	btst	#0,d1
+	beq.b	copm_even
+	move.b	(a0)+,(a1)+		; both odd: one byte, then both even
 	subq.l	#1,d0
-	bne.b	copm_l
+copm_even:
+	movem.l	d2-d7/a2-a6,-(sp)
+	sub.l	#48,d0
+	bcs.b	copm_rest
+copm_block:
+	movem.l	(a0)+,d1-d7/a2-a6	; 48 bytes read ...
+	movem.l	d1-d7/a2-a6,(a1)	; ... before they are written
+	lea	48(a1),a1
+	sub.l	#48,d0
+	bcc.b	copm_block
+copm_rest:
+	movem.l	(sp)+,d2-d7/a2-a6
+	add.w	#48,d0			; 0..47 bytes left
+	move.w	d0,d1
+	lsr.w	#2,d1
+	bra.b	copm_long_next
+copm_long:
+	move.l	(a0)+,(a1)+
+copm_long_next:
+	dbra	d1,copm_long
+	and.w	#3,d0
+	bra.b	copm_tail_next
+copm_tail:
+	move.b	(a0)+,(a1)+
+copm_tail_next:
+	dbra	d0,copm_tail
+	bra.b	copm_out
+copm_byte:
+	move.b	(a0)+,(a1)+
+	subq.l	#1,d0
+	bne.b	copm_byte
 copm_out:
-	movem.l	(sp)+,d0/a0-a1
+	movem.l	(sp)+,d0-d1/a0-a1
+	rts
+
+; ***************************************************************************
+; Copy_memory_back -- ours: d0 bytes from (a0) to (a1), from the end
+; backwards, for a destination above an overlapping source (Decompress moves
+; the packed body to the buffer end).  All registers kept.  The same steps as
+; Copy_memory: a block is read before it is written, and everything above the
+; read position is read already.
+; ***************************************************************************
+Copy_memory_back:
+	movem.l	d0-d1/a0-a1,-(sp)
+	tst.l	d0
+	beq.b	cmb_out
+	add.l	d0,a0			; behind the source end
+	add.l	d0,a1			; behind the destination end
+	cmp.l	#COPM_MIN,d0
+	blo.b	cmb_byte
+	move.l	a0,d1
+	sub.l	a1,d1
+	btst	#0,d1			; same parity?
+	bne.b	cmb_byte
+	move.w	a0,d1
+	btst	#0,d1
+	beq.b	cmb_even
+	move.b	-(a0),-(a1)		; both odd: one byte, then both even
+	subq.l	#1,d0
+cmb_even:
+	movem.l	d2-d7/a2-a6,-(sp)
+	sub.l	#48,d0
+	bcs.b	cmb_rest
+cmb_block:
+	lea	-48(a0),a0
+	movem.l	(a0),d1-d7/a2-a6	; 48 bytes read ...
+	movem.l	d1-d7/a2-a6,-(a1)	; ... before they are written
+	sub.l	#48,d0
+	bcc.b	cmb_block
+cmb_rest:
+	movem.l	(sp)+,d2-d7/a2-a6
+	add.w	#48,d0			; 0..47 bytes left
+	move.w	d0,d1
+	lsr.w	#2,d1
+	bra.b	cmb_long_next
+cmb_long:
+	move.l	-(a0),-(a1)
+cmb_long_next:
+	dbra	d1,cmb_long
+	and.w	#3,d0
+	bra.b	cmb_tail_next
+cmb_tail:
+	move.b	-(a0),-(a1)
+cmb_tail_next:
+	dbra	d0,cmb_tail
+	bra.b	cmb_out
+cmb_byte:
+	move.b	-(a0),-(a1)
+	subq.l	#1,d0
+	bne.b	cmb_byte
+cmb_out:
+	movem.l	(sp)+,d0-d1/a0-a1
 	rts
 
 ; Load_subfile stand hier als Stub ("nichts geladen"), solange wir die

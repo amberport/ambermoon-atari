@@ -2,7 +2,7 @@
 ; STARTMENUE.S -- das Startmenue: WEITERSPIELEN, NEUE QUEST STARTEN, INTRO,
 ; QUIT.  Einheit "bibliothek" (engine.s).
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D4: our own menu instead
+; DEVIATION (goals 1 and 2) D4: our own menu instead
 ; of Thalion's, only when ENGINE.TOS runs alone; texts from Ambermoon_intro
 ; at build time.
 ;

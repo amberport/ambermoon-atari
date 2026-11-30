@@ -6,7 +6,7 @@
 ; graphics, E33), FRAME_CLOCK.S (measuring build).  D3_FRAME.S
 ; (the frame as a whole, switches and macros) comes first, from D3_SUP.S.
 ;
-; DEVIATION (goal 1), docs/17-deviations.md D8: our loop instead of Thalion's
+; DEVIATION (goal 1) D8: our loop instead of Thalion's
 ; inner loop in put_dpoly.  The picture stays the same, point for point
 ; (D3CHECK, D3_FRAME.S, proves it frame by frame).
 ;
@@ -722,7 +722,7 @@ wpo_ll:	WC_PAIR_LOOP	lsl,lsl,or,20
 ; ***************************************************************************
 ; Coarse walls while the view moves (D10).
 ;
-; DEVIATION (goal 1), docs/17-deviations.md D10: while the player turns,
+; DEVIATION (goal 1) D10: while the player turns,
 ; walks or the camera height changes, opaque walls are drawn in pairs of
 ; columns, both from the texel of the left one.  Standing still, the picture
 ; is Thalion's again from the next frame on.  Switch: Coarse_walls (0 = off,

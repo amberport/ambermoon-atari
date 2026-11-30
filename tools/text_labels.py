@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """text_labels.py -- Thalion's text names as labels in Text.amb, at build time.
 
-DEVIATION (goal 2), docs/17-deviations.md D5: the positions of the
+DEVIATION (goal 2) D5: the positions of the
 library's texts inside Text.amb are fixed at build time.
 
 In the original the library's texts are in AM2_CPU: race, class and spell

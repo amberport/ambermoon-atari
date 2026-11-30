@@ -81,6 +81,7 @@ into one folder:
 
 ```
 ATARI/AMBER.TOS           the loader for both: start this on Falcon or ST/STE
+ATARI/CREDITS.TXT         who did what, 40 columns (tools/credits.txt)
 ATARI/AMBFILES/           ENGINE.TOS, FANTASY.TOS, INTRO.TOS, EXTRO.TOS
                           (Falcon), ENGINEST.TOS, FANTSYST.TOS, INTROST.TOS,
                           EXTROST.TOS (ST), Thalion's game files
@@ -107,7 +108,7 @@ lists them.
 
 | File in `AMBFILES\` | Effect |
 |---|---|
-| `AMBER.INF` | the one settings file (`shared/SETTINGS.S`): `MUSIC=OFF`, `DSP` (default, also without the file), `CPU`, `YM`; on the ST only `OFF` counts. `PLAIN_ST=YES` (ST build only): an STE or Mega STE behaves like a plain ST. `COARSE_WALLS=YES` (both machines): opaque 3D walls are drawn in pairs of columns while the view moves, sharp again when it stands (chapter 13, D10); `NO` turns it off; no line keeps the built-in value, off unless built with `-DCOARSE_WALLS=1` |
+| `AMBER.INF` | the one settings file (`shared/SETTINGS.S`): `MUSIC=OFF`, `DSP` (default, also without the file), `CPU`, `YM`; on the ST only `OFF` counts. `PLAIN_ST=YES` (ST build only), a developer test switch: an STE or Mega STE behaves like a plain ST (three bits per channel, so its colours are a little darker than on a real ST); `AMBERCFG.PRG` does not show it. `COARSE_WALLS=YES` (both machines): opaque 3D walls are drawn in pairs of columns while the view moves, sharp again when it stands (chapter 13, D10); `NO` turns it off; no line keeps the built-in value, off unless built with `-DCOARSE_WALLS=1`. `LOWER_BORDER=CLOSED` (ST intros): the intros leave the lower border closed and show 200 lines, for LCD screens such as the STacy's; `OPEN` (default) opens it, 230 lines (chapter 13, D14); from a 68020 on the intros always keep it closed. `AMBERCFG.PRG` beside `AMBER.TOS` shows and changes these settings, then starts the game |
 | `MUSIK_YM.INF` | which of Thalion's song numbers plays which YM song; delivered as a template when none is there |
 
 ## Where things are

@@ -34,11 +34,13 @@ That is how this project began.
 - **The original music, played by Thalion's own player routine**, mixed by the DSP; optionally by the CPU, or Big Alec's YM version instead.
 - **Fantasy intro, intro and extro**, with music.
 - **RGB and VGA monitors.**
+- **Accelerators with TT-RAM (Alt-RAM):** where the TOS knows Alt-RAM, the game loads itself there and keeps its data there; only the screens and the sound buffer stay in ST-RAM. One `ENGINE.TOS` for every Falcon. Tested on a CT60 (68060), where 3D runs smoothly.
 
 **Atari ST/STE**
 - **16 colours**, reduced from the original's 32.
 - **Sky gradients in the 3D cities:** eight raster bars.
 - **Uses what the machine has:** the STE's 4-bit palette and the blitter where present; `PLAIN_ST=YES` makes an STE behave like a plain ST.
+- **Accelerator cards (68020 and up):** 3D maps get floor and ceiling textures, as Thalion's code draws them on an Amiga with a 68020. Where the TOS knows TT-RAM (Alt-RAM), the game keeps its data there; the program and the screens stay in ST-RAM.
 - **Big Alec's YM music**, the fantasy intro, the intro with its start menu, and the extro (without music).
 
 **On both machines**
@@ -46,7 +48,7 @@ That is how this project began.
 - **Caches:** loaded files stay in memory while there is room; a second visit loads faster.
 - **Shared save games:** save on the Falcon, go on playing on the ST, and back.
 - **Save games compatible with the Amiga version:** the format is Thalion's, unchanged; save games go from the Amiga to the Atari and back.
-- **One settings file `AMBER.INF`** (music, ST mode), and `MUSIK_YM.INF` to choose which YM piece plays where.
+- **One settings file `AMBER.INF`** and the settings window `AMBERCFG.PRG` to change it on the Atari; `MUSIK_YM.INF` chooses which YM piece plays where.
 
 **For those who build it themselves**
 - **The build checks every place it takes from the original files:** another version of the game stops it with a message instead of giving a broken program.
@@ -59,7 +61,7 @@ That is how this project began.
 
 **Prebuilt binaries and installation guide:** [amberport/ambermoon-atari-packages](https://github.com/amberport/ambermoon-atari-packages). The rest of this section is about building the port from source.
 
-New in this version: caches on both machines (a second visit loads faster), faster 3D on the ST and the sky of its 3D cities in raster bars, see the [release notes](RELEASE-NOTES.md).
+New in this version: the settings window `AMBERCFG.PRG`, a bug report program for crashes, LCD screens (STacy) and accelerated STs, faster 3D on the ST and faster loading, see the [release notes](RELEASE-NOTES.md).
 
 ### What you need
 
@@ -122,7 +124,7 @@ sudo apt install python3 binutils-m68k-linux-gnu
 
    ```text
    Done in 0:53. No warnings. YM music on; diagnostic switches: none (release build).
-   Built: Ambermoon Atari 0.9.5 (fe0ea6e) for Ambermoon v1.07 26-3-1994 / English
+   Built: Ambermoon Atari 0.9.6 (5b5be34) for Ambermoon v1.07 26-3-1994 / English
    ```
 
    The rest of the output goes into `build/build.log` (`VERBOSE=1` shows all of it). If something is missing or fails, the build names the step and shows the last lines of the log.
@@ -146,6 +148,8 @@ Copy the contents of `ATARI/` to the Atari's hard disk:
 
 ```text
 AMBER.TOS        the start program, for Falcon and ST/STE
+AMBERCFG.PRG     the settings window, starts AMBER.TOS afterwards
+CREDITS.TXT      who made the game and the port
 AMBFILES\        game files, programs and saved games, shared by both
 ```
 
@@ -160,7 +164,7 @@ Run `AMBER.TOS` on either machine; it finds out which one it runs on. It shows a
 The start page names the build, the machine and the game files:
 
 ```text
-Ambermoon Atari 0.9.5 (fe0ea6e)
+Ambermoon Atari 0.9.6 (5b5be34)
 Machine: ST(E)
 Game files: Ambermoon v1.07
             26-3-1994 / English
@@ -170,22 +174,21 @@ The same text goes into `AMBFILES\START.TXT`; please add that file to bug report
 
 If `AMBFILES\` holds the game files of another version, it says which version it was built for and which it found, and ends after a key, instead of showing wrong texts.
 
-### Choosing the music
+### Settings
 
-The music is chosen in the file `AMBFILES\AMBER.INF`, with a line `MUSIC=`:
+The settings are kept in `AMBFILES\AMBER.INF`, one line `KEY=VALUE` each. The easiest way to change them is `AMBERCFG.PRG`: it names the machine, shows the settings this machine reads with their values, saves them and starts the game. Without the file, or without a line, every setting has its default.
 
-```text
-MUSIC=DSP   original music, mixed by the DSP (default, also without the file)
-MUSIC=CPU   original music, mixed by the processor
-MUSIC=OFF   no music
-MUSIC=YM    Big Alec's YM music (needs ambermon.snd)
-```
+| Setting | Values | Machine |
+|---|---|---|
+| `MUSIC=` | `DSP` original music mixed by the DSP (default), `CPU` mixed by the processor, `YM` Big Alec's YM music (needs `ambermon.snd`), `OFF` no music | Falcon; the ST always plays YM, there only `OFF` counts |
+| `COARSE_WALLS=` | `NO` (default), `YES`: 3D walls in pairs of columns while the view moves, sharp again when it stands | both |
+| `LOWER_BORDER=` | `OPEN` (default): the intros open the lower border and draw below line 200, a monitor shows about 230 lines; `CLOSED`: 200 lines, for LCD screens such as the STacy; on a 68020 or faster always 200 lines | ST, intros only |
 
-The ST always plays the YM music; there only `MUSIC=OFF` counts.
+More on each setting, the settings window and the lower border: [docs/testers/playing.md](docs/testers/playing.md).
 
 ### Known limitations
 
-State: 2026-11-23.
+State: 2026-11-30.
 
 - **STE at 8 MHz against an Amiga 500:** 3D and 2D maps run about as fast; combat is up to a quarter slower while the monsters animate (measured in Hatari and FS-UAE).
 - **YM music: 18 pieces instead of 32.** Big Alec's YM version covers 18 of Thalion's pieces; with YM, the other places stay silent, intro and extro too. Grandfather's house, where the game starts, is one of them. `AMBFILES\MUSIK_YM.INF` says which YM piece plays for which of Thalion's pieces and can be changed.
@@ -193,7 +196,7 @@ State: 2026-11-23.
 - **Falcon030: 3D still has room for more speed.** With a CT60 (68060) and its TT-RAM the game runs smoothly.
 - **Mega STE at 16 MHz:** the game runs at the clock you set; only the fantasy intro and the intro switch to 8 MHz and set the clock back at the end.
 - **ST/STE with a 68020/68030 accelerator:** the game takes the processor from the `_CPU` cookie. A card whose driver sets no `_CPU` (for example under TOS 1.04) is taken for a 68000, and the game may crash there.
-- **YM music for the intro and the extro** is being worked on and is not part of 0.9.5 either: first tests went well, but not well enough.
+- **YM music for the intro and the extro** is being worked on and is not part of 0.9.6 either: first tests went well, but not well enough.
 - **Not tested yet:** a whole game played through (the end itself runs: from a save game near it into the extro); the party's own spells in combat (the monsters' spells, flight, victory and the death of a party member are tested); the smallest memory it runs with (4 MB on a real Falcon).
 
 ### Possible improvements
@@ -201,9 +204,6 @@ State: 2026-11-23.
 Ideas, nothing of it is promised or measured:
 
 - **YM pieces of our own** for the 14 that are missing, as SNDH files in one shared folder, perhaps made by a converter from Sonic Arranger; and loading `ambermon.snd` directly, without a build step.
-- **STE: DMA sound instead of YM**, so the ST plays Thalion's original music with the Amiga samples. It costs much processor time; probably too much for 3D on 8 MHz.
-- **ST: faster 3D**, by more of our own code in place of Thalion's 3D routines or by more precomputation in our layer.
-- **Faster machines:** Mega STE at 16 MHz with cache, TT030.
 
 ---
 

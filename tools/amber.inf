@@ -2,9 +2,15 @@
 ; KEY=VALUE, case does not matter, ";" starts a comment.  A line left
 ; out keeps the default.  Only the first 2048 bytes are read.
 ;
-MUSIC=DSP        ; OFF, DSP, CPU, YM (Falcon); on the ST only OFF counts
-PLAIN_ST=NO      ; ST only.  NO: as detected (STE, Mega STE use their
-                 ; extras).  YES: an STE or Mega STE runs like a plain
-                 ; ST, to test the plain ST path.
-COARSE_WALLS=NO  ; YES: while the view moves, the 3D walls are drawn
-                 ; in pairs of columns, faster; standing, as always.
+MUSIC=DSP           ; OFF, DSP, CPU, YM (Falcon); on the ST only OFF
+                    ; counts, the ST always plays YM.
+PLAIN_ST=NO         ; developer test switch, ST only: YES makes an STE
+                    ; run like a plain ST.
+COARSE_WALLS=NO     ; YES: while the view moves, the 3D walls are drawn
+                    ; in pairs of columns, faster; standing, as always.
+LOWER_BORDER=OPEN   ; ST intros only.  OPEN: the intros open the lower
+                    ; border (230 lines).  CLOSED: no overscan, 200
+                    ; lines, for LCD screens (STacy); the intros show
+                    ; the part that matters.
+                    ; On a 68020 or faster the intros always keep
+                    ; 200 lines.

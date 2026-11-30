@@ -8,11 +8,12 @@ the original game files at run time instead of converting them in
 advance. This chapter lists every place where the code departs from them:
 **what** happens, **why**, **where** it is, and how to **go back**.
 
-Every place carries a comment `DEVIATION (goal N)` (or `(goals 1 and 2)`)
-with its number Dn:
+Every place carries a comment `DEVIATION (goal N) Dn` (or `(goals 1 and
+2) Dn`), the number on the same line right behind it; the source checks
+of every build stop on any other form (chapter 9):
 
 ```
-grep -rn "DEVIATION (goal" engine tools lader intro extro fantasy amiga musik fantasy_st intro_st extro_st
+grep -rn "DEVIATION (goal" engine shared tools lader intro extro fantasy amiga musik fantasy_st intro_st extro_st
 ```
 
 ## Overview
@@ -32,6 +33,7 @@ grep -rn "DEVIATION (goal" engine tools lader intro extro fantasy amiga musik fa
 | D11 | 1 | `Timer` capped in the VBL, against a bug of the original | both | `HULL/LIBRARY.S` |
 | D12 | 1 | Our `draw_zoomshape` with our loops for 3D objects; same picture | both | `HULL/D3_ZOOM.S`, `tools/am2cpu_3d.py` |
 | D13 | 1 | Our rotation of the 3D point grid and our sort of the faces instead of Thalion's `rotate_y` and `Quicksort`; same results | both | `HULL/D3_GEOM.S`, `HULL/D3_FRAME.S` |
+| D14 | 1 | ST intros with `LOWER_BORDER=CLOSED`: the lower border stays shut, 200 lines of each picture, the intro's window moved per scene; from a 68020 on always so | ST/STE | `intro_st/INTRO_ST.S`, `SHOW_ST.S`, `intro_st_defs.i`, `fantasy_st/FANTASY_ST.S` |
 
 Not deviations: the 8.3 names of the game files (the contents stay as
 they are) and the save-game folders `SAVE.nn` (copies of the original
@@ -243,7 +245,7 @@ and K2 (flow, texts, fades, timing).
 | intro | the four cloud blits a frame | `Clouds_draw`: both clouds shifted once at start into 16 positions, put by the CPU | yes |
 | extro | the scroll text: five blits a step | `Text_scroll`: screen = A xor (X and mask), all four planes at once, A and X from the build | yes |
 | extro | two VBL waits after each step | `Step_wait`: a fixed 4 VBL since the last step | see below |
-| fantasy, intro | lower border closed at line 200 | opened by Timer B (`Tb_border`) | more lines visible |
+| fantasy, intro | lower border closed at line 200 | opened by Timer B (`Tb_border`); with `LOWER_BORDER=CLOSED` shut (D14) | more lines visible |
 
 **What looks or behaves different from the Amiga.**
 
@@ -264,7 +266,8 @@ the menu picture leaves unused in every version, always in colour 31;
 the highlight (colour 30, cycled red to gold by Thalion) takes register 9,
 and the picture's colour 9 shows as colour 8 (`MENU_NINE`). ST line 0 is
 raster line $2C; with the opened border lines down to about 230 show, so
-the lowest rows of the 256-row pictures are cut. Copper colour changes
+the lowest rows of the 256-row pictures are cut (with
+`LOWER_BORDER=CLOSED` 200 lines, D14). Copper colour changes
 show only where one falls on ST line 200. The mouse pointer's colours
 come out a little off: no register is free in the menu, so each sprite
 colour takes the nearest one shown. Where Thalion changes the format of
@@ -410,7 +413,11 @@ behind its last row lies its own next quarter, a texel of the same wall.
 One point at the bottom edge of a wall, in an oblique close view.
 
 **Why.** The wall loop is the largest item of a 3D frame on the ST:
-107 cycles a point with Thalion's loop. One code base for both machines.
+107 cycles a point with Thalion's loop. That loop is the processor
+version of `AM2_CPU`, written for Amigas with fast RAM; on the ST it runs
+on a 68000 at 8 MHz, and the A500 draws walls with the blitter instead
+([chapter 12](12-3d-measurements.md), "Why Thalion's loops cost more
+here"). One code base for both machines.
 
 **Where.** `engine/src/HULL/D3_WALLS.S` (`put_dpoly`, `Wall_columns`),
 `D3_TEX.S` (the forms), `UMBENENNEN` and `EINSPRUENGE` in
@@ -439,7 +446,10 @@ whose pass 2 draws nothing). On the ST each wall and object costs a flag
 test, and the slots take about 5.2 KB of BSS.
 
 **Why.** Floor and ceiling cost about 4 of 9 VBL of a 3D frame on the
-Falcon 030. Measured on the 030: 2.90 → 2.55 VBL a frame standing in
+Falcon 030, mostly in memory accesses: the 64 KB table does not fit the
+68030's data cache, and the Falcon's memory is slow
+([chapter 12](12-3d-measurements.md), "Why Thalion's loops cost more
+here"). Measured on the 030: 2.90 → 2.55 VBL a frame standing in
 Grandfather's cellar, 3.13 → 2.67 walking, 1.54 → 1.32 in Spannenberg
 (12 to 15 %); the hidden groups save about 1 VBL a frame more near walls.
 
@@ -597,3 +607,91 @@ two rows of `d3_binds` in `D3_FRAME.S`.
 **Going back.** `-DD3_THALION=1`: ours hand every call to Thalion's two
 routines. For good: delete the two rows of `d3_binds` and `D3_GEOM.S`
 with its include.
+
+## D14: the ST intros in 200 lines (goal 1)
+
+![Which of the 256 rows the ST intro shows](lower-border-intro.png)
+
+![Which of the 256 rows the ST fantasy intro shows](lower-border-fairy.png)
+
+Each scene as the Falcon shows it at RGB, all 256 rows of Thalion's
+picture; dashed, the lines the ST fills with the opened border; solid,
+the 200 lines with `LOWER_BORDER=CLOSED`. The numbers are Amiga rows.
+Drawn by `tools/doc_pictures/lower_border.py` from Hatari frames.
+
+**What.** With `LOWER_BORDER=CLOSED` in `AMBER.INF` (`shared/SETTINGS.S`)
+the two ST intros do not open the lower border and show 200 lines.
+
+- *Intro.* It shows 200 lines from ST line `Window_top` on, a window
+  per scene, each starting at a multiple of 8 lines:
+  - rows 0–199 in the logo, the meteor and, from Gemstone on, the cities
+    and the space between them (`Window_none`, `WINDOW_CITY`);
+  - rows 40–239 in the space scene up to the first city (`WINDOW_LOW`),
+    so the credits below the stars stay whole;
+  - rows 32–231 for Twinlake (`WINDOW_TWINLAKE`): its picture and its name
+    below it, also while the picture shakes at the meteor;
+  - rows 24–223 in the clouds and the menu (`WINDOW_MENU`): the menu's
+    four entries in the middle when CONTINUE is shown.
+
+  The window is set at the start of a scene (`Window_none` in the hooks
+  `Logo_begin` and `Meteor_begin`, `Window_menu` in `Clouds_begin` and
+  `Menu_hold`). At the hard cuts inside a scene (`Window_next` in
+  `City_text` and `Twinlake_before`) the new window is left pending and
+  `Base_set` takes it with the next new picture, so the picture still on
+  screen keeps its window. The space scene glides instead
+  (`Window_glide` in `Space_begin`): its stars stand where the logo's
+  stood, so its window starts at line 0 and the VBL moves it to 40 while
+  the stars stand still, a line a frame on the STE, 8 lines every 8th
+  frame on a plain ST; a jump by 40 lines would move all stars at once.
+  `Base_set` adds `Window_offset` to the base the Shifter gets,
+  `Base_now` stays the picture's base. The colour change
+  of Thalion's copper list at ST line 200 (`Split_colours`, the credits'
+  fade) comes by Timer B at window line 200 − `Window_top` (`Tb_split`)
+  instead of in `Tb_border`. The mouse pointer's top line is kept within
+  the window (`Mouse_vector`, `Pointer_line`).
+- *Fantasy intro.* No window: the picture keeps its place, ST lines 0–199
+  (Amiga rows 22–221). `Border_setting` reads the key; with `CLOSED`,
+  `Tb_split` sets the lower band's colours and stops Timer B, so
+  `Tb_border` and its switch to 60 Hz at line 199 never come. The shut
+  border hides the lower part of Thalion's crystal and the fairy where she
+  flies below it.
+
+With `OPEN` or without the line, `Window_top` stays 0 and both intros
+open the border as before. The Falcon programs, the game and the extro
+ignore the key.
+
+*Accelerated STs.* With a 68020 and up (cookie `_CPU` 20 or more) both
+ST intros behave as with `CLOSED`, whatever `AMBER.INF` says
+(`Border_setting`: `Cpu_cache` in `INTRO_ST.S`, `Cpu_fast` in
+`FANTASY_ST.S`). The border is opened by `nop`s counted in 68000 cycles
+(`DELAY_PRE`, `DELAY`) and a poll capped in rounds (`WAIT_BORDER`); on a
+faster processor the switch to 60 Hz misses line 199 and the border
+stays shut, without the window. The delays are not computed for the
+faster processor instead: on an accelerator the instructions run from
+the cache and only the bus accesses keep the ST's pace, so the time of a
+`nop` depends on the board.
+
+**Why.** LCD panels such as the STacy's show 320 × 200 and nothing of an
+opened border. The credits of the space scene lie in ST lines 201–233,
+below an LCD's last line; rows 40–239 keep them whole. The other windows
+keep what each picture shows below the stars: a city's picture and name
+(rows 36–191) with little black below, Twinlake's name at rows 203–224,
+the menu's entries (rows 70–181) in the middle. The window starts
+at a multiple of 8 lines, because a plain ST sets its screen base only on
+256 bytes (40 lines = 6400 bytes).
+
+**Where.** `intro_st/INTRO_ST.S` (`Border_setting`, `Window_set`,
+`Window_next`, `Window_glide`,
+`Tb_split`, `Mouse_vector`), `intro_st/SHOW_ST.S` (`Base_set`),
+`intro_st/intro_st_defs.i` (`WINDOW_LOW`, `WINDOW_CITY`,
+`WINDOW_TWINLAKE`, `WINDOW_MENU`, `WINDOW_LAST`),
+`fantasy_st/FANTASY_ST.S` (`Border_setting`, `Tb_split`).
+
+**Going back.** `LOWER_BORDER=OPEN`, or no line. For good: drop
+`Border_setting` and its calls in both programs; `Window_offset` then
+stays 0. For accelerated STs alone: the three lines after
+`seq Border_closed` in both `Border_setting`s; then the border is tried
+there as on a 68000. The glide alone: a `Window_set` to `WINDOW_LOW`
+instead of `Window_glide` in `Space_begin`. The cuts alone: drop the two
+`Window_next` calls; the cities and Twinlake then keep the space scene's
+window.

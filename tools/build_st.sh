@@ -38,7 +38,7 @@ cat "$PROTOKOLL"
 engine_warnings "$PROTOKOLL"
 note "ENGINEST.TOS $(( $(wc -c < build/st/ENGINEST.TOS) / 1024 )) KB, 68000, -DZIEL_ST=1"
 
-# DEVIATION (goal 2), docs/17-deviations.md D1: the ST palettes are reduced
+# DEVIATION (goal 2) D1: the ST palettes are reduced
 # here, from Palettes.amb and AM2_CPU, with the hand corrections in
 # tools/st_palettes.txt; ENGINEST.TOS loads STPAL.DAT once at start.
 step "ST palettes"
@@ -83,7 +83,7 @@ note "EXTROST.TOS"
 
 step "Loader and tools"
 build_loader
-note "AMBER.TOS"
+note "AMBER.TOS, AMBERCFG.PRG, AMBFILES/BUGREPRT.TOS"
 
 # Under build_all.sh the Falcon build has run them already.
 [ -n "$_AMBER_PREPARED" ] || source_checks

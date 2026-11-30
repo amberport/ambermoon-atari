@@ -11,7 +11,7 @@
 ; Not there: line mode and fill mode (not seen in the intro; counted in
 ; Blit_unsupported, the blit is left out).
 ;
-; DEVIATION (goals 1 and 2), docs/17-deviations.md D3 (K2).
+; DEVIATION (goals 1 and 2) D3 (K2).
 ;
 ; Fast paths: clear (D only, minterm $00), copy (A to D, minterm $F0,
 ; no shift, no mask, ascending) and the masked blit (A B C D, minterm $CA,

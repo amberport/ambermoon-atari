@@ -7,7 +7,7 @@
 ; ***************************************************************************
 ; The geometry of a 3D frame: the point grid and the sort of the faces (D13).
 ;
-; DEVIATION (goal 1), docs/17-deviations.md D13: our routines instead of
+; DEVIATION (goal 1) D13: our routines instead of
 ; Thalion's rotate_y and Quicksort (3D_MAP.S).  The results stay the same,
 ; bit for bit (D3CHECK, D3_FRAME.S, compares the frames they give).
 ;

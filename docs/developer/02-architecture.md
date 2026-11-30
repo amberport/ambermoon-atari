@@ -36,7 +36,7 @@ pieces stay in the program as the way back (chapter 7).
 
 Every place where the code leaves the two goals is listed in
 [chapter 13](13-deviations.md), and the code marks it with `DEVIATION
-(goal N)`.
+(goal N) Dn`.
 
 ## Where the boundary lies
 

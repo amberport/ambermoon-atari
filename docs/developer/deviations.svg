@@ -5,7 +5,7 @@
     </marker>
   </defs>
   <rect x="0" y="0" width="960" height="596" rx="12" fill="#ffffff"/>
-  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">Deviations D1–D13: where, when, from which goal</text>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">Deviations D1–D14: where, when, from which goal</text>
   <text x="210" y="74" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">at build time</text>
   <text x="580" y="74" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">at run time</text>
   <rect x="24" y="86" width="912" height="82" rx="6" fill="#fafafa" stroke="#ddd"/>
@@ -68,6 +68,9 @@
   <rect x="580" y="500" width="170" height="28" rx="5" fill="#fdf1dc" stroke="#c08a2b"/>
   <text x="588" y="519" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D3</text>
   <text x="624" y="519" font-size="12" fill="#333" xml:space="preserve">K3: our routines</text>
+  <rect x="760" y="500" width="170" height="28" rx="5" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="768" y="519" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">D14</text>
+  <text x="804" y="519" font-size="12" fill="#333" xml:space="preserve">ST: 200-line window</text>
   <rect x="24" y="560" width="16" height="16" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
   <text x="48" y="573" font-size="12" fill="#333" xml:space="preserve">goal 1: Thalion's code taken unchanged</text>
   <rect x="322.79999999999995" y="560" width="16" height="16" rx="3" fill="#f1e9f7" stroke="#8a5bb0"/>

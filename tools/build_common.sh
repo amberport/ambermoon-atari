@@ -557,7 +557,12 @@ settings_file() {
 # _MCH and starts the fantasy intro, the intro, the engine and the extro of
 # its machine one after the other (lader/lader.s).  68000 only.  Both
 # builds deliver it, so either one alone leaves a complete ATARI/.  Beside
-# it CREDITS.TXT, from tools/credits.txt (40 columns for low resolution).
+# it CREDITS.TXT, from tools/credits.txt (40 columns for low resolution),
+# and AMBERCFG.PRG, the settings window (tools/ambercfg/): it writes
+# AMBFILES\AMBER.INF and then starts AMBER.TOS; 68000 too.
+# In AMBFILES/ BUGREPRT.TOS, the bug report program (tools/bugreport/): at
+# hand for every tester, but not on the top level (user, 2026-11-29);
+# its test helper CRASH.TOS is not delivered.
 build_loader() {
 	vasmm68k_mot -m68000 -Fvobj -quiet -o build/lader.o lader/lader.s
 	vlink -b ataritos -s -N Lader_code .text -N Lader_daten .data \
@@ -565,6 +570,10 @@ build_loader() {
 	deliver build/AMBER.TOS "$OUT"
 	cp tools/credits.txt build/CREDITS.TXT
 	deliver build/CREDITS.TXT "$OUT"
+	sh tools/ambercfg/build.sh build/AMBERCFG.PRG
+	deliver build/AMBERCFG.PRG "$OUT"
+	sh tools/bugreport/baue.sh > /dev/null
+	deliver build/bugreport/BUGREPRT.TOS "$DATA"
 }
 
 # source_checks -- the checks that read only our source, not a build.
@@ -581,5 +590,12 @@ source_checks() {
 	python3 tools/amiga_names_convert.py --check > /dev/null || {
 		python3 tools/amiga_names_convert.py --check
 		echo "STOP: run python3 tools/amiga_names_convert.py" >&2; exit 1; }
-	note "TOS calls, registers, variables, placeholders, intro/extro places"
+	# Deviation markers carry their Dn on the same line and no path: the
+	# list docs/17 is not public (user, 2026-11-27).
+	_marks=$(grep -rnIE 'DEVIATION \(goals? [^)]*\)' engine shared lader intro extro \
+		fantasy amiga musik fantasy_st intro_st extro_st tools 2>/dev/null |
+		grep -vE 'DEVIATION \(goals? [^)]*\) D[0-9]' || true)
+	[ -z "$_marks" ] || { echo "$_marks" >&2
+		echo "STOP: a deviation marker without its Dn right behind it" >&2; exit 1; }
+	note "TOS calls, registers, variables, placeholders, intro/extro places, deviation markers"
 }
