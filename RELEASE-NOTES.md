@@ -135,4 +135,4 @@ The port used to build only from the German 1.20. It now also builds from these 
 
 Still needed: Python 3 and an m68k `objdump`. `vasm` 2.0f does not build the project yet, so use 1.9a. Linux is tested; macOS and Windows/WSL are not.
 
-The steps are in the [Quickstart](README.md#quickstart).
+The steps are in the [Quickstart](QUICKSTART.md).

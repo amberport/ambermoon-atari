@@ -19,6 +19,10 @@
   <sub>Falcon030 and ST/STE at the same places. More in the <a href="SCREENSHOTS.md">screenshots</a>.</sub>
 </p>
 
+**Play:** [prebuilt binaries](https://github.com/amberport/ambermoon-atari-packages) · **Build:** [Quickstart](QUICKSTART.md) · [Release notes](RELEASE-NOTES.md) · [Guide for players](docs/testers/playing.md) · [Screenshots](SCREENSHOTS.md)
+
+New in 0.9.6: the settings window `AMBERCFG.PRG`, a bug report program for crashes, LCD screens (STacy) and accelerated STs, faster 3D on the ST and faster loading, see the [release notes](RELEASE-NOTES.md).
+
 To me, *Ambermoon* is more than one of the great role-playing games of the 16-bit era. The game has stayed with me for many years and helped shape my enthusiasm for that era, its technology and the particular way games were made back then.
 
 The idea of bringing *Ambermoon* to the Atari has been with me for a long time. I knew the existing work around the game well, and this idea was one of the reasons I took up 68000 assembly and the hardware of the Atari ST again in 2025.
@@ -46,6 +50,7 @@ That is how this project began.
 - **Sky gradients in the 3D cities:** eight raster bars.
 - **Uses what the machine has:** the STE's 4-bit palette and the blitter where present; `PLAIN_ST=YES` makes an STE behave like a plain ST.
 - **Accelerator cards (68020 and up):** 3D maps get floor and ceiling textures, as Thalion's code draws them on an Amiga with a 68020. Where the TOS knows TT-RAM (Alt-RAM), the game keeps its data there; the program and the screens stay in ST-RAM.
+- **Mega STE at 16 MHz:** the game runs at the clock you set; the fantasy intro and the intro switch to 8 MHz for their timing and set the clock back at the end.
 - **Big Alec's YM music**, the fantasy intro, the intro with its start menu, and the extro (without music).
 
 **On both machines**
@@ -58,157 +63,19 @@ That is how this project began.
 **For those who build it themselves**
 - **The build checks every place it takes from the original files:** another version of the game stops it with a message instead of giving a broken program.
 - **Paths in `build.cfg`** or a folder next to the repository; no environment variables needed.
-- **Documentation:** a developer documentation in English has started: the architecture, how Thalion's code meets the new Atari layer, the build and its checks, and a guide to the Atari layer. It keeps growing. I'd like to share what I've learned openly, since I built on what others learned and shared openly.
-
----
-
-## Quickstart
-
-**Prebuilt binaries and installation guide:** [amberport/ambermoon-atari-packages](https://github.com/amberport/ambermoon-atari-packages). The rest of this section is about building the port from source.
-
-New in this version: the settings window `AMBERCFG.PRG`, a bug report program for crashes, LCD screens (STacy) and accelerated STs, faster 3D on the ST and faster loading, see the [release notes](RELEASE-NOTES.md).
-
-### What you need
-
-**To play:** an Atari Falcon030 (tested: a real Falcon with 14 MB, and Hatari with 4 MB) or an Atari ST/STE with 4 MB (target: 8 MHz 68000), and a hard disk.
-
-**The game files of one Amiga version of Ambermoon.** They are not in this repository. Any of these forms works: the zip as downloaded, the disk images (ADF, IPF or DMS), or the folder `Amberfiles`.
-
-| version | from | state |
-|---|---|---|
-| 1.20 German | Thalion's code, Pyrdacor's files | tested on hardware |
-| 1.01 German, 1.07 English | Thalion's disks | tested in Hatari, on hardware in part |
-| 1.21 German, English, French | Pyrdacor | tested in Hatari, on hardware in part |
-| 1.21 Polish, Czech | Pyrdacor | not yet (their intro is a different program) |
-
-"In part": several of these five versions on a Falcon and an ST, saving and loading included.
-
-**To build:** Linux x86-64 (tested; macOS and Windows/WSL not yet), Python 3 and an m68k `objdump`. On Debian/Ubuntu:
-
-```bash
-sudo apt install python3 binutils-m68k-linux-gnu
-```
-
-**Fetched by the build itself** (network needed once, kept in `ambermoon_gamedata/`, so the next build needs none):
-
-- Thalion's source code, the tested commit of [Jurie Horneman's repository](https://github.com/jhorneman/ambermoon). It is only read, never changed.
-- `vasmm68k_mot` 1.9a and `vlink` 0.17a, the assembler and linker by Volker Barthelmann and Frank Wille, if they are in neither `ambermoon_gamedata/bin/` nor `PATH`: about 32 MB, the vbcc package [vbcc_linux_x64.tar.gz](http://www.ibaug.de/vbcc/vbcc_linux_x64.tar.gz). The two programs are checked against their SHA-256 and kept, the rest is thrown away. vasm 2.0f does not build this project yet. On another system, build them from their sources: [docs/developer/building.md](docs/developer/building.md).
-
-**Optional:**
-
-- node, only for the palette editor's check at build time (`sudo apt install nodejs`). Without it the build warns, the page is still written and the game is complete.
-- Big Alec's YM music, to download by hand: `ambermon.snd` from the [SNDH archive](https://sndh.atari.org/?ID=5364) (the entry *Big Alec: Ambermoon*, file `big_alec/ambermon.snd`), into `ambermoon_gamedata/`. Without it the YM stays silent, and the ST has no music.
-- `a56`, only if you change the Falcon's music mixer (`sudo apt install a56`). Without it the build takes the assembled mixer from the repository.
-
-### Building
-
-1. Put the game files (zip, disk images or folder) into a folder `ambermoon_gamedata/` next to the repository:
-
-   ```text
-   ambermoon_gamedata/ambermoone.zip      the game files
-   ambermoon_gamedata/ambermon.snd        optional, Big Alec's YM music
-   ambermoon-atari/                       this repository
-   ```
-
-2. Build:
-
-   ```bash
-   cd ambermoon-atari
-   sh tools/build_all.sh
-   ```
-
-   If `ambermoon_gamedata/` holds more than one version, or the game files lie elsewhere, name them:
-
-   ```bash
-   sh tools/build_all.sh ambermoone.zip
-   ```
-
-   `build_falcon.sh` and `build_st.sh` instead of `build_all.sh` build for one machine.
-
-   The build shows one line per step and ends with the build's name:
-
-   ```text
-   Done in 0:53. No warnings. YM music on; diagnostic switches: none (release build).
-   Built: Ambermoon Atari 0.9.6 (5b5be34) for Ambermoon v1.07 26-3-1994 / English
-   ```
-
-   The rest of the output goes into `build/build.log` (`VERBOSE=1` shows all of it). If something is missing or fails, the build names the step and shows the last lines of the log.
-
-To name the places for good, set variables or write them into `build.cfg` (template `build.cfg.example`):
-
-```bash
-export AMBER_DATEN=/path/to/ambermoone.zip   # or the disk images, or the folder above Amberfiles/
-export AMBER_URCODE=/path/to/ambermoon/src   # Thalion's source, if you have it elsewhere
-export AMBER_YMSNDH=/path/to/ambermon.snd    # Big Alec's YM music
-export AMBER_DOWNLOAD=NO                     # never download anything
-```
-
-For measuring and checking the port itself, `TESTBUILDS=1 sh tools/build_all.sh` also builds the test versions of the intros and the extro.
-
-`python3 tools/paths.py` shows what the build finds. Step by step, for Linux, macOS and Windows (WSL): [docs/developer/building.md](docs/developer/building.md).
-
-### Installation
-
-Copy the contents of `ATARI/` to the Atari's hard disk:
-
-```text
-AMBER.TOS        the start program, for Falcon and ST/STE
-AMBERCFG.PRG     the settings window, starts AMBER.TOS afterwards
-CREDITS.TXT      who made the game and the port
-AMBFILES\        game files, programs and saved games, shared by both
-```
-
-The same folder runs on both machines, and a saved game from one continues on the other.
-
-**A build fits only the game files it was built from.** Always copy the whole `ATARI/` of one build. `AMBFILES\BUILD.TXT` names the build and its game files.
-
-### Starting
-
-Run `AMBER.TOS` on either machine; it finds out which one it runs on. It shows a start page, then leads through the fantasy intro, the intro with its start menu, the game and, once the game is finished, the extro.
-
-The start page names the build, the machine and the game files:
-
-```text
-Ambermoon Atari 0.9.6 (5b5be34)
-Machine: ST(E)
-Game files: Ambermoon v1.07
-            26-3-1994 / English
-```
-
-The same text goes into `AMBFILES\START.TXT`; please add that file to bug reports.
-
-If `AMBFILES\` holds the game files of another version, it says which version it was built for and which it found, and ends after a key, instead of showing wrong texts.
-
-### Settings
-
-The settings are kept in `AMBFILES\AMBER.INF`, one line `KEY=VALUE` each. The easiest way to change them is `AMBERCFG.PRG`: it names the machine, shows the settings this machine reads with their values, saves them and starts the game. Without the file, or without a line, every setting has its default.
-
-| Setting | Values | Machine |
-|---|---|---|
-| `MUSIC=` | `DSP` original music mixed by the DSP (default), `CPU` mixed by the processor, `YM` Big Alec's YM music (needs `ambermon.snd`), `OFF` no music | Falcon; the ST always plays YM, there only `OFF` counts |
-| `COARSE_WALLS=` | `NO` (default), `YES`: 3D walls in pairs of columns while the view moves, sharp again when it stands | both |
-| `LOWER_BORDER=` | `OPEN` (default): the intros open the lower border and draw below line 200, a monitor shows about 230 lines; `CLOSED`: 200 lines, for LCD screens such as the STacy; on a 68020 or faster always 200 lines | ST, intros only |
-
-More on each setting, the settings window and the lower border: [docs/testers/playing.md](docs/testers/playing.md).
+- **Documentation:** a [developer documentation](docs/developer/) in English has started: the architecture, how Thalion's code meets the new Atari layer, the build and its checks, and a guide to the Atari layer. It keeps growing. I'd like to share what I've learned openly, since I built on what others learned and shared openly.
 
 ### Known limitations
 
 State: 2026-11-30.
 
 - **STE at 8 MHz against an Amiga 500:** 3D and 2D maps run about as fast; combat is up to a quarter slower while the monsters animate (measured in Hatari and FS-UAE).
-- **YM music: 18 pieces instead of 32.** Big Alec's YM version covers 18 of Thalion's pieces; with YM, the other places stay silent, intro and extro too. Grandfather's house, where the game starts, is one of them. `AMBFILES\MUSIK_YM.INF` says which YM piece plays for which of Thalion's pieces and can be changed.
+- **YM music: 18 pieces instead of 32.** Big Alec's YM version covers 18 of Thalion's pieces; with YM, the other places stay silent, intro and extro too. Grandfather's house, where the game starts, is one of them. `AMBFILES\MUSIK_YM.INF` says which YM piece plays for which of Thalion's pieces and can be changed. YM music for the intro and the extro is being worked on: first tests went well, but not well enough.
 - **ST: the palettes are not fine-tuned everywhere yet.**
-- **Falcon030: 3D still has room for more speed.** With a CT60 (68060) and its TT-RAM the game runs smoothly.
-- **Mega STE at 16 MHz:** the game runs at the clock you set; only the fantasy intro and the intro switch to 8 MHz and set the clock back at the end.
 - **ST/STE with a 68020/68030 accelerator:** the game takes the processor from the `_CPU` cookie. A card whose driver sets no `_CPU` (for example under TOS 1.04) is taken for a 68000, and the game may crash there.
-- **YM music for the intro and the extro** is being worked on and is not part of 0.9.6 either: first tests went well, but not well enough.
 - **Not tested yet:** a whole game played through (the end itself runs: from a save game near it into the extro); the party's own spells in combat (the monsters' spells, flight, victory and the death of a party member are tested); the smallest memory it runs with (4 MB on a real Falcon).
 
-### Possible improvements
-
-Ideas, nothing of it is promised or measured:
-
-- **YM pieces of our own** for the 14 that are missing, as SNDH files in one shared folder, perhaps made by a converter from Sonic Arranger; and loading `ambermon.snd` directly, without a build step.
+Bug reports and reproducible test cases are welcome.
 
 ---
 
@@ -374,29 +241,11 @@ Where such differences show up, they have to be investigated case by case and co
 
 ---
 
-## Test status
-
-The port is still under development.
-
-The complete game has **not yet been played through from start to finish and comprehensively tested** in this version. The end of the game, from a save game near it into the extro, is tested.
-
-During the port, however, many areas and functions of the game were tested specifically and intensively.
-
-This included in particular individual modules and typical game situations needed to check graphics, user interface, maps, combat, 3D view, data access, sound and other parts of the game on the respective Atari hardware.
-
-The current state therefore shows that the essential systems work.
-
-It should not yet be taken as a fully tested release that is free of bugs in every situation.
-
-Bug reports and reproducible test cases are welcome.
-
----
-
 ## Game files are not included
 
 The actual *Ambermoon* game files are **not part of this repository** and are not supplied. The same applies to Thalion's source code.
 
-Anyone who wants to use the port has to provide the game data from an existing copy of *Ambermoon* and place it in the build path (see Quickstart).
+Anyone who wants to use the port has to provide the game data from an existing copy of *Ambermoon* and place it in the build path (see the [Quickstart](QUICKSTART.md)).
 
 The port then uses these files directly.
 
