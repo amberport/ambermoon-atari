@@ -541,7 +541,10 @@ Logo_stages:
 ; table: the words set last time on this screen to 0, then Thalion's walk
 ; ($1AF2: Thalion's track pointers at 5:$2C advance as there) with the
 ; target address: Thalion's offset is line * 200 + byte in plane 0, the
-; star goes into plane 4.  Thalion saved all registers ($2528).  Covered:
+; star goes into plane 4.  The TT shows a copy of the target (AMIGA_TT.S):
+; each word cleared or set goes into its shown picture too (Tt_wort), else
+; the stars there move only in bands while the picture stands between the
+; zooms.  Thalion saved all registers ($2528).  Covered:
 ; move.l Intro_h5_18,-(sp).
 Logo_stars:
 	move.l	Intro_h5_20,d0
@@ -556,6 +559,9 @@ Logo_stars:
 	bra.b	.cn
 .c:	move.l	(a3)+,a0
 	clr.w	(a0)
+	IFD	ZIEL_TT
+	bsr	Tt_wort			; the TT's shown picture too (AMIGA_TT.S)
+	ENDC
 .cn:	dbf	d7,.c
 	move.l	SCH_ZIEL(a5),a6
 	addq.l	#4*2,a6			; plane 4
@@ -587,6 +593,9 @@ Logo_stars:
 	moveq	#0,d1
 	bset	d0,d1
 	or.w	d1,(a0)
+	IFD	ZIEL_TT
+	bsr	Tt_wort
+	ENDC
 	move.l	a0,(a3)+
 	dbf	d7,.s
 	move.w	#LS_STERNE,-2(a2)
@@ -598,7 +607,7 @@ Logo_stars:
 ; Presents_row -- K3 at $310, the start of a row of Thalion's wipe ($2FC-
 ; $324): 40 bytes of "PRESENTS" (a0) into plane 0 of a line of the shown
 ; screen (a1).  Into the buffer as Thalion does, and into the target; the
-; line's other planes stay.  Covered: moveq #9,d0; move.l (a0)+,(a1)+; the
+; line's other planes stay.  The TT's picture takes the line (Tt_merken).  Covered: moveq #9,d0; move.l (a0)+,(a1)+; the
 ; first word of dbf d0.
 Presents_row:
 	movem.l	d1-d3/a2-a3/a5,-(sp)
@@ -625,10 +634,18 @@ Presents_row:
 	move.l	SCH_ZIEL(a5),a3
 	add.l	d1,a3
 	move.l	a0,a2
+	IFD	ZIEL_TT
+	move.l	a3,d0			; the TT's picture takes the line
+	ENDC
 	moveq	#AMIGA_WORTE-1,d3
 .z:	move.w	(a2)+,(a3)
 	lea	ZIEL_WORT(a3),a3
 	dbf	d3,.z
+	IFD	ZIEL_TT
+	move.l	a3,d1
+	sub.l	#ZIEL_WORT-2,d1		; behind the last word
+	bsr	Tt_merken
+	ENDC
 .puffer:
 	moveq	#10-1,d3
 .p:	move.l	(a0)+,(a1)+

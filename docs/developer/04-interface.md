@@ -67,8 +67,8 @@ $AMBER_URCODE`; `INCLUDE "src/HULL/FADE_SUP.S"` is ours. The order
 matters (`start` must come first), and after each of Thalion's files
 stands `SECTION Program,code`, because Thalion's files end in BSS.
 `engine.s` is also one of the two places in our code that ask for
-the machine (`IFD ZIEL_ST`): it includes `FALCON_LIB.S` and `FALCON.S`,
-or `ST.S` and `ST_LIB.S`. The other place is the switch block of
+the machine (`IFD ZIEL_ST`, `IFD ZIEL_TT`): it includes `FALCON_LIB.S`
+and `FALCON.S`, `FALCON_LIB.S` and `TT.S`, or `ST.S` and `ST_LIB.S`. The other place is the switch block of
 `vorspann.i` (below); chapter 5 has the split.
 
 ## `vorspann.i`: Thalion's include file, rebuilt
@@ -84,12 +84,12 @@ release. It holds:
   `R_end` (raster lists), `music` (entry into the music player's jump
   table), `waitblit`;
 - **our extensions**: file number 45 for `Button_graphics`, and the
-  **switch block** per machine (`IFD ZIEL_ST`): `Schirm_ebenen` (8 on the
-  Falcon, 4 on the ST), `SCHIRM_RAND`, `MACHINE_NAME` and `MACHINE_YM_ONLY` (the start page,
+  **switch block** per machine (`IFD ZIEL_ST`, `IFD ZIEL_TT`, else the
+  Falcon): `Schirm_ebenen` (8 on the Falcon and the TT, 4 on the ST), `SCHIRM_RAND`, `MACHINE_NAME` and `MACHINE_YM_ONLY` (the start page,
   chapter 3), `POINTER_PER_LINE`
   (the pointer image per line on the ST, preshifted per position on the
-  Falcon), `MEM_RESERVE` (the free memory the caches leave, chapter 5:
-  576 KB on the ST, 256 KB on the Falcon) and the six memory hooks
+  Falcon), `MEM_RESERVE` (the largest free block of ST-RAM the caches leave,
+  chapter 5: 576 KB on the ST, 256 KB on the Falcon and the TT) and the six memory hooks
   through which `MEMORY.S` calls the machine: `MEM_ADDRESS` (the address
   `Claim_pointer` hands out), `MEM_FREE_HOOK` (a handle's block goes),
   `MEM_KILL_HOOK` (all of them), `MEM_FULL_HOOK` (memory ran short after
@@ -97,7 +97,25 @@ release. It holds:
   `MEM_OLD_GO_HOOK` (the machine's oldest revisit item, its age and its
   going). Each keeps every register except a stated `d0`; none may call
   the memory list. What each machine puts there: chapter 5.
-  `Screen_depth` stays 5 on both.
+  `COLOUR0_REG` is the register of colour 0 for Thalion's diagnostic
+  flash (`Farbe0_flackern`): the Videl's long at `$FFFF9800`, the ST's
+  word at `$FFFF8240`, the TT's word at `$FFFF8400`.
+  `Screen_depth` stays 5 on every machine.
+- **the TT's display hooks**, empty on the Falcon and the ST, so that
+  both their engines stay as they are. TT low shows 480 lines and cannot
+  double lines, so the library keeps drawing into its two screens of 200
+  lines and `TT.S` shows a line-doubled copy (chapter 6, "The TT"):
+  `SCREEN_RAM` (the `Mxalloc` mode of the two screens in
+  `Bildpuffer_anlegen`: 0 ST-RAM, on the TT 3, TT-RAM first, since the
+  shifter never reads them), `SHOWN_ROWS` (monitor lines per screen line:
+  the screen shake moves the video base by that many), `SHOWN_BASE`
+  (`d0` = the address the video base points at for line 0, in
+  `Basis_setzen`), `SHOW_NEW_FRONT` (a new `Schirm_vorn`, in
+  `Anzeige_setzen` before the base is written), `SHOWN_SPOT x,y` (the
+  pointer spot changed in `Schirm_vorn`, in `Zeiger_nachfuehren`; changes
+  `d0`–`d1`), `SHOWN_DRAWN` (the library draws into `Schirm_vorn`, in
+  `Zeichenliste`; only the flags change) and `MACHINE_VBL` (first thing
+  in `Bibliothek_vbl`). Except where stated, each keeps every register.
 
 A constant there means what Thalion meant, not what the Falcon has:
 `Pal_size` is 32.
@@ -173,6 +191,8 @@ Mistakes that are easy to make and hard to find:
   Thalion writes memory without a library call (C1).
 - **The time base is inherited** from the desktop mode (`MD_VGA`), never
   fixed: the program runs at RGB (50 Hz) and VGA (60 Hz) (chapter 6).
+  Thalion counts VBLs as 1/50 s; at 60 Hz the library holds the VblQ and
+  `My_vsync` to that clock (`Tick50_due`, chapter 3).
 - **TOS destroys `d0`–`d2`/`a0`–`a2`**; Hatari and EmuTOS often do not.
   Hence only `Gemdos`, `Bios`, `Xbios` (above).
 - **vasm warning 2028 is an error** ("signed operand as unsigned"):

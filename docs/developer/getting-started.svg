@@ -49,14 +49,15 @@
   <text x="654" y="158" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">AMBFILES/</text>
   <text x="654" y="175" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  ENGINE.TOS     Falcon</text>
   <text x="654" y="192" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  ENGINEST.TOS   ST</text>
-  <text x="654" y="209" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  FANTASY, INTRO, EXTRO</text>
-  <text x="654" y="226" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  FANTSYST, INTROST, EXTROST</text>
-  <text x="654" y="243" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  Thalion's files (8.3)</text>
-  <text x="654" y="260" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  SAVE.00 … SAVE.10, SAVES</text>
-  <text x="654" y="277" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  AMBER.INF      settings</text>
-  <text x="654" y="294" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  BUILD.TXT, STPAL.DAT</text>
+  <text x="654" y="209" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  ENGINETT.TOS   TT</text>
+  <text x="654" y="226" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  FANTASY, INTRO, EXTRO</text>
+  <text x="654" y="243" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  FANTSYST, INTROST, EXTROST</text>
+  <text x="654" y="260" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  Thalion's files (8.3)</text>
+  <text x="654" y="277" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  SAVE.00 … SAVE.10, SAVES</text>
+  <text x="654" y="294" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  AMBER.INF      settings</text>
+  <text x="654" y="311" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">  BUILD.TXT, STPAL.DAT</text>
   <path d="M789,386 L789,412" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
   <rect x="642" y="414" width="294" height="38" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
-  <text x="789.0" y="434" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">copy to the Falcon or ST, start AMBER.TOS</text>
-  <text x="24" y="486" font-size="12" fill="#333" xml:space="preserve">A build empties ATARI/ except *.INF and the other machine's programs: copy your save games away first.</text>
+  <text x="789.0" y="434" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">copy to the Falcon, ST or TT, start AMBER.TOS</text>
+  <text x="24" y="486" font-size="12" fill="#333" xml:space="preserve">A build empties ATARI/ except *.INF and the other machines' programs: copy your save games away first.</text>
 </svg>

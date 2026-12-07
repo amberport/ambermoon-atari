@@ -9,17 +9,22 @@ For players and testers. How to install a package and how to update it:
 
 | Program | What it does |
 |---|---|
-| `AMBER.TOS` | starts the game: the start page, the fantasy intro, the intro with its start menu, the game and, once the game is finished, the extro. The same program on the Falcon and on the ST; it finds out which machine it runs on. |
-| `AMBERCFG.PRG` | shows the settings first, then starts `AMBER.TOS` |
+| `AMBER.TOS` | starts the game: the start page, the fantasy intro, the intro with its start menu, the game and, once the game is finished, the extro. The same program on the Falcon, the ST and the TT; it finds out which machine it runs on. On the TT the fantasy intro, the intro and the extro are silent for now. The TT version has run in an emulator, not yet on a real TT. |
+| `AMBERCFG.PRG` | shows the settings first, then starts `AMBER.TOS` without the start page |
 
 The settings are kept in `ATARI\AMBFILES\AMBER.INF`. Without the file,
 or without a line in it, every setting has its default.
+
+Between the programs the screen stays black; when the game ends, the
+desktop gets its colours back.
 
 ## The settings window: `AMBERCFG.PRG`
 
 ![AMBERCFG.PRG on the Falcon, at RGB](ambercfg-falcon.png)
 
 ![AMBERCFG.PRG on an STE](ambercfg-ste.png)
+
+![AMBERCFG.PRG on a TT, at VGA (Hatari)](ambercfg-tt.png)
 
 At the top it names the machine as it reports itself (model, processor,
 FPU, TOS, the monitor on the Falcon, the memory and how much of it is
@@ -32,18 +37,21 @@ default says "(default)".
 
 - **A click on a value** switches to the next one.
 - **Start** (or Return) saves the settings to `AMBFILES\AMBER.INF`, if
-  anything changed, and starts `AMBER.TOS`.
+  anything changed, and starts `AMBER.TOS`. The start page is left out,
+  as the window has shown the same lines; the game still writes them to
+  `AMBFILES\START.TXT` for a bug report.
 - **Quit** ends without saving.
 
-Falcon and ST share `AMBER.INF`. A setting the machine does not use is
-not shown and keeps its value. Saving writes the whole file anew, with
+Falcon, TT and ST share `AMBER.INF`. A setting the machine does not use
+is not shown and keeps its value. Saving writes the whole file anew, with
 the comments of the template; comments you added yourself are lost.
 
 ## What each setting does
 
 | Setting | Values | Machine | What it does |
 |---|---|---|---|
-| Music, `MUSIC=` | `DSP` (Falcon default), `CPU`, `YM`, `OFF` | both | Falcon: `DSP` plays Thalion's music, mixed by the DSP; `CPU` the same, mixed by the processor; `YM` Big Alec's YM version; `OFF` no sound. The ST always plays the YM version (default `YM`), or nothing with `OFF`. The YM version needs `MUSIK_YM.BIN` (install-and-music.md). |
+| Game variant, `VARIANT=` | `OWN` (default), `ST` | Falcon, TT | Which variant of the game runs; the window shows `OWN` as `FALCON` ("256 colours, DMA music") or `TT` ("256 colours, YM music"). `OWN`: the machine's own version, 32 colours per screen area in the 256-colour mode (fantasy intro, intro, game, extro; on the TT the intros are silent for now). `ST`: the ST's fantasy intro, intro, game and extro, which run there as on an STE, in 16 colours and with the YM music whatever `MUSIC` says; on the Falcon the window then shows only `YM` and `OFF` for Music and keeps your DSP or CPU choice for the way back. |
+| Music, `MUSIC=` | `DSP` (Falcon default), `CPU`, `YM`, `OFF` | both | Falcon: `DSP` plays Thalion's music, mixed by the DSP; `CPU` the same, mixed by the processor; `YM` Big Alec's YM version; `OFF` no sound. The ST and the TT always play the YM version (default `YM`), or nothing with `OFF`; the window shows only these two there. The YM version needs `MUSIK_YM.BIN` (install-and-music.md). |
 | Coarse 3D walls, `COARSE_WALLS=` | `NO` (default), `YES` | both | `YES`: while the view moves in 3D, the walls are drawn coarser, and faster; standing still, they are sharp as always. |
 | Lower border (intros), `LOWER_BORDER=` | `OPEN` (default), `CLOSED` | ST | `OPEN`: the fantasy intro and the intro open the lower border and use the lines below the normal 200. `CLOSED`: they keep to 200 lines, for screens that do not show more, such as an LCD panel (STacy). With a 68020 or faster the intros always keep to 200 lines. See below. |
 
@@ -64,9 +72,9 @@ close to the walls of Spannenberg, on an STE at 8 MHz:
 
 Screenshots from Hatari: a Falcon030 with TOS 4.04; an STE with EmuTOS
 and its 68000 at 8 MHz; the same STE with a 68030 at 32 MHz and TT-RAM.
-The Falcon shows 32 colours per screen area, the ST 16. Floor and ceiling
+The Falcon and the TT show 32 colours per screen area, the ST 16. Floor and ceiling
 textures need a 68020 or faster, as in Thalion's code on the Amiga: the
-Falcon and an accelerated ST draw them, an ST with its 68000 fills floor
+Falcon, the TT and an accelerated ST draw them, an ST with its 68000 fills floor
 and ceiling with one colour each. Floor and ceiling can also be switched
 off in the game's options window; the save game keeps the choice.
 

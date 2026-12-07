@@ -628,6 +628,7 @@ Zeichenliste:
 	beq.b	zl_stapel
 	cmp.l	Schirm_vorn,d1
 	bne.b	zl_null
+	SHOWN_DRAWN			; TT: the picture follows (vorspann.i)
 	move.l	Letzte_RL,d1		; sichtbarer Schirm: die gesetzte Liste
 	rts
 zl_stapel:
@@ -1278,6 +1279,9 @@ Schirmwechsel:
 	IFD	ZEIGERTAKT
 	bsr	Zeigertakt_zeigen
 	ENDC
+	IFND	PACE_THALION
+	bsr	Combat_pace		; before the pointer is held (zeiger_sperre)
+	ENDC
 	addq.b	#1,zeiger_sperre
 	jsr	Draw_HDOBs		; in den hinteren Schirm
 	bsr	Zeiger_hinten_zeichnen	; darueber der Zeiger
@@ -1286,6 +1290,9 @@ Schirmwechsel:
 	addq.w	#1,Frame_stamp		; Off_screen changed (ST: St_zeilen_pruefen)
 	move.l	d0,Schirm_vorn
 	bsr	Anzeige_setzen		; zeigen und den Bildwechsel abwarten
+	IFND	PACE_THALION
+	move.w	Tick50,cp_shown		; for Combat_pace
+	ENDC
 	move.l	Off_screen,Work_screen
 	not.b	Screen_flag
 	; Im neuen hinteren wieder heraus, **umgekehrt zum Zeichnen**: erst der
@@ -1295,6 +1302,43 @@ Schirmwechsel:
 	bsr	Zeiger_hinten_weg
 	subq.b	#1,zeiger_sperre
 	jmp	Erase_HDOBs
+
+	IFND	PACE_THALION
+; ***************************************************************************
+; Combat_pace -- while a combat round plays, show a frame no sooner than
+; COMBAT_TICKS ticks of the 50 Hz clock (Tick50) after the one before.
+; From Schirmwechsel.  All registers stay.
+;
+; DEVIATION (goal 1) D15: a combat frame is held to at least 40 ms.
+; Why: Thalion's spell effects, hits and moving monsters count frames
+; (loops over Update_combat_screen, which ends in Switch_screens), so they
+; play as fast as the machine draws.  Measured on the imps' combat of map
+; 449 (2026-12-03): A500 5.2-6.6 VBL a frame, A1200 with a 68030 at 50 MHz
+; and fast RAM 2.44 (FS-UAE; one VBL mostly, 7-9 while the blitter
+; redraws the monsters), Falcon 1.17, TT 1.11 at 60 Hz.  TT and Falcon
+; played the effects five to six times as fast as an A500.  Two ticks
+; (25 frames a second) give the pace of a fast Amiga (user, 2026-12-03,
+; T56 passed: the pace stays; zooms, hits and dying monsters slower than
+; before, the monsters' idle animation as before).  Only within a round
+; (Thalion's Fighting, Do_combat_round to .Leave, COMBAT.S): choosing the
+; actions stays as smooth as before.  The ST draws slower than this and
+; does not notice.  Way back: build with -DPACE_THALION (also turns off the
+; 50 Hz clock, Tick50_due).
+; ***************************************************************************
+COMBAT_TICKS	equ	2
+
+Combat_pace:
+	tst.b	Fighting		; Thalion's, COMBAT.S
+	beq.s	cp_out
+	move.w	d0,-(sp)
+cp_wait:
+	move.w	Tick50,d0		; ticks since the frame before
+	sub.w	cp_shown,d0
+	cmp.w	#COMBAT_TICKS-1,d0	; then Anzeige_setzen waits one more VBL
+	bcs.s	cp_wait
+	move.w	(sp)+,d0
+cp_out:	rts
+	ENDC
 
 	IFD	ZEIGERTAKT
 ; ***************************************************************************
@@ -1391,11 +1435,14 @@ zt_max:		ds.w	1		; groesster Abstand darin
 ; Not on a fast ST (STacy, 68030 at 40 MHz): our VBL count runs in TOS's VBL
 ; queue, so a base written between the shifter's load and that count looks
 ; taken although it is not.  Swap_check (machine part) asks the hardware.
+; The base is written by Base_on_swap, which may leave it to the next VBL
+; (torn video base, below); Swap_check then waits for it.
 ; ***************************************************************************
 Anzeige_setzen:
 	move.w	d0,-(sp)
+	SHOW_NEW_FRONT			; TT: the new screen into the picture (vorspann.i)
 	move.w	VBL_counter,d0
-	bsr	Basis_setzen
+	bsr	Base_on_swap
 	tst.b	Schirme_an		; ohne unseren Schirm kein Warten
 	beq.b	as_out
 as_warten:
@@ -1415,15 +1462,67 @@ as_out:	move.w	(sp)+,d0
 ; Bildpuffer_anlegen um jeden Schirm gelegt hat (SCHIRM_RAND).  Die
 ; Farbbaenke stecken in den Punkten und wandern mit.
 ;
-; Gerufen beim Tausch und in jedem Bild aus Bibliothek_vbl.  Supervisor.
-; Alle Register bleiben.
+; Called in every frame from Bibliothek_vbl, far from the hardware's
+; reload of the base, so all three bytes are written: the ST reloads it at
+; the VBL, just before; the Falcon's Videl at the start of the shown lines,
+; 40 to 68 lines after the VBL.  The swap goes through Base_on_swap
+; (below).  Supervisor.  All registers stay.
 ; ***************************************************************************
 Basis_setzen:
 	movem.l	d0-d1,-(sp)
+	bsr.b	bs_rechnen
+	beq.b	bs_ende
+	bsr.b	bs_schreiben
+bs_ende:
+	movem.l	(sp)+,d0-d1
+	rts
+
+; ***************************************************************************
+; Base_on_swap -- Basis_setzen for the swap (Anzeige_setzen), outside the
+; VBL.  The base is written as high, middle, low byte; if the hardware
+; reloads it between the high and the middle byte, it shows the new high
+; byte with the old middle byte for one frame: memory 64 KB away ("torn
+; video base", docs/05 "Open: functions").  So:
+;   * the same high byte as written now: only the middle and the low byte.
+;     One byte cannot tear; between the middle and the low byte a reload
+;     can only miss the low byte (the shake, at most 255 bytes, one frame;
+;     the screens themselves lie on 256-byte steps, Bildpuffer_anlegen).
+;   * a new high byte: the machine says whether the reload is far enough
+;     away (BASE_WRITE_OK, vorspann.i).  If not, nothing is written; the
+;     VBL writes it (Bibliothek_vbl, Basis_setzen), far from the reload,
+;     and the swap takes one VBL more (Swap_check waits for it).
+; Supervisor.  All registers stay.
+; ***************************************************************************
+Base_on_swap:
+	movem.l	d0-d1,-(sp)
+	bsr.b	bs_rechnen
+	beq.b	bos_ende
+	move.l	d0,d1
+	swap	d1			; bits 16-23 in the low byte
+	cmp.b	VIDEO_BASE_H.w,d1
+	beq.b	bos_mitte
+	BASE_WRITE_OK			; Z set: not now, the VBL writes it
+	beq.b	bos_ende
+	bsr.b	bs_schreiben
+	bra.b	bos_ende
+bos_mitte:
+	move.l	d0,d1
+	lsr.w	#8,d1
+	move.b	d1,VIDEO_BASE_M.w	; clears the low byte (STE)
+	tst.b	Feinbasis
+	beq.b	bos_ende
+	move.b	d0,VIDEO_BASE_L.w
+bos_ende:
+	movem.l	(sp)+,d0-d1
+	rts
+
+; bs_rechnen -- d0.l = the base to write, Z set: none (no screen of ours).
+; Changes d1.
+bs_rechnen:
 	tst.b	Schirme_an
-	beq.b	bs_ende
-	move.l	Schirm_vorn,d0
-	beq.b	bs_ende
+	beq.b	bsr_rts			; Z set
+	SHOWN_BASE			; Schirm_vorn; TT: its picture (vorspann.i)
+	beq.b	bsr_rts
 	move.w	Vertical_screen_offset,d1
 	; The low byte of the video base exists from the STE on (Feinbasis,
 	; cleared by ST.S on a plain ST).  Without it the shake would go in
@@ -1438,8 +1537,13 @@ bs_fein:
 bs_o1:	cmp.w	#SCHIRM_RAND,d1
 	ble.b	bs_o2
 	moveq	#SCHIRM_RAND,d1
-bs_o2:	muls.w	#SCRROW,d1
-	sub.l	d1,d0
+bs_o2:	muls.w	#SCRROW*SHOWN_ROWS,d1	; TT: two lines on the monitor per line
+	sub.l	d1,d0			; Z clear: a screen is never at 0
+bsr_rts:
+	rts
+
+; bs_schreiben -- d0.l to the video base, all three bytes.  Changes d1.
+bs_schreiben:
 	move.l	d0,d1
 	lsr.l	#8,d1			; Bits 8-15 unten
 	move.b	d1,-(sp)		; mittleres Byte merken
@@ -1447,10 +1551,9 @@ bs_o2:	muls.w	#SCRROW,d1
 	move.b	d1,VIDEO_BASE_H.w	; oben, Mitte, unten -- in dieser
 	move.b	(sp)+,VIDEO_BASE_M.w	; Folge, denn H und M loeschen L
 	tst.b	Feinbasis		; plain ST: no low byte (bus error)
-	beq.b	bs_ende
+	beq.b	bss_rts
 	move.b	d0,VIDEO_BASE_L.w
-bs_ende:
-	movem.l	(sp)+,d0-d1
+bss_rts:
 	rts
 
 	SECTION	Fast_DATA,data
@@ -1826,6 +1929,8 @@ um_zwischen:
 	move.l	ZS_BG(a2),a0
 	bsr	Fleck_ausser
 um_tausch:
+	SHOWN_SPOT ZS_X(a2),ZS_Y(a2)	; TT: both spots into the picture (vorspann.i)
+	SHOWN_SPOT d6,d7
 	move.l	zg_frei,d0		; der neue Hintergrund gehoert jetzt
 	move.l	ZS_BG(a2),zg_frei	; dem Satz, der alte ist frei
 	move.l	d0,ZS_BG(a2)
@@ -1841,6 +1946,7 @@ um_frisch:
 	move.w	d0,ZS_X(a2)
 	move.w	d1,ZS_Y(a2)
 	st	ZS_DA(a2)
+	SHOWN_SPOT d0,d1		; TT: the spot into the picture (vorspann.i)
 um_out:	movem.l	(sp)+,d0-d7/a0-a3
 	rts
 
@@ -2972,6 +3078,7 @@ pmsb_out:
 TIMER_CAP	equ	$1000
 
 Bibliothek_vbl:
+	MACHINE_VBL			; TT: palette and picture (vorspann.i)
 	jsr	Drogen_setzen		; first: the colours of Drugged_FX (FALCON_LIB.S; ST: none)
 	addq.w	#1,VBL_counter
 	addq.w	#1,Frame_stamp		; a new VBL (ST: St_zeilen_pruefen)
@@ -2979,7 +3086,13 @@ Bibliothek_vbl:
 	bsr	Maus_vbl
 	bsr	Zeiger_vbl		; der Zeiger folgt in jedem Bild (269)
 	jsr	Drogen_farben		; Drugged_FX on the colours (FALCON_LIB.S; ST: none)
+	IFND	PACE_THALION
+	bsr	Tick50_due		; a 1/50 s step of Thalion's clock? (below)
+	beq.s	bv_no_tick
+	addq.w	#1,Tick50
+	ENDC
 	jsr	VblQ_handler
+bv_no_tick:
 	; DEVIATION (goal 1) D11: keep Thalion's word
 	; compare in Make_2D_move from going negative.
 	cmp.l	#TIMER_CAP,Timer
@@ -2987,6 +3100,86 @@ Bibliothek_vbl:
 	move.l	#TIMER_CAP,Timer
 bv_timer_ok:
 	jmp	Musik_vbl		; Tonpuffer und Takt (MUSIK_SUP.S)
+
+	IFND	PACE_THALION
+; ***************************************************************************
+; Tick50_due -- is this VBL a step of Thalion's 50 Hz clock?  From
+; Bibliothek_vbl, supervisor.  Z clear: yes, Z set: no.  All registers
+; stay.
+;
+; **Thalion counts VBLs and means 1/50 s**: the VblQ (Time_2D, Time_combat,
+; Realtime, Time_AutoIcon) and Delay.  The Amiga runs at PAL 50 Hz, the ST
+; build sets 50 Hz, the Falcon at RGB sets PAL.  The TT and the Falcon at
+; VGA have only 60 Hz, and there the game ran a fifth too fast (walking,
+; combat animations, the game clock; measured in Hatari TT 2026-12-03:
+; 60.2 VBL/s, one animation step every 8 VBL).
+;
+; So the library measures the rate once and, at 60 Hz, lets the VblQ run
+; only when another 1/50 s has passed on TOS's 200 Hz counter (four steps
+; a tick, as the YM player paces itself, MUSIK_YM.S).  Thalion's code
+; stays as it is and still sees one VBL per tick; at 60 Hz every sixth VBL
+; brings none.  At 50 Hz nothing changes: every VBL is a tick, as before.
+;
+; **The measurement**: from VBL T50_FROM on (Raster_install comes after
+; Open_screen, so the rate is the game's), T50_SAMPLES VBLs, each the
+; _hz_200 steps since the VBL before.  A VBL that came late (interrupts
+; held during loading: 6 or more steps) does not count.  50 Hz gives 4
+; steps a VBL, 60 Hz 3.33, 71 Hz 2.8; jitter at a tick's edge gives 3 and
+; 5 in turn and averages out.  Below T50_LIMIT in sum the clock is paced.
+; Until the result every VBL is a tick, as before.
+; ***************************************************************************
+T50_FROM	equ	16		; VBL_counter: first sample
+T50_SAMPLES	equ	64
+T50_LIMIT	equ	T50_SAMPLES*11/3	; 3.67 steps a VBL: between 50 and 60 Hz
+T50_LATE	equ	6		; steps: a VBL that came this late does not count
+T50_STEP	equ	4		; _hz_200 steps in 1/50 s
+T50_MEASURE	equ	0		; t50_mode
+T50_EVERY	equ	1		; 50 Hz: every VBL a tick
+T50_PACED	equ	2		; 60 Hz and up: by _hz_200
+
+Tick50_due:
+	movem.l	d0-d1,-(sp)
+	move.l	HZ_200.w,d0
+	move.l	d0,d1
+	sub.l	t50_hz,d1		; steps since the VBL before
+	move.l	d0,t50_hz
+	cmp.b	#T50_PACED,t50_mode
+	beq.s	t50_paced
+	tst.b	t50_mode
+	bne.s	t50_yes			; T50_EVERY
+	cmp.w	#T50_FROM,VBL_counter	; T50_MEASURE
+	bls.s	t50_yes			; up to here t50_hz only starts
+	cmp.l	#T50_LATE,d1
+	bcc.s	t50_yes
+	add.w	d1,t50_sum
+	addq.b	#1,t50_count
+	cmp.b	#T50_SAMPLES,t50_count
+	bcs.s	t50_yes
+	move.b	#T50_EVERY,t50_mode
+	cmp.w	#T50_LIMIT,t50_sum
+	bcc.s	t50_yes
+	move.b	#T50_PACED,t50_mode
+	clr.w	t50_ahead
+	bra.s	t50_yes
+t50_paced:
+	; t50_ahead: steps not yet given out as ticks.  At most one tick is
+	; owed (a VBL brings at most one); more is dropped, as after a stall.
+	add.w	d1,t50_ahead
+	cmp.w	#T50_STEP,t50_ahead
+	bcs.s	t50_no
+	subq.w	#T50_STEP,t50_ahead
+	cmp.w	#T50_STEP,t50_ahead
+	bls.s	t50_yes
+	move.w	#T50_STEP,t50_ahead
+t50_yes:
+	moveq	#1,d0			; Z clear
+	bra.s	t50_out
+t50_no:	moveq	#0,d0			; Z set
+	st	t50_skipped		; for My_vsync (FADE_SUP.S)
+t50_out:
+	movem.l	(sp)+,d0-d1		; movem leaves the flags
+	rts
+	ENDC
 
 ; ***************************************************************************
 ; Maus_vbl -- Button_state bilden und ein Mausereignis ablegen.
@@ -3100,6 +3293,16 @@ VBL_counter:	ds.w	1
 ; or Letzte_RL, so that ST_LIB.S compares one word instead of three.  The
 ; Falcon does not read it.
 Frame_stamp:	ds.w	1
+	IFND	PACE_THALION
+Tick50:		ds.w	1		; steps of Thalion's 50 Hz clock (Tick50_due)
+cp_shown:	ds.w	1		; Tick50 when the last frame was shown
+t50_hz:		ds.l	1		; _hz_200 at the VBL before
+t50_sum:	ds.w	1		; steps of the measured VBLs
+t50_ahead:	ds.w	1		; paced: steps not yet given out
+t50_count:	ds.b	1		; measured VBLs
+t50_mode:	ds.b	1		; T50_MEASURE, T50_EVERY, T50_PACED
+t50_skipped:	ds.b	1		; a VBL without a tick came (My_vsync)
+	ENDC
 Maustasten:	ds.b	1		; gehalten, roh (Mouse_int)
 	even
 	SECTION	Program,code

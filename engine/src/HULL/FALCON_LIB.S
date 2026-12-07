@@ -826,7 +826,7 @@ pls_merken:
 	add.w	d0,d0
 	lea	Platzbank,a1
 	move.w	0(a1,d0.w),d0		; erste Farbnummer der Bank
-	bsr.b	Bank_setzen
+	bsr	Bank_setzen
 	movem.l	(sp)+,d0-d3/a0-a2
 	rts
 
@@ -848,7 +848,17 @@ Bank0_setzen:
 ; Bank_setzen -- 32 Amiga-Farbworte nach VIDEL.
 ;   a0 = 32 Worte $0RGB, d0 = erste Farbnummer
 ;   Veraendert d0-d3/a0-a2.
+;
+; The TT (-DZIEL_TT=1): the 32 words as they are to Colours_write
+; (HULL/TT.S), which converts them into its shadow and writes the registers
+; at the start of the next frame; no XBIOS 93 there.  The colour gradients
+; of RASTER.S (Plaetze_zeigen) come this way too.
 ; ***************************************************************************
+	IFD	ZIEL_TT
+Bank_setzen:
+	moveq	#32,d1
+	bra	Colours_write		; all registers stay
+	ELSE
 Bank_setzen:
 	move.w	d0,-(sp)
 	lea	Videl_puffer,a1
@@ -880,6 +890,7 @@ b0s_farbe:
 	Xbios
 	lea	10(sp),sp
 	rts
+	ENDC				; ZIEL_TT
 
 ; ***************************************************************************
 ; Palette_anfang -- die 256 Farben in Grundstellung, beim Oeffnen des Schirms.
@@ -1011,7 +1022,11 @@ Drogen_setzen:
 	bne.b	ds_da
 	rts
 ds_da:
+	IFD	ZIEL_TT
+	movem.l	d0-d1/d7/a0-a1,-(sp)
+	ELSE
 	movem.l	d0/d7/a0-a1,-(sp)
+	ENDC
 	move.w	Dr_anzahl,d0
 	clr.w	Dr_anzahl
 	tst.b	Drugged_FX
@@ -1023,6 +1038,21 @@ ds_da:
 	bne.b	ds_raus
 	lea	Dr_puffer,a0
 	subq.w	#1,d0
+	IFD	ZIEL_TT
+	; The TT: per place its colour 1 and 31 words $0RGB to Colours_vbl
+	; (HULL/TT.S), which writes them into its shadow and the registers.
+	move.w	d0,d7
+	moveq	#31,d1
+	move.l	a0,a1
+ds_platz:
+	move.w	(a1),d0			; the place's colour 1
+	lea	2(a1),a0		; its 31 words $0RGB
+	bsr	Colours_vbl		; all registers stay
+	lea	128(a1),a1		; 128 bytes per place, as on the Falcon
+	dbf	d7,ds_platz
+ds_raus:
+	movem.l	(sp)+,d0-d1/d7/a0-a1
+	ELSE
 ds_platz:
 	move.l	(a0)+,a1		; the place's colour 1 in the VIDEL palette
 	moveq	#31-1,d7
@@ -1032,10 +1062,12 @@ ds_farbe:
 	dbf	d0,ds_platz
 ds_raus:
 	movem.l	(sp)+,d0/d7/a0-a1
+	ENDC				; ZIEL_TT
 	rts
 
 ; Drogen_platz -- d3.w = place, a4 = Vid_stufe.  Fills the place's part of
 ; Dr_puffer: the VIDEL address of its colour 1, then 31 colours.
+; The TT: the place's colour number of colour 1 (.w), then 31 words $0RGB.
 ; Changes d0-d2/d4/d7/a0-a2.
 Drogen_platz:
 	lea	Bank_ist,a0
@@ -1048,6 +1080,13 @@ Drogen_platz:
 	lea	Platzbank,a1
 	move.w	0(a1,d0.w),d0		; first colour number of the bank
 	addq.w	#1,d0
+	IFD	ZIEL_TT
+	move.w	d3,d2			; 128 bytes per place in the buffer
+	lsl.w	#7,d2
+	lea	Dr_puffer,a1
+	add.w	d2,a1
+	move.w	d0,(a1)+		; colour number of colour 1
+	ELSE
 	lsl.w	#2,d0
 	lea	VIDEL_PAL,a1
 	add.w	d0,a1
@@ -1057,6 +1096,7 @@ Drogen_platz:
 	add.w	d0,a2
 	move.l	a1,(a2)+
 	move.l	a2,a1
+	ENDC				; ZIEL_TT
 	lea	Dr_tab+4,a2
 	moveq	#31-1,d7
 dp_farbe:
@@ -1084,6 +1124,9 @@ dp_rot:
 dp_oder:
 	or.w	d2,d1
 dp_setzen:
+	IFD	ZIEL_TT
+	move.w	d1,(a1)+		; $0RGB: TT.S converts (Colours_vbl)
+	ELSE
 	move.w	d1,d2			; $0RGB -> $RRGG00BB
 	lsr.w	#8,d2
 	and.w	#$f,d2
@@ -1098,6 +1141,7 @@ dp_setzen:
 	and.w	#$f,d1
 	move.b	0(a4,d1.w),d4		; blue
 	move.l	d4,(a1)+
+	ENDC				; ZIEL_TT
 	dbf	d7,dp_farbe
 	rts
 
@@ -1109,7 +1153,124 @@ Dr_rl:		ds.l	1		; Letzte_RL when Dr_puffer was filled
 Dr_puffer:	ds.l	PLAETZE*32	; per place: VIDEL address, 31 colours
 	SECTION	Program,code
 
-; Swap_check -- after Anzeige_setzen's wait (LIBRARY.S).  The ST reads its
-; video counter there (ST_LIB.S); the Falcon's VBL count is no late one.
+; ***************************************************************************
+; Torn video base, the Falcon's part (vorspann.i BASE_WRITE_OK; LIBRARY.S
+; Base_on_swap, Anzeige_setzen).  What the Videl does, measured on the
+; hardware at RGB and at VGA (T179):
+;   * it reloads the video base from the registers once per frame, at the
+;     start of the shown lines: its line counter VFC (half-lines, 0..VFT,
+;     never stepping back) stands at VDB.  The video counter is still at
+;     the old frame's end while VFC = VDB and runs in the new one from
+;     VDB+1 on;
+;   * a new high byte with the old middle byte, if the reload falls between
+;     the two writes, shows memory 64 KB away for one frame;
+;   * the VBL comes long before the reload (VFC near VSS: 66 lines at RGB,
+;     about 40 at VGA), while the video counter stands still at the end of
+;     the shown screen.  Our VBL writes the base early (Basis_setzen), so
+;     what it writes is taken at the very next reload.
+; The TT shows a copy of its own (TT.S) and keeps "now" and no check.
+; ***************************************************************************
+	IFD	ZIEL_TT
 Swap_check:
 	rts
+	ELSE
+
+; ***************************************************************************
+; Falcon_base_write_ok -- BASE_WRITE_OK for the Falcon: may Base_on_swap
+; write a new high byte of the video base now?  "Not now" only while VFC is
+; at most BASE_SPAN half-lines before VDB: VFT/32, about 0.6 ms at RGB and
+; 0.5 ms at VGA (8000-10000 cycles on the 030), room for an interrupt
+; between this answer and the two writes.  The VBL is no such interrupt: it
+; writes the same base itself.  "Not now" costs one frame: the VBL writes
+; the base before the next reload, and the new screen shows a frame later;
+; about one swap in 32.  The rest of the frame is "now", without delay
+; (unlike the ST's counter rule in ST_LIB.S, whose counter cannot tell how
+; far the reload is).  A VFC beyond VFT (an emulator) answers "now".
+;   IN : d0.l = the new base (not used: only where the beam is counts).
+;        Outside the VBL, supervisor.
+;   OUT: Z clear: write now; Z set: not now (counted in
+;        falcon_swap_deferred).  All registers stay.
+; ***************************************************************************
+VIDEL_VFC	equ	$FFFF82A0	; vertical frequency counter: the half-line now
+VIDEL_VFT	equ	$FFFF82A2	; vertical frequency timer: the frame's last half-line
+
+Falcon_base_write_ok:
+	movem.l	d0-d1,-(sp)
+	move.w	VIDEL_VDB.w,d0
+	sub.w	VIDEL_VFC.w,d0		; half-lines to this frame's reload
+	bpl.b	fbw_vor
+	add.w	VIDEL_VFT.w,d0		; past it: to the next frame's
+	addq.w	#1,d0
+fbw_vor:
+	move.w	VIDEL_VFT.w,d1
+	lsr.w	#5,d1			; BASE_SPAN = VFT/32
+	cmp.w	d1,d0
+	bhi.b	fbw_x			; far enough: Z clear, now
+	addq.l	#1,falcon_swap_deferred
+	ori.b	#4,ccr			; Z set: not now
+fbw_x:	movem.l	(sp)+,d0-d1		; (movem leaves the flags)
+	rts
+
+; ***************************************************************************
+; Swap_check -- after Anzeige_setzen's wait (LIBRARY.S): did the Videl take
+; the new base?  Right after the VBL the video counter normally stands
+; still at the end of the old screen (Off_screen), which is no longer shown,
+; and the reload with the new base is still to come; that is fine, deferred
+; or not.  Only a counter running inside the old screen's lines means the
+; reload came with the old base: then wait one more VBL, at most two, so an
+; unexpected counter cannot hang the game, and count it in falcon_swap_late
+; (for a savestate or a debugger).  "Inside" is [-SCHIRM_RAND,
+; SCRH-SCHIRM_RAND) lines of Off_screen: the shake moves the base by up to
+; SCHIRM_RAND lines, and the standing end lies above that.
+; Supervisor.  All registers stay.
+; ***************************************************************************
+Swap_check:
+	movem.l	d0-d2,-(sp)
+	moveq	#1,d2			; at most two more VBLs
+fsc_neu:
+	bsr.b	falcon_video_counter	; d0 = the counter
+	move.l	Off_screen,d1
+	beq.b	fsc_x
+	sub.l	d1,d0			; counter - old screen
+	add.l	#SCHIRM_RAND*SCRROW,d0
+	cmp.l	#SCRH*SCRROW,d0
+	bcc.b	fsc_x			; not running in the old screen
+	addq.l	#1,falcon_swap_late
+	move.w	VBL_counter,d0		; the base stays written: next frame
+fsc_warten:
+	cmp.w	VBL_counter,d0
+	beq.b	fsc_warten
+	dbf	d2,fsc_neu
+fsc_x:	movem.l	(sp)+,d0-d2
+	rts
+
+; falcon_video_counter -- d0.l = the video counter ($FF8205/07/09).  It
+; runs while it is read byte by byte; a carry between two reads would put
+; it 256 bytes or 64 KB off, so the high and the middle byte are read again
+; until they agree (T179's first run fell into that).  Changes d1.
+VIDEO_CNT_H	equ	$FFFF8205
+VIDEO_CNT_M	equ	$FFFF8207
+VIDEO_CNT_L	equ	$FFFF8209
+
+falcon_video_counter:
+	moveq	#0,d0
+	move.b	VIDEO_CNT_H.w,d0
+	swap	d0
+	move.b	VIDEO_CNT_M.w,d0
+	lsl.w	#8,d0
+	move.b	VIDEO_CNT_L.w,d0
+	moveq	#0,d1
+	move.b	VIDEO_CNT_H.w,d1
+	swap	d1
+	move.b	VIDEO_CNT_M.w,d1
+	lsl.w	#8,d1			; its low byte 0
+	eor.l	d0,d1
+	and.l	#$FFFF00,d1
+	bne.b	falcon_video_counter	; a carry in between: once more
+	rts
+
+	SECTION	Fast_BSS,bss
+falcon_swap_deferred: ds.l	1	; new high byte left to the VBL (Falcon_base_write_ok)
+falcon_swap_late: ds.l	1		; the Videl took a swap a frame late (Swap_check)
+	SECTION	Program,code
+	ENDC				; ZIEL_TT

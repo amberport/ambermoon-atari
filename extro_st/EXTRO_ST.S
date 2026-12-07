@@ -104,12 +104,14 @@ start:
 	trap	#1
 
 ; ***************************************************************************
-; Machine_check -- Z set on an ST, STE or Mega STE with a colour monitor.
-; Sets Is_ste (STE palette, four bits a channel), and Cpu_ab_68010 from
-; _CPU for Exec_supervisor's frame.  As in the intro.
+; Machine_check -- Z set on an ST, STE, Mega STE, TT or Falcon with a colour
+; monitor.  Sets Is_ste (STE palette, four bits a channel, low byte of the
+; video base; the TT and the Falcon pass as an STE, PROGRAMS=ST, T57), and
+; Cpu_ab_68010 from _CPU for Exec_supervisor's frame.  As in the intro.
 ; ***************************************************************************
 Machine_check:
 	sf	Is_ste
+	sf	Is_falcon
 	sf	Cpu_ab_68010
 	move.l	COOKIES.w,d0
 	beq.b	.monitor
@@ -125,11 +127,14 @@ Machine_check:
 .mch:	cmp.l	#'_MCH',d0
 	bne.b	.find
 	swap	d1
-	cmp.w	#MCH_STE,d1
-	bhi.b	.no
-	seq	Is_ste
+	cmp.w	#MCH_FALCON,d1
+	seq	Is_falcon		; Desktop_save, Desktop_back
+	cmp.w	#MCH_STE,d1		; 0 ST; 1 STE, 2 TT, 3 Falcon: as an STE
+	scc	Is_ste
 	bra.b	.find			; _CPU may come later
 .monitor:
+	tst.b	Is_falcon
+	bne.b	.videl
 	move.w	#Getrez,-(sp)
 	trap	#14
 	addq.l	#2,sp
@@ -137,7 +142,105 @@ Machine_check:
 	beq.b	.no
 	moveq	#0,d0			; Z: yes
 	rts
+; The Falcon: Getrez gives 2 in some of its colour modes too (640x200 on
+; the desktop, T171), so ask the monitor itself.  0 is the SM124; RGB, TV
+; and VGA show the ST picture.
+.videl:	move.w	#VgetMonitor,-(sp)
+	trap	#14
+	addq.l	#2,sp
+	tst.w	d0			; 0: SM124, monochrome
+	beq.b	.no
+	moveq	#0,d0			; Z: yes
+	rts
 .no:	moveq	#1,d0
+	rts
+
+; ***************************************************************************
+; Desktop_save -- the Falcon (Is_falcon): the desktop's Videl mode
+; (VsetMode -1) and its Videl colours, as many as the mode has.  Getrez
+; knows only the ST modes: with its value Setscreen left the Falcon desktop
+; ($2A, 640x200 16 colours) in ST medium, striped (main, 2026-12-03).
+; The ST colours, Logbase and Physbase are saved by the caller.  As
+; Open_screen in engine/src/HULL/ST.S.
+; ***************************************************************************
+Desktop_save:
+	clr.w	Videl_count
+	tst.b	Is_falcon
+	beq.b	.out
+	move.w	#-1,-(sp)
+	move.w	#VsetMode,-(sp)
+	trap	#14
+	addq.l	#4,sp
+	move.w	d0,Old_vmode
+	and.w	#7,d0			; 0-3: 1, 2, 4, 8 planes; 4: true colour
+	cmp.w	#4,d0
+	bcc.b	.out			; true colour: no palette
+	moveq	#1,d2
+	lsl.w	d0,d2			; planes
+	moveq	#1,d1
+	lsl.w	d2,d1			; colours
+	move.w	d1,Videl_count
+	pea	Old_videl
+	move.w	d1,-(sp)
+	clr.w	-(sp)			; from colour 0
+	move.w	#VgetRGB,-(sp)
+	trap	#14
+	lea	10(sp),sp
+.out:	rts
+
+; ***************************************************************************
+; Desktop_back -- the desktop's mode, screens and colours back.  ST, STE,
+; TT: Setscreen with Getrez's resolution, then the ST colours.  Falcon:
+; Setscreen with rez 3 and the saved Videl mode (VsetMode alone set the
+; Videl but left line A in the ST layout: the text came twice side by side,
+; main in Hatari), then both colour sets, the one that counts last: with
+; STMODES the ST set (as Close_screen in engine/src/HULL/ST.S).
+; Destroys d0-d7/a0-a2.
+; ***************************************************************************
+Desktop_back:
+	tst.b	Is_falcon
+	bne.b	.falcon
+	move.w	Old_mode,-(sp)
+	move.l	Old_screen,-(sp)
+	move.l	Old_log,-(sp)
+	move.w	#Setscreen,-(sp)
+	trap	#14
+	lea	12(sp),sp
+	bsr.b	.vsync
+	bra.b	.st_colours
+.falcon:
+	move.w	Old_vmode,-(sp)
+	move.w	#3,-(sp)		; rez 3: the mode word follows
+	move.l	Old_screen,-(sp)
+	move.l	Old_log,-(sp)
+	move.w	#Setscreen,-(sp)
+	trap	#14
+	lea	14(sp),sp
+	bsr.b	.vsync
+	move.w	Old_vmode,d0
+	btst	#7,d0			; STMODES: the ST set counts, it goes last
+	bne.b	.st_last
+	bsr.b	.st_colours
+	bra.b	.videl_colours
+.st_last:
+	bsr.b	.videl_colours
+.st_colours:
+	movem.l	Old_colours,d0-d7
+	movem.l	d0-d7,ST_PAL.w
+	rts
+.videl_colours:
+	move.w	Videl_count,d0
+	beq.b	.none
+	pea	Old_videl
+	move.w	d0,-(sp)
+	clr.w	-(sp)			; from colour 0
+	move.w	#VsetRGB,-(sp)
+	trap	#14
+	lea	10(sp),sp
+.none:	rts
+.vsync:	move.w	#XB_Vsync,-(sp)
+	trap	#14
+	addq.l	#2,sp
 	rts
 
 ; ***************************************************************************
@@ -161,6 +264,7 @@ Extro_setup:
 	movem.l	ST_PAL.w,d0-d7		; desktop colours, before switching
 	movem.l	d0-d7,Old_colours
 	move.b	SYNC_MODE.w,Old_sync
+	bsr	Desktop_save		; the Falcon's Videl mode and colours
 
 	pea	Text_cursor_off
 	move.w	#Cconws,-(sp)
@@ -285,17 +389,7 @@ Extro_teardown:
 	beq.b	.out
 	sf	Ab_modus
 	move.b	Old_sync,SYNC_MODE.w
-	move.w	Old_mode,-(sp)
-	move.l	Old_screen,-(sp)
-	move.l	Old_log,-(sp)
-	move.w	#Setscreen,-(sp)
-	trap	#14
-	lea	12(sp),sp
-	move.w	#XB_Vsync,-(sp)
-	trap	#14
-	addq.l	#2,sp
-	movem.l	Old_colours,d0-d7
-	movem.l	d0-d7,ST_PAL.w
+	bsr	Desktop_back
 	tst.b	Im_notausgang
 	bne.b	.out
 	pea	Text_cursor_on
@@ -616,6 +710,9 @@ Exec_zeiger:		ds.l	1	; K1: what Thalion reads as ExecBase
 Current_picture:	ds.l	1	; its entry in St_pictures
 Result:			ds.w	1
 Old_mode:		ds.w	1
+Old_vmode:		ds.w	1	; Desktop_save: the Falcon's VsetMode word
+Videl_count:		ds.w	1	; Desktop_save: Videl colours saved, 0 none
+Old_videl:		ds.l	256	; Desktop_save: the Falcon's Videl colours
 K2_unknown:		ds.w	1
 Library_missed:		ds.w	1
 Picture_unknown:	ds.w	1
@@ -624,6 +721,7 @@ Colour_table:		ds.w	$1000	; Amiga $0RGB -> ST register value
 Amiga_register:		ds.b	AR_SIZE
 Amiga_cia_a:		ds.b	2
 Old_sync:		ds.b	1
+Is_falcon:		ds.b	1	; Machine_check: _MCH 3
 Is_ste:			ds.b	1
 Cpu_ab_68010:		ds.b	1	; Machine_check: frames carry a format word
 	even

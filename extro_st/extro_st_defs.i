@@ -16,6 +16,10 @@ Logbase		equ	3
 Getrez		equ	4
 Setscreen	equ	5
 Kbdvbase	equ	34
+VgetMonitor	equ	89		; Falcon: 0 SM124, 1 RGB, 2 VGA, 3 TV
+VsetMode	equ	88
+VsetRGB		equ	93
+VgetRGB		equ	94
 XB_Vsync	equ	37
 Setexc		equ	5		; BIOS
 ETV_TERM	equ	$102		; vector number of etv_term ($408)
@@ -36,6 +40,7 @@ VBASE_HIGH	equ	$FFFF8201
 VBASE_MID	equ	$FFFF8203
 SYNC_MODE	equ	$FFFF820A	; bit 1: 1 = 50 Hz, 0 = 60 Hz
 MCH_STE		equ	1		; _MCH high word: 0 ST, 1 STE family
+MCH_FALCON	equ	3		; _MCH high word: 2 TT, 3 Falcon
 MCH_MSTE	equ	$00010010
 
 ; ---------------------------------------------------------------------------

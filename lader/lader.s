@@ -38,9 +38,38 @@
 ;
 ; **One AMBER.TOS for both machines** (user, 2026-10-21).  At the start
 ; it reads the cookie _MCH: high word 3 is a Falcon, which starts FANTASY,
-; INTRO, ENGINE and EXTRO; anything else, or no cookie jar at all (old ST
-; TOS), is an ST, which starts FANTSYST, INTROST, ENGINEST and EXTROST.
+; INTRO, ENGINE and EXTRO; high word 2 is a TT, which starts FANTSYTT,
+; INTROTT, ENGINETT and EXTROTT (256 colours, user 2026-12-02; the TT's
+; intros since 2026-12-06, Falcon Tempo's, silent until the TT's DMA
+; sound: user "intros erstmal ohne ton"); anything else, or no cookie jar at all (old ST TOS), is an ST, which
+; starts FANTSYST, INTROST, ENGINEST and EXTROST.  A name 0 in the table
+; is skipped like a missing file (Starten).
 ; 68000 instructions only.
+;
+; **The game variant VARIANT** (user, 2026-12-03; named PROGRAMS until
+; 2026-12-06): AMBER.INF (read with
+; shared/SETTINGS.S, AMBFILES\ first, then beside the loader) may say
+; VARIANT=ST.  Then the Falcon and the TT start the ST's row instead of
+; their own, as on an ST; the ST programs take Falcon and TT as an STE
+; (Hatari smoke test of the four programs on both, 2026-12-03).  OWN, no
+; line or no file: each machine its own row.  The ST reads nothing here.
+; The colour handling stays the machine's (Ist_falcon).
+;
+; **Black between the programs** (user, 2026-12-02): the TOS screen with
+; the desktop colours (colour 0 white) showed between the programs, white
+; against the black of the intros.  At the start the loader saves the
+; desktop colours and sets colour 0 black, every other colour white (text
+; stays readable: the start page, a load error, the extro question).  Every
+; program saves the colours it finds before it switches and puts them back
+; at its end, so they find black and leave black.  At the end the loader
+; puts the desktop colours back.  Falcon: the Videl colours of the desktop
+; mode (as many as it has, like Open_screen in FALCON.S) and the sixteen ST
+; colours; a true-colour desktop has no palette and stays as it is.
+;
+; **Started from AMBERCFG.PRG** (user, 2026-12-02): the line "C" leaves out
+; the start page, as the settings window has shown the machine, the build
+; and the settings already.  The engine still writes START.TXT when it
+; starts for the game.  Any other line, or none, shows the page as before.
 
 Cconws		equ	9
 Fopen		equ	$3D
@@ -59,11 +88,32 @@ Crawcin		equ	7
 Supexec		equ	38		; XBIOS
 Cookie_jar	equ	$5A0
 MCH_FALCON	equ	3		; high word of _MCH
+MCH_TT		equ	2
+Physbase	equ	2		; XBIOS
+Logbase		equ	3
+Setscreen	equ	5
+Setcolor	equ	7		; XBIOS
+EsetPalette	equ	84		; XBIOS, TT and Falcon
+EgetPalette	equ	85
+VsetMode	equ	88		; XBIOS, Falcon
+VsetRGB		equ	93
+VgetRGB		equ	94
+STMODES		equ	7		; bit of the Falcon mode word
+WEISS_ST	equ	$0FFF
+WEISS_VIDEL	equ	$00FFFFFF
 
 	SECTION	Lader_code,code
 start:
-	; Speicher bis zum BSS-Ende behalten, den Rest den Programmen lassen.
 	move.l	4(sp),a0
+	; The line "C" (or "c") comes from AMBERCFG.PRG: no start page.
+	tst.b	$80(a0)
+	beq.b	.zeile_aus
+	move.b	$81(a0),d1
+	and.b	#$DF,d1			; upper case
+	cmp.b	#'C',d1
+	seq	Von_config
+.zeile_aus:
+	; Speicher bis zum BSS-Ende behalten, den Rest den Programmen lassen.
 	move.l	12(a0),d0
 	add.l	20(a0),d0
 	add.l	28(a0),d0
@@ -77,12 +127,18 @@ start:
 	lea	12(sp),sp
 
 	bsr	Rechner_waehlen
+	bsr	Farben_dunkel
+	bsr	Schirm_leeren
 	bsr	Merker_lesen
 
+	tst.b	Von_config		; AMBERCFG.PRG showed the settings
+	bne.b	.ohne_seite
 	move.l	Namen,a0
 	move.l	8(a0),a4		; the engine, for its start page alone
 	lea	Zeile_seite,a5
 	bsr	Starten
+	bsr	Schirm_leeren		; the page's text off the screen
+.ohne_seite:
 
 	move.l	Namen,a0
 	move.l	(a0),a4			; the fantasy intro
@@ -147,11 +203,14 @@ start:
 	cmp.b	#'J',d0
 	beq.b	.extro
 .ende:
+	bsr	Farben_zurueck
 	move.w	#Pterm0,-(sp)
 	trap	#1
 
 ; ***************************************************************************
-; Rechner_waehlen -- Falcon or ST, from the cookie _MCH -> Namen.
+; Rechner_waehlen -- Falcon, TT or ST, from the cookie _MCH -> Namen;
+; on Falcon and TT, VARIANT=ST in AMBER.INF takes the ST's names.
+; The TT keeps the ST's colour handling here (Ist_falcon clear).
 ;   Changes d0-d2/a0-a2 (XBIOS).
 ; ***************************************************************************
 Rechner_waehlen:
@@ -160,9 +219,29 @@ Rechner_waehlen:
 	move.w	#Supexec,-(sp)
 	trap	#14
 	addq.l	#6,sp
+	cmp.w	#MCH_TT,Mch_wert
+	bne.b	.kein_tt
+	move.l	#Namen_tt,Namen
+	bra.b	.schalter
+.kein_tt:
 	cmp.w	#MCH_FALCON,Mch_wert
 	bne.b	.aus
 	move.l	#Namen_falcon,Namen
+	st	Ist_falcon
+.schalter:
+	move.l	a4,-(sp)
+	lea	Name_inf,a4
+	bsr	Pfad_bauen		; first AMBFILES\AMBER.INF
+	bsr	Settings_read
+	tst.l	d0
+	bpl.b	.gelesen
+	lea	Name_inf,a0		; then beside the loader
+	bsr	Settings_read
+.gelesen:
+	move.l	(sp)+,a4
+	cmp.b	#SET_ST,Settings_variant
+	bne.b	.aus
+	move.l	#Namen_st,Namen		; the player switch: the ST's row
 .aus:	rts
 
 ; In supervisor mode (Supexec): the value of _MCH -> Mch_wert, or 0.
@@ -179,6 +258,162 @@ Cookie_lesen:
 	bra.b	.such
 .da:	move.l	(a0),Mch_wert
 .aus:	rts
+
+; ***************************************************************************
+; Farben_dunkel -- save the desktop colours, then colour 0 black and every
+; other colour white.
+;   Changes d0-d2/a0-a2 (XBIOS).
+; ***************************************************************************
+Farben_dunkel:
+	movem.l	d3/a3,-(sp)
+	tst.b	Ist_falcon
+	bne.b	.falcon
+	; ST: the sixteen colours through Setcolor (every TOS).
+	moveq	#0,d3
+	lea	Desk_st,a3
+.st:	move.w	#-1,-(sp)
+	move.w	d3,-(sp)
+	move.w	#Setcolor,-(sp)
+	trap	#14
+	addq.l	#6,sp
+	move.w	d0,(a3)+
+	move.w	#WEISS_ST,d0
+	tst.w	d3
+	bne.b	.st_setzen
+	moveq	#0,d0
+.st_setzen:
+	move.w	d0,-(sp)
+	move.w	d3,-(sp)
+	move.w	#Setcolor,-(sp)
+	trap	#14
+	addq.l	#6,sp
+	addq.w	#1,d3
+	cmp.w	#16,d3
+	bne.b	.st
+	bra	.aus
+
+	; Falcon: the Videl colours of the desktop mode, then the ST colours.
+.falcon:
+	move.w	#-1,-(sp)
+	move.w	#VsetMode,-(sp)
+	trap	#14
+	addq.l	#4,sp
+	move.w	d0,Desk_modus
+	move.w	#Logbase,-(sp)		; the desktop's screen, for Modus_zurueck
+	trap	#14
+	addq.l	#2,sp
+	move.l	d0,Desk_log
+	move.w	#Physbase,-(sp)
+	trap	#14
+	addq.l	#2,sp
+	move.l	d0,Desk_phys
+	move.w	Desk_modus,d0
+	and.w	#7,d0			; 0-3: 1, 2, 4, 8 planes; 4 on: true colour
+	cmp.w	#4,d0
+	bcc.b	.videl_aus
+	moveq	#1,d1
+	lsl.w	d0,d1			; planes
+	moveq	#1,d3
+	lsl.w	d1,d3			; colours
+	move.w	d3,Videl_zahl
+	pea	Desk_videl
+	move.w	d3,-(sp)
+	clr.w	-(sp)
+	move.w	#VgetRGB,-(sp)
+	trap	#14
+	lea	10(sp),sp
+	lea	Dunkel_videl,a0
+	clr.l	(a0)+			; colour 0 black
+	subq.w	#2,d3
+.weiss:	move.l	#WEISS_VIDEL,(a0)+
+	dbra	d3,.weiss
+	pea	Dunkel_videl
+	move.w	Videl_zahl,-(sp)
+	clr.w	-(sp)
+	move.w	#VsetRGB,-(sp)
+	trap	#14
+	lea	10(sp),sp
+.videl_aus:
+	pea	Desk_st
+	move.w	#16,-(sp)
+	clr.w	-(sp)
+	move.w	#EgetPalette,-(sp)
+	trap	#14
+	lea	10(sp),sp
+	pea	Dunkel_st
+	move.w	#16,-(sp)
+	clr.w	-(sp)
+	move.w	#EsetPalette,-(sp)
+	trap	#14
+	lea	10(sp),sp
+.aus:	movem.l	(sp)+,d3/a3
+	rts
+
+; ***************************************************************************
+; Farben_zurueck -- the desktop colours back (Farben_dunkel saved them).
+; Falcon: the set the mode shows goes last, as in Close_screen (FALCON.S).
+;   Changes d0-d2/a0-a2 (XBIOS).
+; ***************************************************************************
+Farben_zurueck:
+	movem.l	d3/a3,-(sp)
+	tst.b	Ist_falcon
+	bne.b	.falcon
+	moveq	#0,d3
+	lea	Desk_st,a3
+.st:	move.w	(a3)+,-(sp)
+	move.w	d3,-(sp)
+	move.w	#Setcolor,-(sp)
+	trap	#14
+	addq.l	#6,sp
+	addq.w	#1,d3
+	cmp.w	#16,d3
+	bne.b	.st
+	bra.b	.cursor
+.falcon:
+	btst	#STMODES,Desk_modus+1
+	bne.b	.st_zuletzt
+	bsr.b	.st_farben
+	bsr.b	.videl_farben
+	bra.b	.cursor
+.st_zuletzt:
+	bsr.b	.videl_farben
+	bsr.b	.st_farben
+.cursor:
+	pea	Text_cursor_an
+	move.w	#Cconws,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	movem.l	(sp)+,d3/a3
+	rts
+.st_farben:
+	pea	Desk_st
+	move.w	#16,-(sp)
+	clr.w	-(sp)
+	move.w	#EsetPalette,-(sp)
+	trap	#14
+	lea	10(sp),sp
+	rts
+.videl_farben:
+	move.w	Videl_zahl,d0
+	beq.b	.v_aus			; true colour: no palette
+	pea	Desk_videl
+	move.w	d0,-(sp)
+	clr.w	-(sp)
+	move.w	#VsetRGB,-(sp)
+	trap	#14
+	lea	10(sp),sp
+.v_aus:	rts
+
+; ***************************************************************************
+; Schirm_leeren -- clear the screen (colour 0, now black), cursor off.
+;   Changes d0-d2/a0-a2 (GEMDOS).
+; ***************************************************************************
+Schirm_leeren:
+	pea	Text_leeren
+	move.w	#Cconws,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	rts
 
 ; ***************************************************************************
 ; Merker_lesen -- Thalions Regel: Merker = erstes Wort von SAVES <> 0.
@@ -242,7 +477,11 @@ Pfad_bauen:
 ;   Veraendert d0-d2/a0-a2.
 ; ***************************************************************************
 Starten:
-	bsr	Pfad_bauen		; zuerst AMBFILES\Name
+	move.l	a4,d0			; no program for this machine (TT intros)
+	bne.b	.da
+	moveq	#EFILNF,d0		; quiet, like a missing file
+	rts
+.da:	bsr	Pfad_bauen		; zuerst AMBFILES\Name
 	bsr.b	.pexec
 	cmp.l	#EFILNF,d0
 	beq.b	.flach
@@ -279,6 +518,14 @@ Starten:
 .aus:	rts
 ; a0 = Pfad, a5 = Befehlszeile -> d0
 .pexec:
+	; The cursor off while the program loads: the last program turned it
+	; back on at its end.
+	move.l	a0,-(sp)
+	pea	Text_cursor_aus
+	move.w	#Cconws,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	move.l	(sp)+,a0
 	clr.l	-(sp)			; Umgebung erben
 	move.l	a5,-(sp)
 	move.l	a0,-(sp)
@@ -286,7 +533,54 @@ Starten:
 	move.w	#Pexec,-(sp)
 	trap	#1
 	lea	16(sp),sp
+	; Falcon: the desktop's Videl mode back after every program.  The ST
+	; programs (VARIANT=ST) end with Setscreen and Getrez, which knows
+	; only the ST modes and leaves the Videl in an ST-compatible mode the
+	; desktop does not expect (striped); the next program would take that
+	; mode as the desktop's.  Unconditional: a program may also have
+	; written the shifter registers behind TOS's back.
+	tst.b	Ist_falcon
+	beq.b	.p_aus
+	move.l	d0,-(sp)
+	bsr	Modus_zurueck
+	move.l	(sp)+,d0
+.p_aus:	rts
+
+; ***************************************************************************
+; Modus_zurueck -- Falcon: the desktop's mode back, the colours dark again.
+; Setscreen with rez 3 sets the Videl and TOS's screen variables (line A,
+; VT52) together; VsetMode alone left TOS at the ST mode's layout (the
+; text came twice side by side, Hatari 2026-12-03).  It also loads the
+; mode's default colours, so the dark set follows.
+;   Changes d0-d2/a0-a2 (XBIOS).
+; ***************************************************************************
+Modus_zurueck:
+	move.w	Desk_modus,-(sp)
+	move.w	#3,-(sp)
+	move.l	Desk_phys,-(sp)
+	move.l	Desk_log,-(sp)
+	move.w	#Setscreen,-(sp)
+	trap	#14
+	lea	14(sp),sp
+	move.w	Videl_zahl,d0
+	beq.b	.st
+	pea	Dunkel_videl
+	move.w	d0,-(sp)
+	clr.w	-(sp)
+	move.w	#VsetRGB,-(sp)
+	trap	#14
+	lea	10(sp),sp
+.st:	pea	Dunkel_st
+	move.w	#16,-(sp)
+	clr.w	-(sp)
+	move.w	#EsetPalette,-(sp)
+	trap	#14
+	lea	10(sp),sp
 	rts
+
+; AMBER.INF (E17): the reader with its results and its file buffer, in
+; this code section (shared/SETTINGS.S has no SECTION).
+	include	"shared/SETTINGS.S"
 
 	SECTION	Lader_daten,data
 ; The program names are unique per machine, so Falcon and ST share one
@@ -294,6 +588,7 @@ Starten:
 ; engine, extro.
 Namen_falcon:	dc.l	Name_fantasy,Name_intro,Name_engine,Name_extro
 Namen_st:	dc.l	Name_fantasy_st,Name_intro_st,Name_engine_st,Name_extro_st
+Namen_tt:	dc.l	Name_fantasy_tt,Name_intro_tt,Name_engine_tt,Name_extro_tt
 Name_fantasy:	dc.b	"FANTASY.TOS",0
 Name_intro:	dc.b	"INTRO.TOS",0
 Name_engine:	dc.b	"ENGINE.TOS",0
@@ -301,8 +596,13 @@ Name_extro:	dc.b	"EXTRO.TOS",0
 Name_fantasy_st:	dc.b	"FANTSYST.TOS",0
 Name_intro_st:	dc.b	"INTROST.TOS",0
 Name_engine_st:	dc.b	"ENGINEST.TOS",0
+Name_fantasy_tt:	dc.b	"FANTSYTT.TOS",0
+Name_intro_tt:	dc.b	"INTROTT.TOS",0
+Name_engine_tt:	dc.b	"ENGINETT.TOS",0
+Name_extro_tt:	dc.b	"EXTROTT.TOS",0
 Name_extro_st:	dc.b	"EXTROST.TOS",0
 Name_saves:	dc.b	"SAVES",0
+Name_inf:	dc.b	"AMBER.INF",0
 Ordner:		dc.b	"AMBFILES",92,0	; 92 = Rueckstrich
 Leere_zeile:	dc.b	0,0		; Befehlszeile: Laenge 0
 Zeile_intro:	dc.b	1,"0",0		; die Ziffer setzt der Lader
@@ -313,14 +613,29 @@ Zeile_extro:	dc.b	1,"0",0
 Text_nochmal:	dc.b	27,"E",13,10,"Das Ende noch einmal sehen? (J/N) ",0
 Text_fehler:	dc.b	13,10,"AMBER: Fehler beim Start von ",0
 Text_zeilenende:	dc.b	13,10,0
+Text_leeren:	dc.b	27,"E",27,"f",0	; clear, cursor off
+Text_cursor_an:	dc.b	27,"e",0
+Text_cursor_aus:	dc.b	27,"f",0
 	even
+; Colour 0 black, the others white (Farben_dunkel).
+Dunkel_st:	dc.w	0
+	dcb.w	15,WEISS_ST
 
 	SECTION	Lader_bss,bss
 Saves_wort:	ds.w	1
-Namen:		ds.l	1		; Namen_falcon or Namen_st
+Namen:		ds.l	1		; Namen_falcon, Namen_st or Namen_tt
 Mch_wert:	ds.l	1
+Desk_videl:	ds.l	256		; the desktop's Videl colours
+Dunkel_videl:	ds.l	256
+Desk_st:	ds.w	16		; the desktop's ST colours
+Desk_modus:	ds.w	1		; Falcon: VsetMode(-1) at the start
+Desk_log:	ds.l	1		; Falcon: Logbase and Physbase at the start
+Desk_phys:	ds.l	1
+Videl_zahl:	ds.w	1		; Videl colours of that mode, 0: true colour
 Pfad:		ds.b	32		; Ordner und ein 8.3-Name
 Merker:		ds.b	1
+Ist_falcon:	ds.b	1		; Rechner_waehlen
+Von_config:	ds.b	1		; the line "C": started by AMBERCFG.PRG
 	even
 	ds.b	1024
 Stapel_oben:

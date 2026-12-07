@@ -109,8 +109,14 @@ start:
 	trap	#1
 
 ; ***************************************************************************
-; Falcon_pruefen -- Z gesetzt, wenn der Cookie _MCH einen Falcon meldet.
+; Falcon_pruefen -- Z gesetzt, wenn der Cookie _MCH einen Falcon meldet
+; (the TT build: a TT, amiga/AMIGA_TT.S).
 ; ***************************************************************************
+	IFD	ZIEL_TT
+MCH_ZIEL	equ	2		; $0002xxxx = TT
+	ELSE
+MCH_ZIEL	equ	3		; $0003xxxx = Falcon
+	ENDC
 Falcon_pruefen:
 	move.l	$5A0.w,d0
 	beq.b	.nein
@@ -121,7 +127,7 @@ Falcon_pruefen:
 	beq.b	.da
 	addq.l	#8,a0
 	bra.b	.such
-.da:	cmp.w	#3,4(a0)		; $0003xxxx = Falcon
+.da:	cmp.w	#MCH_ZIEL,4(a0)
 	rts
 .nein:	moveq	#1,d0			; Z aus
 	rts
@@ -138,6 +144,12 @@ Falcon_pruefen:
 ; starts the window.
 ; ***************************************************************************
 Fee_einrichten:
+	IFD	ZIEL_TT
+	bsr	Tt_einrichten		; mode, colours, pictures (AMIGA_TT.S)
+	bne	.nein
+	move.w	#TT_ZEILEN/2,Anzeige_zeilen	; 240 from row 8, as at VGA
+	move.w	#8,Anzeige_erste
+	ELSE
 	move.w	#-1,-(sp)
 	move.w	#VsetMode,-(sp)
 	trap	#14
@@ -181,6 +193,7 @@ Fee_einrichten:
 	move.w	#Cconws,-(sp)
 	trap	#1
 	addq.l	#6,sp
+	ENDC				; ZIEL_TT
 
 	; the fairy's 16 preshifts, TT-RAM if there is any; without the
 	; memory no fairy (Fairy_shift_begin)
@@ -192,6 +205,7 @@ Fee_einrichten:
 	addq.l	#8,sp
 	move.l	d0,Fee_puffer
 
+	IFND	ZIEL_TT
 	st	Ab_modus		; ab hier stellt der Abbau zurueck
 	move.w	Neuer_modus,-(sp)
 	move.w	#VsetMode,-(sp)
@@ -201,6 +215,7 @@ Fee_einrichten:
 	move.w	#256-1,d7
 .sw:	clr.l	(a0)+
 	dbf	d7,.sw
+	ENDC
 
 	; Falcon-Schirme: 256-Byte-Grenze, im ST-RAM (BSS eines TOS-Programms)
 	move.l	#Falcon_speicher+255,d0
@@ -209,6 +224,7 @@ Fee_einrichten:
 	add.l	#FALCON_ABSTAND,d0
 	move.l	d0,Falcon_b
 
+	IFND	ZIEL_TT			; the TT: Tt_vbl shows them
 	move.w	#-1,-(sp)
 	move.l	Falcon_a,-(sp)
 	move.l	Falcon_a,-(sp)
@@ -228,6 +244,7 @@ Fee_einrichten:
 	bne.b	.zeilen_fest
 	move.w	#AMIGA_ZEILEN,Anzeige_zeilen
 	clr.w	Anzeige_erste
+	ENDC
 .zeilen_fest:
 
 	; Maus: nur die Tasten, wie Thalions btst #6,$bfe001
@@ -301,6 +318,10 @@ Fee_abraeumen:
 .modus:	tst.b	Ab_modus
 	beq	.aus
 	sf	Ab_modus
+	IFD	ZIEL_TT
+	bsr	Tt_abraeumen
+	bra.b	.farben
+	ENDC
 
 	move.w	#-1,-(sp)
 	move.l	Alter_schirm,-(sp)
@@ -346,6 +367,9 @@ Fee_abraeumen:
 
 NOTAUS_ABRAEUMEN	equ	Fee_abraeumen
 	include	"AMIGA_NOTAUS.S"
+	IFD	ZIEL_TT
+	include	"AMIGA_TT.S"		; amiga/: the TT's picture
+	ENDC
 
 ; ***************************************************************************
 ; Fee_ablauf -- Thalion's main flow (Hunk 1 $110-$2B0), written out because
@@ -535,6 +559,7 @@ Anzeige_setzen:
 	clr.w	Fee_zeilen
 	bsr	Fairy_put
 	move.w	(sp)+,sr
+	IFND	ZIEL_TT			; the TT: Fee_vbl copies (Tt_vbl)
 	move.l	Anzeige_naechste,d0
 	move.l	d0,d1
 	swap	d1
@@ -543,6 +568,7 @@ Anzeige_setzen:
 	lsr.w	#8,d1
 	move.b	d1,V_BASIS_M
 	move.b	d0,V_BASIS_L
+	ENDC
 	movem.l	(sp)+,d0-d7/a0-a4
 	rts
 
@@ -738,6 +764,9 @@ Fairy_shift_step:
 Fairy_put:
 	tst.w	Fee_zeilen
 	beq.b	.find
+	IFD	ZIEL_TT
+	bsr	Fee_tt_merken		; the rows it leaves
+	ENDC
 	bsr	Fairy_restore
 .find:	cmp.w	#FALCON_FAIRY_FRAMES*FALCON_FAIRY_ROWS,Shift_row
 	bcs	.out			; not preshifted yet (or no memory)
@@ -865,7 +894,28 @@ Fairy_put:
 	add.w	d7,a1
 	add.w	d6,a2
 	dbf	d5,.line
-.out:	rts
+.out:
+	IFD	ZIEL_TT
+	bra	Fee_tt_merken		; the rows it lies on now
+	ELSE
+	rts
+	ENDC
+
+	IFD	ZIEL_TT
+; Fee_tt_merken -- the TT: the rows the fairy lies on (Fee_platz,
+; Fee_zeilen) into the TT's picture at the VBL (Tt_merken).  All registers
+; stay.
+Fee_tt_merken:
+	movem.l	d0-d1,-(sp)
+	move.w	Fee_zeilen,d1
+	beq.b	.aus
+	mulu.w	#FALCON_ZEILE,d1
+	move.l	Fee_platz,d0
+	add.l	d0,d1
+	bsr	Tt_merken
+.aus:	movem.l	(sp)+,d0-d1
+	rts
+	ENDC
 
 ; Fairy_restore -- put back what Fairy_put saved (Fee_platz, Fee_zeilen
 ; rows of Fee_gruppen groups, planes 0-4).  Changes d0/d1/a0/a3.
@@ -1146,6 +1196,32 @@ Fee_vbl:
 	ifd	ABSTURZTEST
 	addq.l	#1,Absturz_zaehler
 	endc
+	IFD	ZIEL_TT
+	; the TT: colours as register words $0RGB; bank 0 the 32 of level3,
+	; bank 1 the same with six from Palette_unten
+	lea	Amiga_register+AR_COLOR00,a0
+	lea	TT_PAL,a1
+	moveq	#32-1,d3
+.t0:	move.w	(a0)+,d0
+	and.w	#$0FFF,d0
+	move.w	d0,(a1)+
+	dbf	d3,.t0
+	lea	Amiga_register+AR_COLOR00,a0
+	moveq	#32-1,d3
+.t1:	move.w	(a0)+,d0
+	and.w	#$0FFF,d0
+	move.w	d0,(a1)+
+	dbf	d3,.t1
+	lea	Farbwechsel_register,a0
+.tw:	move.w	(a0)+,d2		; word offset
+	bmi.b	.fertig
+	lea	Palette_unten,a1
+	move.w	0(a1,d2.w),d0
+	and.w	#$0FFF,d0
+	lea	TT_PAL+32*2,a1
+	move.w	d0,0(a1,d2.w)
+	bra.b	.tw
+	ELSE
 	move.l	Anzeige_naechste,d0
 	beq.b	.farben			; noch kein Schirm bestimmt
 	move.l	d0,d1
@@ -1179,12 +1255,18 @@ Fee_vbl:
 	add.w	d2,d2			; Wortversatz -> Langwortversatz
 	move.l	d1,0(a1,d2.w)
 	bra.b	.fw
+	ENDC				; ZIEL_TT
 .fertig:
 	move.l	Fee_schirm,d0
 	beq.b	.ohne
 	move.l	d0,a2
 	bsr	Fairy_put
-.ohne:	movem.l	(sp)+,d0-d7/a0-a6
+.ohne:
+	IFD	ZIEL_TT
+	move.l	Anzeige_naechste,d0	; the shown screen into the TT's picture
+	bsr	Tt_vbl
+	ENDC
+	movem.l	(sp)+,d0-d7/a0-a6
 	ifd	CHECK_STARS
 	tst.b	Check_busy
 	beq.b	.level3
@@ -1359,7 +1441,11 @@ Zahl_schreiben:
 Vier_nach_acht:
 	dc.b	$00,$11,$22,$33,$44,$55,$66,$77,$88,$99,$AA,$BB,$CC,$DD,$EE,$FF
 Text_kein_falcon:
+	IFD	ZIEL_TT
+	dc.b	"Needs a TT with a colour monitor.",13,10
+	ELSE
 	dc.b	"Das Fantasy-Intro braucht einen Falcon an RGB oder VGA.",13,10
+	ENDC
 	dc.b	"Taste druecken.",13,10,0
 Text_cursor_aus:
 	dc.b	27,'f',0
@@ -1416,6 +1502,9 @@ Fee_rettung:		ds.b	FALCON_FAIRY_ROWS*5*10	; under the fairy, planes 0-4
 			cnop	0,4
 Amiga_register:		ds.b	AR_GROESSE
 	include	"amiga_notaus_bss.i"
+	IFD	ZIEL_TT
+	include	"amiga_tt_bss.i"
+	ENDC
 	ifd	FEE_MESSEN
 Mess_bilder:		ds.w	1
 Mess_knapp:		ds.w	1

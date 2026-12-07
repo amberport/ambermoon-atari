@@ -11,14 +11,16 @@
 #
 #   Falcon   ENGINE.TOS    FANTASY.TOS   INTRO.TOS   EXTRO.TOS
 #   ST       ENGINEST.TOS  FANTSYST.TOS  INTROST.TOS EXTROST.TOS
+#   TT       ENGINETT.TOS  FANTSYTT.TOS  INTROTT.TOS EXTROTT.TOS
+#                          (the intros silent; VARIANT=ST starts the ST's row)
 #
-# There are no ST versions of the intros yet; AMBER.TOS skips a missing
-# program silently and the engine shows its own start menu.
+# AMBER.TOS skips a missing program silently; the engine started alone
+# shows its own start menu.
 #
 # Each build delivers the complete game files and only its own programs.
 # What it delivered goes into build/delivered_<target>.txt; before
 # delivering, a build removes every file in ATARI/ and ATARI/AMBFILES/
-# except *.INF and the files the *other* build delivered last time.
+# except *.INF and the files the *other* builds delivered last time.
 
 OUT=ATARI
 DATA=$OUT/AMBFILES
@@ -285,7 +287,7 @@ fi
 # _AMBER_PREPARED tells the two builds after it to skip it.
 prepare() {
 	[ -z "$_AMBER_PREPARED" ] || return 0
-	case "$1" in falcon) _was=Falcon ;; st) _was=ST ;; *) _was="Falcon and ST" ;; esac
+	case "$1" in falcon) _was=Falcon ;; st) _was=ST ;; tt) _was=TT ;; *) _was="Falcon, ST and TT" ;; esac
 	heading "Ambermoon build: $_was -> $OUT/"
 	step "Sources and switches"
 	# Everything the build needs from outside, in one place: where it comes
@@ -422,37 +424,46 @@ deliver() {
 	done
 }
 
-# clean_output falcon|st -- empty ATARI/ and ATARI/AMBFILES/ for a fresh
+# clean_output falcon|st|tt -- empty ATARI/ and ATARI/AMBFILES/ for a fresh
 # delivery.  Copying only adds -- what is no longer delivered would stay
 # (OBJECTS.AMF after the switch to Objects.amb) and travel onto the card.
 # Kept: *.INF (desktop settings and AMBER.INF belong to the user) and the
-# files the other build delivered.
+# files the other builds delivered.
 clean_output() {
-	case "$1" in falcon) ANDERE=st ;; *) ANDERE=falcon ;; esac
+	ANDERE=
+	for _m in falcon st tt; do
+		[ "$_m" = "$1" ] || ANDERE="$ANDERE $_m"
+	done
 	MANIFEST=build/delivered_$1.txt
 	MANIFEST_NEW=build/delivered_$1.new
-	ANDERE_LISTE=build/delivered_$ANDERE.txt
 	mkdir -p build "$DATA"
 	: > "$MANIFEST_NEW"
 	for f in "$OUT"/* "$DATA"/*; do
 		[ -f "$f" ] || continue
 		case "$f" in *.INF) continue ;; esac
-		if [ -f "$ANDERE_LISTE" ] && grep -qxF "${f#$OUT/}" "$ANDERE_LISTE"; then
-			continue
-		fi
-		rm -f "$f"
+		_behalten=
+		for _m in $ANDERE; do
+			if [ -f "build/delivered_$_m.txt" ] &&
+				grep -qxF "${f#$OUT/}" "build/delivered_$_m.txt"; then
+				_behalten=1
+			fi
+		done
+		[ -n "$_behalten" ] || rm -f "$f"
 	done
 }
 
-# finish_output falcon|st -- keep the record, and say whether programs of
-# the other machine from an older build lie next to it.
+# finish_output falcon|st|tt -- keep the record, and say whether programs
+# of the other machines from an older build lie next to it.
 finish_output() {
 	mv "$MANIFEST_NEW" "$MANIFEST"
-	# Under build_all.sh the other build runs right next to it.
-	if [ -z "$_AMBER_PREPARED" ] && [ -f "$ANDERE_LISTE" ]; then
-		say "  Next to it: the $ANDERE programs from $(date -r "$ANDERE_LISTE" '+%Y-%m-%d %H:%M')" \
-			"(tools/build_$ANDERE.sh renews them)"
-	fi
+	# Under build_all.sh the other builds run right next to it.
+	[ -z "$_AMBER_PREPARED" ] || return 0
+	for _m in $ANDERE; do
+		if [ -f "build/delivered_$_m.txt" ]; then
+			say "  Next to it: the $_m programs from $(date -r "build/delivered_$_m.txt" '+%Y-%m-%d %H:%M')" \
+				"(tools/build_$_m.sh renews them)"
+		fi
+	done
 }
 
 # deliver_data -- the game files, the save games and the YM music into

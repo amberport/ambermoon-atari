@@ -1,6 +1,6 @@
 # Developer documentation
 
-Ambermoon for the Atari Falcon030 and ST/STE: a port of Thalion's Amiga
+Ambermoon for the Atari Falcon030, ST/STE and TT: a port of Thalion's Amiga
 role-playing game (1993) that assembles **Thalion's own source code,
 unchanged**, on top of a library layer written for the Atari, and reads
 **the original game files at run time**. No emulator, no remake.
@@ -13,7 +13,7 @@ Atari; the game above it does not know it is not on an Amiga.
 This documentation describes the current state of the code. It has two
 parts:
 
-- **Concepts** (C0–C3) explain the library one problem at a time, in
+- **Concepts** (C0–C4) explain the library one problem at a time, in
   three steps: the problem (what the Amiga does that the Atari cannot),
   the idea (how the library solves it, and which other ways there were),
   and the routines in the code. They can be read without knowing 68000
@@ -33,6 +33,7 @@ parts:
 | C1 | [Five planes on a machine that has eight](concepts-1-five-planes.md) | the Amiga draws in 32 colours with five bitplanes; the Falcon knows 1, 2, 4 or 8 |
 | C2 | [The copper becomes colour banks](concepts-2-colour-banks.md) | the Amiga changes the palette in the middle of the picture; the Falcon would need an interrupt for that |
 | C3 | [Files unpacked while playing](concepts-3-files-at-run-time.md) | Thalion's game files are packed, encrypted containers, and only the unreleased library knew how to open them |
+| C4 | [The 3D renderer: fast paths and forms](concepts-4-3d-fast-paths.md) | Thalion's 3D loops write the buffer point by point; ours gather the points of a longword and, on the ST, read walls from a form of their own, and still draw Thalion's picture |
 
 ## Reference
 
@@ -40,14 +41,14 @@ parts:
 |---|---|---|
 | 1 | [Getting started](01-getting-started.md) | what you need, how to build, where things are |
 | | [Building it yourself](building.md) | what the build looks for and where, the tools, other systems, when it stops |
-| 2 | [Architecture](02-architecture.md) | the layers, the two goals, the two targets, traces through every layer |
+| 2 | [Architecture](02-architecture.md) | the layers, the two goals, the three targets, traces through every layer |
 | 3 | [Entry points and flow](03-entry-points.md) | `start`, the main loop, the VBL, the program chain, the emergency exit |
 | 4 | [The interface](04-interface.md) | names as contracts, two translation units, `vorspann.i` |
 | 5 | [Our layer, file by file](05-our-layer.md) | what each of our source files does |
-| 6 | [Graphics and colour](06-graphics-and-colour.md) | planes, colour banks, gradients, Amiga colours on the Videl, the ST's 16 registers |
+| 6 | [Graphics and colour](06-graphics-and-colour.md) | planes, colour banks, gradients, Amiga colours on the Videl, the TT's 480 lines, the ST's 16 registers |
 | 7 | [3D](07-3d.md) | Thalion's rasterisers, our renderer, the 3D buffer, the sky |
 | 8 | [Files, music, intro and extro](08-files-music-amiga.md) | run-time unpacking, save games, the three music paths |
-| 9 | [Build and checks](09-build-and-checks.md) | what `build_all.sh`, `build_falcon.sh` and `build_st.sh` do, what each check guarantees |
+| 9 | [Build and checks](09-build-and-checks.md) | what `build_all.sh`, `build_falcon.sh`, `build_st.sh` and `build_tt.sh` do, what each check guarantees |
 | 10 | [The Amiga layer](10-amiga-layer.md) | fantasy intro, intro, extro: Thalion's binaries on an emulated Amiga, K1/K2/K3, display, colours, blitter, music |
 | 11 | [Tools](11-tools.md) | every tool in `tools/`: what for, how to call it, what it needs |
 | 12 | [3D measurements](12-3d-measurements.md) | A500, STE, Falcon 030 and CT60 at the same places: how we measure, where a frame's time goes |

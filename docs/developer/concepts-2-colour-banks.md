@@ -60,7 +60,8 @@ interrupt comes at line 81 instead of 100, with a spread up to line 131
 whose cause is not known, and two other routines rewrite the registers
 behind its back. The banks work without any of that, so
 the Falcon stays with them (`RASTER_VERFAHREN` =
-`RASTER_RAUM` in `engine/src/FALCON_OFF.S`). The ST has only 16
+`RASTER_RAUM` in `engine/src/FALCON_OFF.S`). The TT has 256 registers
+too and takes the banks as they are. The ST has only 16
 registers and no room for banks; it has to go in time (chapter 6).
 
 ### The bank belongs to the place, not to the palette
@@ -122,7 +123,8 @@ the picture before this step.
 An Amiga colour word is `$0RGB`, four bits per channel, 0–15. The Videl
 has six bits per channel, 0–63. The library spreads the 16 steps evenly
 (`Vid_stufe`: 0, 16, 32, 52 … 252 as the upper six bits of a byte) and
-writes a bank of 32 through XBIOS `VsetRGB`.
+writes a bank of 32 through XBIOS `VsetRGB`. The TT's registers take the
+Amiga's `$0RGB` itself, so there the words go in unchanged.
 
 ## In the code
 

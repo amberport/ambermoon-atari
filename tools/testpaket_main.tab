@@ -14,3 +14,6 @@
 # prefix, unless the test asks for the normal build.  Whoever puts a test
 # here leaves its build in place until the date; afterwards the lines go.
 #
+# T59b (the whole out-of-memory text on 1.0x) is set aside until st and
+# falcon-tempo have it: its longer Text.amb stops their test engines.
+#T59b	beide	ATARI	-

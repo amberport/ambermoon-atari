@@ -9,8 +9,10 @@
 ; from AMBFILES\BUILD.TXT; below,
 ; the settings of AMBFILES\AMBER.INF.  A click on a value switches to the
 ; next one, and the line below explains it.  Start (Return) writes
-; AMBER.INF if anything changed and starts AMBER.TOS from this folder;
-; Quit ends without saving.
+; AMBER.INF if anything changed and starts AMBER.TOS from this folder
+; with the line "C", so the loader leaves out the engine's start page (this
+; dialog has shown machine, build and settings already; an older AMBER.TOS
+; ignores the line); Quit ends without saving.
 ;
 ; **The settings** come from shared/SETTINGS.S, assembled with
 ; SETTINGS_HELP: the keys and values from set_table, the defaults on the
@@ -22,9 +24,19 @@
 ; writes the value the file had, else the Falcon's default, not YM, so
 ; that the Falcon, which reads the same file, keeps its music.
 ;
-; Only the keys for this machine are shown (set_help's SET_FOR_*; any
-; other machines value hides a key everywhere); the others keep their
-; value.  A missing line or a value the table does not know shows this
+; **The game variant** (VARIANT, Falcon and TT): its value OWN shows as
+; this machine's name, FALCON or TT, with that machine's explanation
+; (own_text); the file keeps OWN, as one AMBER.INF serves every machine.  On the Falcon with ST the ST's programs run and
+; play YM, so MUSIC then shows only OFF and YM, as on the ST, and keeps
+; the Falcon's value for the way back.  The key is found by its name; with
+; another set_table (no VARIANT) the dialog works as before.
+;
+; Only the keys for this machine are shown (set_help's SET_FOR_*: BOTH
+; every machine, FALCON the Falcon, ST the ST family, FALCON_TT the Falcon
+; and the TT; any other machines value hides a key everywhere); the others
+; keep their value.  The TT is a machine of its own for that; otherwise it
+; goes with the ST: the ST's defaults, and MUSIC only OFF and YM, as the TT
+; plays YM.  A missing line or a value the table does not know shows this
 ; machine's default, and Start then writes the file, so that every key
 ; stands in it.
 ;
@@ -142,6 +154,7 @@ start:	move.l	4(sp),a0		; the basepage
 	lea	inf_name,a0
 	jsr	Settings_read
 	bsr	keys_read
+	bsr	keys_link
 	bsr	tree_make
 	bsr	dialog			; d0: 0 Quit, 1 Start
 	tst.w	d0
@@ -151,8 +164,8 @@ start:	move.l	4(sp),a0		; the basepage
 	bsr	mouse
 	moveq	#3,d0			; v_enter_cur: the screen to the TOS program
 	bsr	vdi_esc
-	clr.l	-(sp)			; Pexec(0, AMBER.TOS, "", parent's environment)
-	pea	no_args
+	clr.l	-(sp)			; Pexec(0, AMBER.TOS, "C", parent's environment)
+	pea	cmd_line
 	pea	amber_name
 	clr.w	-(sp)
 	move.w	#Pexec,-(sp)
@@ -304,6 +317,8 @@ key_click:
 .next:	move.w	d0,K_CUR(a4)
 .set:	st	changed
 	bsr	key_show
+	bsr	variant_music		; Z clear: MUSIC changed, all redrawn
+	bne.s	.out
 
 	move.w	K_BTN(a4),int_in	; redraw its two lines
 	move.l	#objs,addr_in		; objc_offset
@@ -351,6 +366,7 @@ key_shown:
 	move.l	K_HELP(a4),a0		; the title, then one text per value
 	addq.w	#1,d0
 	bsr	skip_n
+	bsr	own_text		; VARIANT=OWN: this machine's text
 	lea	K_TEXT(a4),a1		; the text, cut to the width
 	moveq	#EXP_W-1,d0
 .copy:	move.b	(a0)+,(a1)+
@@ -369,8 +385,34 @@ key_shown:
 .end:	clr.b	(a1)
 	move.w	d1,d0
 	bsr	value_name
-	lea	K_TEXT(a4),a1
+	cmp.l	var_key,a4		; VARIANT=OWN: this machine's name
+	bne.s	.own
+	tst.w	d1
+	bne.s	.own
+	tst.b	is_falcon
+	beq.s	.tt
+	lea	t_v_falcon,a0
+.tt:	tst.b	is_tt
+	beq.s	.own
+	lea	t_v_tt,a0
+.own:	lea	K_TEXT(a4),a1
 	rts
+
+; own_text -- a4 = key, d1 = its value.  For VARIANT=OWN on a Falcon or a
+; TT a0 = that machine's explanation, short enough for " (default)" beside
+; it; else a0 stays.  The machine's name is on the value button.
+own_text:
+	cmp.l	var_key,a4
+	bne.s	.out
+	tst.w	d1
+	bne.s	.out
+	tst.b	is_falcon
+	beq.s	.tt
+	lea	t_e_falcon,a0
+.tt:	tst.b	is_tt
+	beq.s	.out
+	lea	t_e_tt,a0
+.out:	rts
 
 ; key_saved -- a4 = key.  a0 = the value to write.  Changes d0.
 key_saved:
@@ -454,14 +496,24 @@ keys_read:
 
 	moveq	#1,d1			; shown on this machine?
 	move.w	K_FOR(a4),d0
-	beq.s	.shown			; both
-	moveq	#SET_FOR_ST,d2
+	beq.s	.shown			; every machine
+	cmp.w	#SET_FOR_FALCON_TT,d0
+	bne.s	.alone
+	tst.b	is_falcon
+	bne.s	.shown
+	tst.b	is_tt
+	bne.s	.shown
+	bra.s	.hide
+.alone:	moveq	#SET_FOR_ST,d2		; this machine alone
 	tst.b	is_falcon
 	beq.s	.st
 	moveq	#SET_FOR_FALCON,d2
-.st:	cmp.w	d2,d0
+.st:	tst.b	is_tt
+	beq.s	.mine
+	moveq	#-1,d2			; the TT: neither the Falcon's nor the ST's
+.mine:	cmp.w	d2,d0
 	beq.s	.shown
-	moveq	#0,d1			; the other one, or none
+.hide:	moveq	#0,d1			; another machine, or none
 .shown:	move.w	d1,K_SHOWN(a4)
 	clr.w	K_STMUS(a4)		; MUSIC on the ST?
 	tst.b	is_falcon
@@ -478,6 +530,55 @@ keys_read:
 	addq.w	#1,key_n
 	bra	.key
 .out:	movem.l	(sp)+,d0-d2/a0-a4
+	rts
+
+; keys_link -- var_key and mus_key; on the Falcon, MUSIC as on the ST
+; when the game variant is ST.  Before tree_make.
+keys_link:
+	movem.l	d0/a2/a4,-(sp)
+	lea	t_music,a2
+	bsr	key_find
+	beq.s	.nom
+	move.l	a4,mus_key
+.nom:	lea	t_variant,a2
+	bsr	key_find
+	beq.s	.out
+	move.l	a4,var_key
+	bsr	variant_music
+.out:	movem.l	(sp)+,d0/a2/a4
+	rts
+
+; variant_music -- a4 = a key just set.  On the Falcon MUSIC follows
+; VARIANT: with ST only OFF and YM, the Falcon's value kept for OWN.  Z
+; clear: MUSIC's line was set and, once the tree stands, the whole
+; dialog redrawn.  Changes d0.
+variant_music:
+	movem.l	d1/a0/a3-a4,-(sp)
+	cmp.l	var_key,a4
+	bne.s	.none
+	tst.b	is_falcon
+	beq.s	.none
+	move.l	mus_key,d0
+	beq.s	.none
+	move.l	d0,a3
+	moveq	#0,d1
+	cmp.w	#SET_ST,K_CUR(a4)
+	bne.s	.set
+	moveq	#1,d1
+	tst.w	K_CUR(a3)		; on: the Falcon's value, for the way back
+	beq.s	.set
+	move.w	K_CUR(a3),K_KEEP(a3)
+.set:	move.w	d1,K_STMUS(a3)
+	tst.w	obj_start		; keys_link: no tree yet
+	beq.s	.none
+	move.l	a3,a4
+	bsr	key_show
+	lea	dlg_rect,a0
+	bsr	draw
+	moveq	#1,d0
+	bra.s	.out
+.none:	moveq	#0,d0
+.out:	movem.l	(sp)+,d1/a0/a3-a4
 	rts
 
 ; key_find -- a2 = a key name.  a4 = its record, Z clear; Z set: none.
@@ -636,6 +737,8 @@ machine_read:
 	move.w	mch,d0
 	cmp.w	#MCH_FALCON,d0
 	seq	is_falcon
+	cmp.w	#MCH_TT,d0
+	seq	is_tt
 
 	bsr	info_line		; machine, processor, FPU
 	lea	t_st,a0
@@ -1311,13 +1414,18 @@ tmpl_end:
 inf_name:	dc.b	"AMBFILES",92,"AMBER.INF",0
 build_name:	dc.b	"AMBFILES",92,"BUILD.TXT",0
 amber_name:	dc.b	"AMBER.TOS",0
-no_args:	dc.b	0,0
+cmd_line:	dc.b	1,"C",0		; the loader: no start page
 t_title:	dc.b	"Ambermoon settings",0
 t_start:	dc.b	"Start",0
 t_quit:		dc.b	"Quit",0
 t_default:	dc.b	" (default)",0
 t_none:		dc.b	0
 t_music:	dc.b	"MUSIC",0
+t_variant:	dc.b	"VARIANT",0
+t_v_falcon:	dc.b	"FALCON",0
+t_v_tt:		dc.b	"TT",0
+t_e_falcon:	dc.b	"256 colours, DMA music",0	; EXP_W less " (default)"
+t_e_tt:		dc.b	"256 colours, YM music",0
 t_no_amber:	dc.b	"[3][AMBER.TOS is not|in this folder.][ OK ]",0
 t_no_write:	dc.b	"[3][AMBFILES",92,"AMBER.INF|could not be written.][ OK ]",0
 t_no_build:	dc.b	"no AMBFILES",92,"BUILD.TXT",0
@@ -1378,11 +1486,14 @@ ted_n:		ds.w	1
 mch:		ds.l	1		; the cookies, 0 without
 cpu:		ds.l	1
 fpu:		ds.l	1
+var_key:	ds.l	1		; VARIANT's record, 0 without
+mus_key:	ds.l	1		; MUSIC's record, 0 without
 st_top:		ds.l	1
 fast_total:	ds.l	1
 etos_ver:	ds.l	1		; EmuTOS's own version, 0 without
 tos_ver:	ds.w	1
 is_falcon:	ds.b	1
+is_tt:		ds.b	1
 is_emutos:	ds.b	1
 has_mxalloc:	ds.b	1
 changed:	ds.b	1

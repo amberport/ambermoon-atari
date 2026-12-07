@@ -96,3 +96,53 @@
 # target screen in the same frame as its base.  Release build of 8041ff2+
 # (1.07 en).
 # passed (user, 2026-11-30): T170	st	build/t170/INTROST.TOS	INTROST.TOS
+
+# T171: the ST intros on the Falcon (Machine_check, the desktop's mode back
+# when started alone).  Main's normal build after it merged st: the folder
+# line names main's ATARI/ so that the test appears in TESTS.TXT.
+# passed (user, 2026-12-04, Falcon 030 and 060): T171	beide	../../../ATARI	-
+# The Falcon monitor check (2026-12-04): Getrez gives 2 in the Falcon's
+# ST-high compatible mode ($A8, 640x200 on RGB), and the intros refused.  On
+# the Falcon they now ask VgetMonitor, refuse only on 0 (SM124).  Release
+# build of 37b933c+ (1.07 en); the three lines lay them over main's build.
+# passed (user, 2026-12-04, Falcon 030 and 060): T171	st	build/t171/FANTSYST.TOS	FANTSYST.TOS
+# passed (user, 2026-12-04, Falcon 030 and 060): T171	st	build/t171/INTROST.TOS	INTROST.TOS
+# passed (user, 2026-12-04, Falcon 030 and 060): T171	st	build/t171/EXTROST.TOS	EXTROST.TOS
+
+# T174 (replaced T173): T173's build (the ST build keeps its
+# colour copies with textured floors, copies without movep on a 68060) with
+# the TT-RAM flags 6 in the program header, as vlink -tos-flags 6 writes
+# them; the rest of the file is byte-equal to build/t173.  Release build of
+# 02bacba+ (1.07 en).
+# passed (user, 2026-12-04, Falcon 030 and 060): T174	st	build/t174/ENGINEST.TOS	ENGINEST.TOS
+
+# T175: the ST caches (tile pool, colour copies) and the YM data take
+# Mxalloc_or_Malloc mode 3 instead of a bare Malloc; sazg_060 uses
+# PLANE_WORDS.  The release build of d5352c7+ (1.07 en) with the flags long
+# set to 6, as T174.
+# passed (user, 2026-12-04, Falcon 030 and 060, STE in Hatari): T175	st	build/t175/ENGINEST.TOS	ENGINEST.TOS
+
+# T176: a cheaper St_abschrift_zeiger (Falcon Tempo's wish of 2026-12-05):
+# the common cases first, sab_tab read before D3_tex_owns and
+# sab_eins_faerben; the same address in every case.  Release build of
+# 1d1594f+ (1.07 en).  STE and Falcon with PROGRAMS=ST.
+# passed (user, 2026-12-05, STE and Falcon): T176	st	build/t176/ENGINEST.TOS	ENGINEST.TOS
+
+# T177: St_speicher_abgeben gives back the running map's colour copies as
+# its last step (the imps' fight on a 2 MB STE with MUSIC=OFF ran out of
+# memory while 216 KB of copies stood); cc_wachsen and sab_reserve through
+# main's Mem_make_room.  Release build of 2d0e296+ (1.07 en).
+# passed (user, 2026-12-05/06, STE; Falcon except one fight on the 060): T177	st	build/t177/ENGINEST.TOS	ENGINEST.TOS
+
+# T180: a diagnostic build, Falcon only: what Timer B counts with the ST
+# engine at VGA and at RGB (St_timerb_probe, -DTIMERB_PROBE; writes
+# TIMERB.TXT at start, then the game runs as usual).  Started directly.
+# done (user's files 2026-12-06, VGA and RGB): T180	falcon	build/t180/T180TB.TOS	T180TB.TOS
+
+# T182, T183: release round 0.9.7, look-closer rows of ST (user,
+# 2026-12-06, relayed by main: "St bitte beide dinge mit ins testpaket");
+# no file of their own, the round's build.
+# T182: Pm2_direct, a fight with big front monsters at the edges, spells.
+T182	st	-	-
+# T183: Falcon at VGA with VARIANT=ST (St_zfaktor 1), the colours.
+T183	falcon	-	-

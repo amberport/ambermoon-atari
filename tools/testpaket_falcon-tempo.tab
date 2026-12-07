@@ -14,3 +14,16 @@
 
 # T82, T83, T85, T86, T87 done 2026-11-19, T88 and T89 done 2026-11-20
 # (Falcon and STE, docs/05b records).
+
+# T172 passed (user, 2026-12-04): Floor_spread, nothing changed.
+
+# T178: Tex_new_block makes room through main's Mem_make_room (ST's wish of
+# 2026-12-05); tex_reserve gone.  The release ENGINEST of ccec950+ (1.07
+# en), renamed so it does not clash with ST's T177.  STE and Falcon 060.
+# passed (user, 2026-12-05, STE 4 MB): T178	beide	build/t178/T178S.TOS	T178S.TOS
+# T179 done (user, 2026-12-06), its part passed round 1 (main, T200).
+
+# T181: the round's look-closer row, the TT intros (main's wish,
+# 2026-12-06); no file of its own, the round's build (testpaket.py since
+# main ea55a98).
+T181	tt	-	-

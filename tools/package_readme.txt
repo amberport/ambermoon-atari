@@ -1,4 +1,4 @@
-Ambermoon for the Atari Falcon030 and ST/STE
+Ambermoon for the Atari Falcon030, TT030 and ST/STE
 @BUILD@
 Programs for: @GAME@
 
@@ -14,6 +14,9 @@ PC puts them into place.
 WHAT YOU NEED
 
 - An Atari Falcon030, or an ST/STE with 4 MB, and a hard disk.
+  New and tried in an emulator only so far: an Atari TT030 runs the game
+  with the Falcon's picture and the YM music; its intros and ending are
+  still silent.
 - A PC with Python 3 (https://www.python.org).
 - The game files, in any of these forms: the zip as downloaded, the disk images
   (ADF, IPF or DMS), or the folder Amberfiles.
@@ -33,14 +36,14 @@ INSTALLING
 
 3. Copy the folder ATARI to the Atari's hard disk.
 
-4. Start ATARI\AMBER.TOS. The one folder serves both the Falcon and the ST.
+4. Start ATARI\AMBER.TOS. The one folder serves the Falcon, the TT and the ST.
    To choose the settings first, start ATARI\AMBERCFG.PRG instead.
 
 
 MUSIC
 
-The Falcon plays the game's own music. The ST plays Big Alec's YM version, which
-is not in this package either. Without it the ST stays silent. Download the file
+The Falcon plays the game's own music. The ST and the TT play Big Alec's YM
+version, which is not in this package either. Without it they stay silent. Download the file
 of the entry "Big Alec: Ambermoon" (ambermon.snd or Ambermoon.sndh) from
 
     https://sndh.atari.org/?ID=5364
@@ -81,8 +84,8 @@ WHOSE WORK THIS IS
 
 These programs are not only my work. They contain Thalion's code, assembled from
 Thalion's source, and parts of Thalion's Amiga programs, including graphics; the
-versions 1.20 and 1.21 also carry Pyrdacor's work on them. I offer them so that
-people who cannot build the port themselves can play it on their Ataris.
+versions 1.20, 1.21 and 1.22 also carry Pyrdacor's work on them. I offer them
+so that people who cannot build the port themselves can play it on their Ataris.
 
 It is unknown who holds the rights to the games published by Thalion Software.
 If you can make a credible claim to these rights and do not want these programs

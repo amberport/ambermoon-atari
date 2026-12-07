@@ -1,6 +1,7 @@
 #!/bin/sh
-# The one build: the Falcon (tools/build_falcon.sh) and the ST
-# (tools/build_st.sh) into the shared folder ATARI/ (tools/build_common.sh).
+# The one build: the Falcon (tools/build_falcon.sh), the ST
+# (tools/build_st.sh) and the TT (tools/build_tt.sh) into the shared folder
+# ATARI/ (tools/build_common.sh).
 #
 #   sh tools/build_all.sh
 #   sh tools/build_all.sh ambermoone.zip                   these game files
@@ -20,4 +21,5 @@ export _AMBER_PREPARED
 step_done
 sh tools/build_falcon.sh
 sh tools/build_st.sh
+sh tools/build_tt.sh
 summary

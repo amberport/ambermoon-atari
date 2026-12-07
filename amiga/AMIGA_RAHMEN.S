@@ -44,9 +44,15 @@
 ; ***************************************************************************
 
 ; ***************************************************************************
-; Falcon_pruefen -- Z gesetzt, wenn der Cookie _MCH einen Falcon meldet.
+; Falcon_pruefen -- Z gesetzt, wenn der Cookie _MCH einen Falcon meldet
+; (the TT build: a TT, AMIGA_TT.S).
 ; Nebenbei: Cpu_ab_68010 aus _CPU (Supervisor braucht es).
 ; ***************************************************************************
+	IFD	ZIEL_TT
+MCH_ZIEL	equ	2		; $0002xxxx = TT
+	ELSE
+MCH_ZIEL	equ	3		; $0003xxxx = Falcon
+	ENDC
 Falcon_pruefen:
 	move.l	#'_CPU',d0
 	bsr.b	Cookie_suchen
@@ -57,7 +63,7 @@ Falcon_pruefen:
 	bsr.b	Cookie_suchen
 	bne.b	.nein
 	swap	d0
-	cmp.w	#3,d0			; $0003xxxx = Falcon
+	cmp.w	#MCH_ZIEL,d0
 	rts
 .nein:	moveq	#1,d0			; Z aus
 	rts
@@ -92,6 +98,20 @@ Cookie_suchen:
 ; gleich viel.
 ; ***************************************************************************
 Amiga_einrichten:
+	IFD	ZIEL_TT
+	bsr	Tt_einrichten		; mode, colours, our pictures (AMIGA_TT.S)
+	bne	.nein
+	move.w	#TT_ZEILEN/2,Anzeige_zeilen	; 240, as on the Falcon at VGA
+	clr.w	Anzeige_erste
+	move.l	#Falcon_speicher+255,d0	; the two Falcon screens: sources now
+	and.l	#-256,d0
+	move.l	d0,Falcon_vorn
+	move.l	d0,Basis_jetzt
+	add.l	#FALCON_SCHIRM+FALCON_LUECKE,d0
+	move.l	d0,Falcon_hinten
+	move.l	d0,Basis_vorher
+	bra	.zeilen_fest
+	ELSE
 	move.w	#-1,-(sp)
 	move.w	#VsetMode,-(sp)
 	trap	#14
@@ -169,6 +189,7 @@ Amiga_einrichten:
 	bsr	Videl_256
 	bne.b	.zeilen_fest
 	move.w	#FALCON_HOEHE,Anzeige_zeilen
+	ENDC				; ZIEL_TT
 .zeilen_fest:
 	IFD	ANZEIGE_MITTIG
 	move.w	#FALCON_HOEHE,d0
@@ -281,6 +302,10 @@ Amiga_abraeumen:
 .modus:	tst.b	Ab_modus
 	beq	.aus
 	sf	Ab_modus
+	IFD	ZIEL_TT
+	bsr	Tt_abraeumen
+	bra.b	.farben
+	ENDC
 
 	move.w	#-1,-(sp)
 	move.l	Alter_schirm,-(sp)
@@ -588,7 +613,12 @@ Anzeige_vbl:
 	bsr	Zeiger_zeichnen
 	bsr	Farben_rechnen		; written at the next VBL (Farben_schreiben)
 	STRAHL_NACH St_vbl,St_vbl_schirm,#0,Anzeige_zeilen
+	IFD	ZIEL_TT
+	move.l	Basis_jetzt,d0
+	bra	Tt_vbl			; the picture into the TT's (AMIGA_TT.S)
+	ELSE
 	rts
+	ENDC
 
 ; ***************************************************************************
 ; Liste_lesen -- Thalions Copperliste ($2452) und die Anzeigeregister nach
@@ -875,6 +905,10 @@ Roll_strahl:
 ; VFC at the VBL).  Odd values (VFT 0, VFC beyond VFT): -32768, every band
 ; may go, as in T60.  Changes only d0.
 Strahl_vorlauf:
+	IFD	ZIEL_TT
+	move.w	#-32768,d0		; the TT shows a copy: every band may go
+	rts
+	ENDC
 	move.l	d1,-(sp)
 	move.w	V_VFC,d0
 	move.w	V_VFT,d1
@@ -895,6 +929,10 @@ Strahl_vorlauf:
 ; -1 if it reads elsewhere.  H and M of the counter are read twice; if one
 ; changed meanwhile, once more.  Changes only d0.
 Strahl_zeile:
+	IFD	ZIEL_TT
+	moveq	#-1,d0			; the shifter reads the TT's pictures
+	rts
+	ENDC
 	move.l	d1,-(sp)
 .n:	moveq	#0,d0
 	move.b	V_ZAEHL_H,d0
@@ -932,6 +970,7 @@ Basis_setzen:
 	beq.b	.aus
 	move.l	Basis_jetzt,Basis_vorher
 	move.l	d0,Basis_jetzt
+	IFND	ZIEL_TT			; the TT: Tt_vbl copies it at our VBL
 	move.l	d0,d1
 	swap	d1
 	move.b	d1,V_BASIS_H
@@ -940,6 +979,7 @@ Basis_setzen:
 	move.b	d1,V_BASIS_M
 	move.b	d0,V_BASIS_L
 	st	Basis_wartet
+	ENDC
 	IFD	STRAHL
 	st	Tk_umgeschaltet
 	ENDC
@@ -1363,6 +1403,7 @@ Zeilen_loeschen:
 ;   All registers are preserved.
 BLIT_STUECK	equ	512
 
+	IFND	ZIEL_TT			; the TT's: AMIGA_TT.S
 Blit_starten:
 	IFD	BLIT_TEILEN
 	move.b	#BL_BUSY,BL_STEUER
@@ -1390,6 +1431,116 @@ Blit_starten:
 	movem.l	(sp)+,d0-d2
 	ENDC
 	rts
+	ELSE				; ZIEL_TT
+
+; Tt_zeiger_merken -- the lines of the pointer drawn last (Zg_adresse,
+; Zg_zeilen), before Zeiger_weg clears them and after Zeiger_zeichnen.
+;   All registers are preserved.
+Tt_zeiger_merken:
+	movem.l	d0-d1,-(sp)
+	move.w	Zg_zeilen,d1
+	beq.b	.aus
+	mulu.w	#FALCON_ZEILE,d1
+	move.l	Zg_adresse,d0
+	add.l	d0,d1
+	bsr	Tt_merken
+.aus:	movem.l	(sp)+,d0-d1
+	rts
+
+; ***************************************************************************
+; Blit_starten -- the blit the register block Tt_blitter describes, with the
+; CPU, as the Atari blitter does it: per line BL_XCOUNT words, after each
+; word the X increments, after the last word of a line the Y increments.
+; The layer uses: all masks $FFFF, no skew, HOP 2 with OP 3 (copy), OP 0
+; (all 0) or OP 15 (all 1).  Anything else is not done and counted in
+; Tt_blit_fremd.  Afterwards BL_SRC and BL_DST stand behind the blit, and
+; the memory written is marked (Tt_merken).
+;   All registers are preserved.
+; ***************************************************************************
+Blit_starten:
+	movem.l	d0-d7/a0-a3,-(sp)
+	move.l	BL_SRC,a0
+	move.l	BL_DST,a1
+	move.w	BL_SRC_XINC,a2		; sign-extended
+	move.w	BL_SRC_YINC,a3
+	move.w	BL_DST_XINC,d4
+	ext.l	d4
+	move.w	BL_DST_YINC,d5
+	ext.l	d5
+	move.w	BL_XCOUNT,d6
+	beq	.fremd
+	move.w	BL_YCOUNT,d7
+	beq	.fremd
+	move.l	a1,-(sp)		; for the mark
+	moveq	#15,d3
+	and.b	BL_HOPOP+1,d3		; OP
+	beq.b	.null
+	cmp.b	#15,d3
+	beq.b	.eins
+	cmp.b	#3,d3
+	bne	.fremd_sp
+	cmp.b	#2,BL_HOPOP		; HOP: the source as it is
+	bne	.fremd_sp
+.zk:	move.w	d6,d2			; copy
+	subq.w	#1,d2
+	bra.b	.xkn
+.xk:	move.w	(a0),(a1)
+	add.l	a2,a0
+	add.l	d4,a1
+.xkn:	dbf	d2,.xk
+	move.w	(a0),(a1)		; the last word of the line
+	add.l	a3,a0
+	add.l	d5,a1
+	subq.w	#1,d7
+	bne.b	.zk
+	bra.b	.fertig
+.eins:	moveq	#-1,d3
+	bra.b	.setzen
+.null:	moveq	#0,d3
+	cmp.l	#2,d4			; one run of words: as longs
+	bne.b	.setzen
+	cmp.l	#2,d5
+	bne.b	.setzen
+	mulu.w	d6,d7			; words in all
+	lsr.l	#1,d7
+	bcc.b	.lang
+	clr.w	(a1)+
+.lang:	subq.l	#1,d7
+	bmi.b	.fertig
+.l:	clr.l	(a1)+
+	subq.l	#1,d7
+	bpl.b	.l
+	bra.b	.fertig
+.setzen:
+.zs:	move.w	d6,d2
+	subq.w	#1,d2
+	bra.b	.xsn
+.xs:	move.w	d3,(a1)
+	add.l	d4,a1
+.xsn:	dbf	d2,.xs
+	move.w	d3,(a1)
+	add.l	d5,a1
+	subq.w	#1,d7
+	bne.b	.zs
+.fertig:
+	move.l	a0,BL_SRC
+	move.l	a1,BL_DST
+	clr.w	BL_YCOUNT
+	move.l	(sp)+,d0		; D's first word
+	move.l	a1,d1			; behind the last one
+	cmp.l	d0,d1
+	bhs.b	.m
+	exg	d0,d1			; ran backwards
+.m:	addq.l	#2,d1
+	bsr	Tt_merken
+	movem.l	(sp)+,d0-d7/a0-a3
+	rts
+.fremd_sp:
+	addq.l	#4,sp
+.fremd:	addq.l	#1,Tt_blit_fremd
+	movem.l	(sp)+,d0-d7/a0-a3
+	rts
+	ENDC				; ZIEL_TT
 
 ; ***************************************************************************
 ; Der Mauszeiger (I3): Thalions VBL ($2522) schreibt im Menue die Lage in die
@@ -1409,6 +1560,9 @@ Blit_starten:
 Zeiger_weg:
 	move.w	Zg_zeilen,d7
 	beq.b	.aus
+	IFD	ZIEL_TT
+	bsr	Tt_zeiger_merken
+	ENDC
 	clr.w	Zg_zeilen
 	move.l	Zg_adresse,a1
 	lea	Zg_hinter,a0
@@ -1561,6 +1715,9 @@ Zeiger_zeichnen:
 	move.l	(sp)+,a1
 	lea	FALCON_ZEILE(a1),a1
 	dbf	d7,.zeile
+	IFD	ZIEL_TT
+	bra	Tt_zeiger_merken
+	ENDC
 .aus:	rts
 
 ; ***************************************************************************
@@ -1613,16 +1770,26 @@ Farben_schreiben:
 	ENDC
 	lea	Farben_neu,a0
 	lea	Farben_alt,a1
+	IFD	ZIEL_TT
+	lea	TT_PAL,a2		; words $0RGB
+	ELSE
 	lea	VIDEL_PAL,a2
+	ENDC
 	moveq	#0,d4			; entries written
 	moveq	#64-1,d3
 .v:	move.l	(a0)+,d0
 	cmp.l	(a1)+,d0
 	beq.b	.g
 	move.l	d0,-4(a1)
+	IFD	ZIEL_TT
+	move.w	d0,(a2)
+	addq.w	#1,d4
+.g:	addq.l	#2,a2
+	ELSE
 	move.l	d0,(a2)
 	addq.w	#1,d4
 .g:	addq.l	#4,a2
+	ENDC
 	dbf	d3,.v
 	IFD	STRAHL
 	tst.w	d4
@@ -1652,7 +1819,14 @@ Farben_schreiben:
 	rts
 
 ; Amiga_nach_videl -- d0.w = $0RGB -> d1.l = $RRGG00BB; a2 = Vier_nach_acht.
+; The TT: d1.l = $0RGB, the register value.
 Amiga_nach_videl:
+	IFD	ZIEL_TT
+	moveq	#0,d1
+	move.w	d0,d1
+	and.w	#$0FFF,d1
+	rts
+	ENDC
 	move.w	d2,-(sp)
 	moveq	#0,d1
 	move.w	d0,d2
@@ -1671,6 +1845,10 @@ Amiga_nach_videl:
 	move.w	(sp)+,d2
 	rts
 Mess_rahmen_ende:			; AMIGA_MESSEN: Amiga_vbl bis hier = Anzeige
+
+	IFD	ZIEL_TT
+	include	"AMIGA_TT.S"
+	ENDC
 
 	IFD	AMIGA_MESSEN
 MESS_BLIT_VON	equ	K2_trap

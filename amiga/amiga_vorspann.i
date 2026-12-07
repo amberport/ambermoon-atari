@@ -54,20 +54,28 @@ FRCLOCK		equ	$466		; _frclock: TOS wartet darauf (Vsync, Bomben)
 VEK_TRAP0	equ	$80		; Thalion biegt ihn auf sein Hauptprogramm
 VEK_TRAP8	equ	$A0		; K2: BLTSIZE schreiben
 
-BL_SRC_XINC	equ	$FFFF8A20
-BL_SRC_YINC	equ	$FFFF8A22
-BL_SRC		equ	$FFFF8A24
-BL_MASKE1	equ	$FFFF8A28
-BL_MASKE2	equ	$FFFF8A2A
-BL_MASKE3	equ	$FFFF8A2C
-BL_DST_XINC	equ	$FFFF8A2E
-BL_DST_YINC	equ	$FFFF8A30
-BL_DST		equ	$FFFF8A32
-BL_XCOUNT	equ	$FFFF8A36
-BL_YCOUNT	equ	$FFFF8A38
-BL_HOPOP	equ	$FFFF8A3A	; Wort: HOP oben, OP unten
-BL_STEUER	equ	$FFFF8A3C	; Bit 7 BUSY
-BL_SKEW		equ	$FFFF8A3D
+	IFND	ZIEL_TT
+BL_BASIS	equ	$FFFF8A20	; the blitter's registers from here
+	ELSE
+; The TT has no blitter: the registers are a block in the BSS (Tt_blitter,
+; amiga_tt_bss.i), and Blit_starten (AMIGA_TT.S) does the blit with the CPU.
+BL_BASIS	equ	Tt_blitter
+	ENDC
+BL_SRC_XINC	equ	BL_BASIS+$00
+BL_SRC_YINC	equ	BL_BASIS+$02
+BL_SRC		equ	BL_BASIS+$04
+BL_MASKE1	equ	BL_BASIS+$08
+BL_MASKE2	equ	BL_BASIS+$0A
+BL_MASKE3	equ	BL_BASIS+$0C
+BL_DST_XINC	equ	BL_BASIS+$0E
+BL_DST_YINC	equ	BL_BASIS+$10
+BL_DST		equ	BL_BASIS+$12
+BL_XCOUNT	equ	BL_BASIS+$16
+BL_YCOUNT	equ	BL_BASIS+$18
+BL_HOPOP	equ	BL_BASIS+$1A	; Wort: HOP oben, OP unten
+BL_STEUER	equ	BL_BASIS+$1C	; Bit 7 BUSY
+BL_SKEW		equ	BL_BASIS+$1D
+BL_GROESSE_REG	equ	$1E		; bytes of the block
 BL_BUSY		equ	$80		; starten (ohne HOG: Bus geteilt)
 BL_HOG		equ	$40		; der Blitter haelt den Bus bis zum Ende
 ; HOP (oben) und OP (unten) zusammen: Kopie aus der Quelle; alles 0 oder 1
@@ -75,6 +83,8 @@ BL_HOG		equ	$40		; der Blitter haelt den Bus bis zum Ende
 HOPOP_KOPIE	equ	$0203
 HOPOP_NULL	equ	$0000
 HOPOP_EINS	equ	$000F
+
+	include	"amiga_tt.i"		; the TT (-DZIEL_TT=1, AMIGA_TT.S)
 
 ; ---------------------------------------------------------------------------
 ; Amiga-Register als Versatz im Schattenblock Amiga_register (K1)

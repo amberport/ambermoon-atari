@@ -61,14 +61,33 @@ VBL_counter + 1
 Basis_setzen      video base of the shown screen, with screen shaking
 Maus_vbl          Button_state and one mouse event, as AM2_CPU does
 Zeiger_vbl        the pointer follows the mouse in the shown screen
+Drogen_farben     the colours of Thalion's Drugged_FX
+Tick50_due        a step of Thalion's 50 Hz clock? if not, on to Musik_vbl
 Thalion's VblQ_handler   timers, Time_2D …
                   then Timer capped at TIMER_CAP ($1000), chapter 13, D11
 Musik_vbl         sound buffer and the player's tick
 ```
 
+**Thalion's clock is 50 Hz.** Thalion counts VBLs and means 1/50 s:
+the VblQ (`Time_2D`, `Time_combat`, `Realtime`, `Time_AutoIcon`) and
+`Delay`. The Amiga runs at PAL, the ST build sets 50 Hz and the Falcon at
+RGB sets PAL; the Falcon at VGA and the TT have only 60 Hz, where walking,
+the combat animations and the game clock would run a fifth too fast. So
+`Tick50_due` (`LIBRARY.S`) measures the frame rate once, 64 VBLs from the
+16th on, on TOS's 200 Hz counter `_hz_200` (four steps a tick; a VBL that
+came six or more steps late, with the interrupts held while loading, does
+not count). Below 3.67 steps a VBL, between 50 and 60 Hz, the clock is
+paced: the VblQ runs only when another 1/50 s has passed, and at 60 Hz
+every sixth VBL brings no tick. Until the result, and at 50 Hz always,
+every VBL is a tick. Thalion's code still sees one VBL per tick.
+`My_vsync` (`FADE_SUP.S`), which Thalion's `Delay` calls once a count,
+waits one more VBL after a VBL without a tick, so `Delay` counts 1/50 s
+too. `Tick50` counts the ticks; the combat pace reads it (chapter 13, D15).
+`-DPACE_THALION` turns the clock off (chapter 9).
+
 The cap is deviation D11, against a bug of the original: Thalion's
 `Make_2D_move` compares the long `Timer` as a word, and after 32768
-frames of standing still on a 2D map (9 to 11 minutes) it took no step
+ticks of standing still on a 2D map (about 11 minutes) it took no step
 any more, on the Amiga too. Below $1000 nothing changes; 3D clears and
 clips `Timer` itself.
 
@@ -111,7 +130,11 @@ names (`Mouse_int`); the keyboard is read in `Read_key`
   carries a line of one character (`0`, `1`, `-`); then `MAIN.S` sets
   `Start_page_quiet`, and the engine writes `START.TXT`, with the address
   of this load, and shows nothing. Started alone (an empty line), the
-  engine shows the page as before.
+  engine shows the page as before. Started from `AMBERCFG.PRG` (the
+  loader's own line `C`), the loader leaves out the start with `P`: the
+  settings window has shown the machine, the build and the settings
+  already. `START.TXT` is still written when the engine starts for the
+  game.
 - **After a crash:** the PC of the crash comes from the debugger or a
   savestate. PC minus the address in "Program at $…" (start page or
   `START.TXT`) is the offset in the symbol map (chapter 9).
@@ -123,16 +146,48 @@ Amiga loader `Ambermoon` it starts the programs in turn. It looks for
 each in `AMBFILES\` first, then next to itself; a missing program is
 skipped quietly, any other load error is reported.
 
-**One loader for both machines.** At the start it reads
+**One loader for every machine.** At the start it reads
 the cookie `_MCH`: high word 3 is a Falcon, which starts `FANTASY.TOS`,
-`INTRO.TOS`, `ENGINE.TOS`, `EXTRO.TOS`. Anything else, or no cookie jar
+`INTRO.TOS`, `ENGINE.TOS`, `EXTRO.TOS`. High word 2 is a TT, which
+starts `FANTSYTT.TOS`, `INTROTT.TOS`, `ENGINETT.TOS`, `EXTROTT.TOS`.
+Anything else, or no cookie jar
 at all (an old ST TOS), is an ST, which starts `FANTSYST.TOS`,
 `INTROST.TOS`, `ENGINEST.TOS`, `EXTROST.TOS`. A program that is
 missing is skipped.
 
-The order: the engine with `P` (its start page alone), the fantasy
-intro, the intro with its start menu, the engine with the choice, and
-the extro if the game was completed.
+**The game variant `VARIANT`.** On the Falcon and the TT the loader
+reads `AMBER.INF` (`shared/SETTINGS.S`; `AMBFILES\` first, then beside
+itself). With `VARIANT=ST` it starts the ST's row instead of the
+machine's own; the ST programs take a Falcon or a TT for an STE and play
+the YM music, whatever `MUSIC` says. The ST intros refuse a monochrome
+monitor: on the Falcon they ask `VgetMonitor` (XBIOS 89) and refuse only
+the SM124, because `Getrez` gives 2 in the Falcon's 640×200 colour mode
+too; the ST, the STE and the TT keep `Getrez`. On the Falcon they also
+keep the desktop's mode word (`VsetMode`) and both colour sets and give
+them back at the end with `Setscreen` mode 3, since `Getrez` knows only
+the ST's modes. `OWN`, no line or no file: the
+machine's own row. The ST reads nothing here. The colour handling stays
+the machine's.
+
+The order: the engine with `P` (its start page alone, left out when the
+loader's own line is `C`), the fantasy intro, the intro with its start
+menu, the engine with the choice, and the extro if the game was
+completed.
+
+**Black between the programs.** At the start the loader saves the
+desktop colours, sets colour 0 black and every other colour white, so
+text (the start page, a load error, the extro question) stays readable,
+and clears the screen; it clears it again after the start page. Every
+program saves the colours it finds before it switches the screen and
+puts them back at its end, so each finds black and leaves black. At its
+end the loader puts the desktop colours back. On the Falcon these are
+the Videl colours of the desktop mode (as many as the mode has) and the
+sixteen ST colours; a true-colour desktop has no palette and stays as it
+is. On the Falcon the loader also sets the desktop's Videl mode back
+after every program (`Modus_zurueck`, `Setscreen` with the saved mode,
+which resets TOS's screen variables too): a program may leave the Videl
+in an ST-compatible mode, and the next one would take that mode for the
+desktop's.
 
 The programs talk through
 the command line (length byte 1, one ASCII character, terminating zero) and
@@ -140,6 +195,7 @@ their return value:
 
 | Program | Command line | Returns |
 |---|---|---|
+| `AMBER.TOS` | `'C'` or `'c'` (from `AMBERCFG.PRG`) = no start page; anything else or empty = with the start page | – |
 | `FANTASY.TOS` | – | – |
 | `INTRO.TOS` | `'1'` = a save game exists (from `SAVES`) | menu choice 0 continue, 1 new quest, 3 quit |
 | `ENGINE.TOS` | `'P'` start page only; `'0'` continue, `'1'` new quest, `'-'` start menu of the library (no intro, a load error or an unknown choice); empty = started alone, start page and start menu | `Return_value`; −5000…−5002 = game completed |
@@ -150,8 +206,9 @@ Each program also runs alone.
 **`AMBERCFG.PRG`** lies beside `AMBER.TOS`: a GEM program that shows the
 settings of `AMBFILES\AMBER.INF` for the machine it runs on, writes the
 file if anything changed, and starts `AMBER.TOS` from its own folder
-through `Pexec` (chapter 11). It is not part of the chain: the loader
-never starts it, and it hands nothing over but the file.
+through `Pexec` with the line `C`, so the loader leaves out the start
+page (chapter 11). It is not part of the chain: the loader never starts
+it, and it hands nothing over but the file and that line.
 
 ## The other entry points
 

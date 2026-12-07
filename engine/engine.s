@@ -138,11 +138,17 @@
 ; ask.  The Falcon part of the drawing library (colour banks, eight
 ; planes, the tile cache) comes right behind LIBRARY.S: the two reach each
 ; other with bsr.  The ST part, ST_LIB.S, is further down.
+; With -DZIEL_TT=1 (tools/build_tt.sh) the TT: the Falcon's drawing library
+; with its colour banks, the screen and the palette from TT.S.
 	IFD	ZIEL_ST
 	INCLUDE	"src/HULL/ST.S"		; ST_LIB.S steht weiter hinten
 	ELSE
 	INCLUDE	"src/HULL/FALCON_LIB.S"
+	IFD	ZIEL_TT
+	INCLUDE	"src/HULL/TT.S"
+	ELSE
 	INCLUDE	"src/HULL/FALCON.S"
+	ENDC
 	ENDC
 	INCLUDE	"src/HULL/FADE_SUP.S"
 ; Die Rasterliste als Timer-B-Interrupt -- unser Copper.  Damit bedeuten

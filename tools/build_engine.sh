@@ -8,7 +8,7 @@
 # absolute; without OBJECT_DIR the objects land in engine/.  Assembler
 # switches come from VASM_EXTRA (e.g. -DZEIGERTAKT=1), the processor from
 # VASM_CPU, default 68030; the ST build (tools/build_st.sh) sets 68000 and
-# -DZIEL_ST=1.
+# -DZIEL_ST=1, the TT build (tools/build_tt.sh) -DZIEL_TT=1.
 #
 # **The one place.**  tools/build_falcon.sh and tools/build_st.sh both call
 # this script.  Once the call stood in two places, and the check path ran
@@ -106,18 +106,16 @@ echo "  cross-check opt t-: only ACTIONS.S:128 (btst d0,#Stationary_mask)"
 # the mapping vlink reports "Section was not recognized by target linker
 # script" and puts everything into one pot.
 #
-# -tos-flags 6, Falcon only (CT60, 2026-11-10): bit 1 loads text, data and
-# BSS into TT-RAM, bit 2 lets Malloc give TT-RAM, where there is TT-RAM (a
-# CT60's Alt-RAM); without it TOS ignores both.  What the chips read must
-# not be there: the screens (Bildpuffer_anlegen, Mxalloc mode 0) and
-# Allocate_CHIP are not, nor is the mixer's DMA ring (MISCHER.S, Mxalloc
-# mode 0).  The cloud session's CT60 test (PRGFLAGS=6, 2026-11-09) made 3D
-# visibly smoother.  The ST has no TT-RAM: flags 0.
-case " $VASM_EXTRA " in
-	*" -DZIEL_ST"*) TOSFLAGS=0 ;;
-	*) TOSFLAGS=6 ;;
-esac
-vlink -b ataritos -s -tos-flags $TOSFLAGS \
+# -tos-flags 6, every engine (Falcon since 2026-11-10, ST since T174,
+# 2026-12-04): bit 1 loads text, data and BSS into TT-RAM, bit 2 lets
+# Malloc give TT-RAM, where there is TT-RAM (a TT's, a CT60's Alt-RAM); a
+# machine without TT-RAM (ST, STE, Mega STE) ignores both.  What the chips
+# read must not be there: the screens (Bildpuffer_anlegen, Mxalloc mode 0)
+# and Allocate_CHIP are not, nor is the mixer's DMA ring (MISCHER.S,
+# Mxalloc mode 0).  The ST build's blitter only fills boxes on the screen
+# (St_blit_box, no source), the YM has no DMA.  The cloud session's CT60
+# test (PRGFLAGS=6, 2026-11-09) made 3D visibly smoother.
+vlink -b ataritos -s -tos-flags 6 \
 	-N Program .text -N Fast_DATA .data -N Fast_BSS .bss \
 	-N Longword_BSS .bss -N Chip_BSS .bss \
 	-o "$ZIEL" "$OBJ/engine.o" "$OBJ/spiel.o"

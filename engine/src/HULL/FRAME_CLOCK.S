@@ -100,6 +100,12 @@
 ; of stamps costs (the clock's own share, in hundredths of a step; a section
 ; called n times a frame carries about n pairs).
 ;
+; The TT (main's wish, 2026-12-03): Anzeige_setzen begins with a call of
+; Tt_new_front there (SHOW_NEW_FRONT, vorspann.i), which doubles the new
+; screen's lines into the shown picture.  That copy is work, so on the TT
+; Tt_new_front is section 28 (in the light build too), and the VBL's raster
+; part, empty on the TT, is not stamped.
+;
 ; The light build FC_LIGHT (suggestion of main, 2026-11-19): only the frame
 ; (1), the waiting (2, 27) and the VBL (21) are stamped, a few pairs a frame,
 ; so its frame times are those of play; the full build gives the sections.
@@ -177,6 +183,9 @@ fc_tramp_\1:
 	FC_WRAP	25
 	FC_WRAP	26
 	FC_WRAP	27
+	IFD	ZIEL_TT
+	FC_WRAP	28		; the TT: the doubling copy (Tt_new_front)
+	ENDC
 	FC_WRAP	29
 	FC_WRAP	30
 
@@ -195,7 +204,16 @@ fc_table:
 	dc.l	Switch_screens
 	dc.w	1,10,$48E7,4,$4BF9	; movem.l, lea abs.l,a5
 	dc.l	Anzeige_setzen
+	IFD	ZIEL_TT
+	dc.w	2,$8002,$3F00,2,$6100	; move.w d0,-(sp); bsr.w Tt_new_front (SHOW_NEW_FRONT,
+				; a jsr vasm shortens)
+	; the TT: the doubling copy into the shown picture is work, not waiting
+	; (28; RASTER.S does not stamp its raster part there, which is empty)
+	dc.l	Tt_new_front
+	dc.w	28,6,$4AB9,0,0		; tst.l abs.l; then beq.b, back behind the copy
+	ELSE
 	dc.w	2,8,$3F00,2,$3039	; move.w d0,-(sp); move.w abs.l,d0
+	ENDC
 	IFND	FC_LIGHT		; the light build: only 1, 2, 21, 27 (below)
 	dc.l	M3_DisUpd
 	dc.w	3,10,$48E7,4,$42B9	; movem.l; clr.l abs.l
@@ -256,7 +274,11 @@ fc_wraps:
 	dc.l	fc_wrap_13,fc_wrap_14,fc_wrap_15,fc_wrap_16
 	dc.l	0,0,0,0,0		; 17-21 stamp themselves
 	dc.l	fc_wrap_22,fc_wrap_23,fc_wrap_24,fc_wrap_25,fc_wrap_26,fc_wrap_27
+	IFD	ZIEL_TT
+	dc.l	fc_wrap_28,fc_wrap_29,fc_wrap_30,0	; 31 stamps itself
+	ELSE
 	dc.l	0,fc_wrap_29,fc_wrap_30,0	; 28 and 31 stamp themselves
+	ENDC
 fc_tramps:
 	dc.l	0,fc_tramp_1,fc_tramp_2,fc_tramp_3,fc_tramp_4,fc_tramp_5
 	dc.l	fc_tramp_6,fc_tramp_7,fc_tramp_8,fc_tramp_9,fc_tramp_10
@@ -265,7 +287,11 @@ fc_tramps:
 	dc.l	0,0,0,0,0
 	dc.l	fc_tramp_22,fc_tramp_23,fc_tramp_24,fc_tramp_25,fc_tramp_26
 	dc.l	fc_tramp_27
+	IFD	ZIEL_TT
+	dc.l	fc_tramp_28,fc_tramp_29,fc_tramp_30,0
+	ELSE
 	dc.l	0,fc_tramp_29,fc_tramp_30,0
+	ENDC
 fc_pads:			; the landing places of bra.w entries (RASTER.S)
 	dcb.l	23,0
 	dc.l	fc_pad_23,fc_pad_24
@@ -412,7 +438,13 @@ cb_p:	bsr	fc_in
 
 ; ---------------------------------------------------------------------------
 ; fc_clock -- d0 = time in Timer C steps (26 us).  Reads _hz_200 before and
-;   after the counter until both are equal.  Changes d0, d1.
+;   after the counter until both are equal.  The counter is reloaded the
+;   moment it runs out, _hz_200 counts only when the interrupt is served,
+;   a little later: read in between, the time went back by one tick (191
+;   steps; 2026-12-03, Hatari TT: 148 times in 2000 frames, and in a section
+;   of little time a sum below zero; Timer C's pending bit was not yet set
+;   either).  So the clock never goes back: a time below the last is that
+;   tick, due and not yet counted.  Changes d0, d1.
 ; ---------------------------------------------------------------------------
 fc_clock:
 	move.l	HZ_200.w,d1
@@ -426,6 +458,10 @@ fc_clock:
 	add.l	d1,d0
 	add.l	d1,d1
 	add.l	d1,d0
+	cmp.l	fc_clast,d0
+	bhs.s	fcc_x
+	add.l	#FC_STEPS,d0		; the tick that is due
+fcc_x:	move.l	d0,fc_clast
 	rts
 
 ; ---------------------------------------------------------------------------
@@ -436,6 +472,16 @@ fc_account:
 	move.l	d0,d1
 	sub.l	fc_last,d1
 	move.l	d0,fc_last
+	tst.l	d1			; the clock went back (fc_clock): count it
+	bpl.s	fca_bk9
+	addq.w	#1,fc_backs
+	move.w	fc_cur,fc_backsec
+	neg.l	d1
+	cmp.l	fc_backmax,d1
+	bls.s	fca_bk
+	move.l	d1,fc_backmax
+fca_bk:	neg.l	d1
+fca_bk9:
 	tst.b	fc_full
 	bne.s	fca_x
 	move.w	fc_cur,d0
@@ -711,6 +757,17 @@ Clock_write:
 	bsr	fc_copy
 	move.l	fc_paircost,d0
 	moveq	#5,d1
+	bsr	fc_num
+	lea	fc_t_back,a0		; should be 0 (fc_clock)
+	bsr	fc_copy
+	moveq	#0,d0
+	move.w	fc_backs,d0
+	moveq	#5,d1
+	bsr	fc_num
+	lea	fc_t_back2,a0
+	bsr	fc_copy
+	move.l	fc_backmax,d0
+	moveq	#4,d1
 	bsr	fc_num
 	lea	fc_t_cols,a0
 	bsr	fc_copy
@@ -1068,6 +1125,8 @@ fc_t_seq:	dc.b	'  first',0
 fc_t_work:	dc.b	'      work a frame, 0.1 VBL (time minus waiting and the stamps): max',0
 fc_t_vbl:	dc.b	13,10,'Steps a VBL (8 VBL of _frclock at the bind):',0
 fc_t_pair:	dc.b	'; a pair of stamps, 1/100 steps:',0
+fc_t_back:	dc.b	'; the clock went back',0
+fc_t_back2:	dc.b	' times, at most',0
 fc_t_tex:	dc.b	'Forms of the renderer (D3_TEX.S), the whole run:',0
 fc_t_texn:	dc.b	' made',0,', gone with their block',0,', makings stopped (no memory)',0
 		dc.b	', given back',0,', all dropped',0,', most at once',0
@@ -1090,11 +1149,14 @@ fc_t_cols:	dc.b	13,10
 		dc.b	' draws',13,10
 		dc.b	'the ST''s 2D map without the tile pairs), 27 waiting'
 		dc.b	' (My_vsync), the VBL''s parts: 28 raster (Raster_start or'
-		dc.b	' St_raster_vbl),',13,10
+		dc.b	' St_raster_vbl;',13,10
+		dc.b	'on the TT 28 is the doubling copy instead, Tt_new_front in 2,'
+		dc.b	' work; the copy in the VBL stays in 21),',13,10
 		dc.b	'29 pointer (Zeiger_nachfuehren), 30 Thalion''s VblQ (VblQ_handler),'
 		dc.b	' 31 music (Musik_vbl); then calls a frame of put_dpoly,',13,10
 		dc.b	'draw_zoomshape and of 21-31.  Sections 14-20 are parts of 3, 8, 9,'
-		dc.b	' 10 or 1, 26 of 23-25, 28-31 of 21, taken out of them.',13,10
+		dc.b	' 10 or 1, 26 of 23-25, 28-31 of 21 (TT: 28 of 2), taken out of'
+		dc.b	' them.',13,10
 		dc.b	'2D windows end only on another map.',13,10
 		dc.b	'work = time minus waiting (2, 27); net = work minus the clock''s own'
 		dc.b	' stamps (all calls times a pair); the sections still carry them.',13,10
@@ -1139,6 +1201,10 @@ fc_px:		ds.l	1
 fc_py:		ds.l	1
 fc_pf:		ds.l	1		; the frame before: Map_Xcoord, Map_Ycoord
 fc_fstart:	ds.l	1		; the frame's start, steps
+fc_clast:	ds.l	1		; the last time fc_clock read
+fc_backs:	ds.w	1		; times the clock went back
+fc_backsec:	ds.w	1		; the section of the last
+fc_backmax:	ds.l	1		; the most steps back
 fc_fwait:	ds.l	1		; the frame's waiting so far, steps
 fc_paircost:	ds.l	1		; FC_PAIRS stamp pairs, steps
 fc_vblsteps:	ds.w	1		; steps a VBL: at the bind, then of the window before

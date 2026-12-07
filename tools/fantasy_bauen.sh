@@ -1,6 +1,7 @@
 #!/bin/sh
 # Build the fantasy intro for the Falcon: build/FANTASY.TOS; with TESTBUILDS=1
 # also the test builds FEEMESS.TOS and FEECHECK.TOS (docs/11-Intro-Extro.md).
+# With the argument "tt" only the TT's build/FANTSYTT.TOS.
 #
 #   1. fantasy_auszug.py         Fantasy_intro unpacked, names and constants
 #                                checked against Thalion's FAIRY.S,
@@ -41,6 +42,12 @@ bauen() {
 	python3 tools/fairy_umbiegen.py build/$1.TOS build/$1.map
 }
 
+# "tt": only the TT's FANTSYTT.TOS (-DZIEL_TT=1, amiga/AMIGA_TT.S;
+# tools/tt_intros.sh)
+if [ "$1" = tt ]; then
+	bauen FANTSYTT "-DZIEL_TT=1"
+	exit 0
+fi
 bauen FANTASY ""
 # Test builds: FEEMESS counts the frames done just in time or late
 # (FEE_MESSEN); FEECHECK runs Thalion's make_funkel2 and make_magic against

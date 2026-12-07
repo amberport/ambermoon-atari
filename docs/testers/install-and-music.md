@@ -22,8 +22,50 @@ python3 install.py GAME_FILES
 the disk images (ADF, DMS, IPF). For the YM music put `ambermon.snd`
 (`big_alec/ambermon.snd` from the SNDH archive) beside `install.py`, or name
 it with `--ym ambermon.snd`. The tool writes `MUSIK_YM.BIN`; the game reads
-only that file, never the `.snd`. Then copy `ATARI/` to the Atari and start
-`AMBER.TOS`, or `AMBERCFG.PRG` to choose the settings first.
+only that file, never the `.snd`.
+
+The tool checks everything first and copies afterwards. It reports one
+line per step, then what you now have on each machine. A fresh install
+with `ambermon.snd` beside it:
+
+```
+  ok       Programs     Falcon, TT, ST
+  ok       Game files   ambermoone.zip
+  ok       Version      matches the programs
+  ok       YM music     from ./ambermon.snd
+  new      Save games   Thalion's start: the game begins in the character editor
+  ok       Copy         111 files
+What you have now
+  Falcon      game and intros, Thalion's music (DSP)
+  TT          game, YM music; intros silent for now
+  ST          game and intros, YM music
+  Save games  Thalion's start (character editor)
+  Settings    AMBER.INF new (defaults)
+Next: copy the folder ATARI to the Atari and start AMBER.TOS.
+```
+
+The word in front says what happened:
+
+| Word | Meaning |
+|---|---|
+| `ok` | found, checked or copied |
+| `missing` | not found; the game runs without it. For the YM music the line lists the folders searched: TT and ST then stay silent |
+| `kept` | already there and left as it was (e.g. `MUSIK_YM.BIN` from an earlier run) |
+| `new` | not there before: Thalion's start, a new party in the character editor |
+| `taken` | from the old installation (`--saves`, below) |
+| `backup` | save games about to be replaced, copied to `saves-DATE-TIME` first |
+| `FAIL` | this step failed, with the reason; nothing has changed |
+
+On a terminal the word is coloured (`ok` green, `missing`, `kept` and
+`backup` yellow, `FAIL` red); with `NO_COLOR` set, or written to a file,
+it is plain text.
+
+"What you have now" follows `AMBER.INF`: with `VARIANT=ST` the Falcon and
+TT lines name the ST's game and intros with the YM music, and on the
+Falcon `MUSIC=OFF`, `CPU` or `YM` show there.
+
+Then copy `ATARI/` to the Atari and start `AMBER.TOS`, or `AMBERCFG.PRG`
+to choose the settings first.
 
 ## Updating
 
@@ -40,7 +82,8 @@ python3 install.py GAME_FILES --saves OLD_ATARI
 - Before it replaces save games, it copies them to `saves-DATE-TIME` beside
   `ATARI/`.
 - `MUSIK_YM.INF` is not taken: the new one stays. If the old one differs,
-  the tool says so; copy a table you changed yourself by hand.
+  the tool says so in a `kept` line; copy a table you changed yourself by
+  hand.
 
 By hand: copy `SAVES` and the folders `SAVE.00` to `SAVE.10` from the old
 `AMBFILES` to the new one. Copying a new release over an old folder skips
@@ -63,7 +106,7 @@ reported once, so start it only after the crash you mean.
 
 ## `MUSIK_YM.INF`: which YM piece plays where
 
-The YM plays on the ST and STE, and on the Falcon with `MUSIC=YM` in
+The YM plays on the ST, the STE and the TT, and on the Falcon with `MUSIC=YM` in
 `AMBER.INF`.
 
 Thalion's game has 32 pieces. Big Alec's YM version has 14 of them; in

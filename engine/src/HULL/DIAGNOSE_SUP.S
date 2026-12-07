@@ -186,20 +186,31 @@ lfs_nummer:
 ;
 ; Das Original schreibt 65536 Werte hintereinander nach COLOR00 und laesst
 ; den Rand aufflackern: ein Messwerkzeug, das zeigt, wie lange die
-; Tastenabfrage braucht.  Hier dasselbe mit Farbe 0 der Videl-Palette.  Auf
-; dem Amiga setzt der Copper im naechsten Bild die Farbe zurueck; bei uns
-; tut das niemand, also wird sie danach wiederhergestellt.  Alle Register
-; bleiben.
+; Tastenabfrage braucht.  Here the same with colour 0 of the machine's
+; palette (COLOUR0_REG in vorspann.i: a Videl long on the Falcon, a word on
+; the ST and the TT).  On the Amiga the copper sets the colour back in the
+; next frame; with us nobody does, so it is restored afterwards.  All
+; registers stay.
 ; ***************************************************************************
 Farbe0_flackern:
 	movem.l	d0-d1/d7,-(sp)
-	move.l	VIDEL_PAL,d1		; Farbe 0 retten
+	IFNE	COLOUR0_LONG		; Videl: one long per colour
+	move.l	COLOUR0_REG,d1		; Farbe 0 retten
 	moveq	#0,d0
 	move.w	#-1,d7
-f0f_l:	move.l	d0,VIDEL_PAL
+f0f_l:	move.l	d0,COLOUR0_REG
 	add.l	#$04080004,d0		; Rot, Gruen, Blau laufen verschieden
 	dbf	d7,f0f_l
-	move.l	d1,VIDEL_PAL
+	move.l	d1,COLOUR0_REG
+	ELSE				; ST and TT: one word per colour
+	move.w	COLOUR0_REG,d1		; save colour 0
+	moveq	#0,d0
+	move.w	#-1,d7
+f0f_l:	move.w	d0,COLOUR0_REG
+	add.w	#$0123,d0		; red, green and blue run differently
+	dbf	d7,f0f_l
+	move.w	d1,COLOUR0_REG
+	ENDC
 	movem.l	(sp)+,d0-d1/d7
 	rts
 

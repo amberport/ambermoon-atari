@@ -28,6 +28,10 @@ Malloc		equ	$48
 Mfree		equ	$49
 Mshrink		equ	$4A
 Kbdvbase	equ	34
+VgetMonitor	equ	89		; Falcon: 0 SM124, 1 RGB, 2 VGA, 3 TV
+VsetMode	equ	88
+VsetRGB		equ	93
+VgetRGB		equ	94
 XB_Vsync	equ	37
 Setexc		equ	5		; BIOS
 ETV_TERM	equ	$102		; vector number of etv_term ($408)
@@ -55,6 +59,7 @@ MFP_TBCR	equ	$FFFFFA1B
 MFP_TBDR	equ	$FFFFFA21
 TB_EVENT_COUNT	equ	8		; TBCR: event count (one event per line)
 MCH_STE		equ	1		; _MCH high word: 0 ST, 1 STE family
+MCH_FALCON	equ	3		; _MCH high word: 2 TT, 3 Falcon
 MCH_MSTE	equ	$00010010
 
 ; ---------------------------------------------------------------------------

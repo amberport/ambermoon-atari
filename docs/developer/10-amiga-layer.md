@@ -23,6 +23,7 @@ This chapter describes that layer.
 | Hands back | nothing | menu choice 0/1/3 | 0 |
 | Music | none (Thalion's has none) | `INTROMUS.DAT` | `EXTROMUS.DAT` |
 | On the ST | `FANTSYST.TOS`, `fantasy_st/` | `INTROST.TOS`, `intro_st/` | `EXTROST.TOS`, `extro_st/` |
+| On the TT | `FANTSYTT.TOS`, the same sources | `INTROTT.TOS`, the same sources | `EXTROTT.TOS`, the same sources |
 
 The loader `AMBER.TOS` (`lader/lader.s`, plain 68000) starts them in
 Thalion's order and passes a single character on the command line; chapter 3
@@ -36,7 +37,8 @@ Intro and extro share the Amiga layer in `amiga/`: `AMIGA_RAHMEN.S`,
 `INTRO_ZOOM.S` and `INTRO_CLOUDS.S`, `extro/EXTRO_SUP.S`. The fantasy
 intro has its own layer and takes from `amiga/` only the emergency exit
 `AMIGA_NOTAUS.S`. The ST builds its three programs in their own folders
-(below, "The ST").
+(below, "The ST"); the TT builds the Falcon's, with `-DZIEL_TT=1`
+(below, "The TT").
 
 ## The exception to goal 1
 
@@ -656,6 +658,45 @@ lines the ST fills with the opened border; solid, the 200 lines with
 `CLOSED`. The numbers are Amiga rows. How the window is set, moved and
 taken at a cut, and the way back: [chapter 13](13-deviations.md), D14.
 
+## The TT
+
+The TT runs the Falcon's three programs, built from the same sources
+with `-DZIEL_TT=1` by `tools/tt_intros.sh` (`fantasy_bauen.sh tt`,
+`amiga_bauen.sh intro INTROTT`, `amiga_bauen.sh extro EXTROTT`); the
+Falcon builds stay byte for byte the same. The TT part is
+`amiga/AMIGA_TT.S` (with `amiga_tt.i`, `amiga_tt_bss.i`) and, for the
+fairy, `FEE_SUP.S`.
+
+- **Screen.** TT low is 320 × 480 with 256 colours in eight interleaved
+  planes, the Falcon's format, so everything keeps drawing into the
+  Falcon's screens and target screens. TT low cannot double lines: the
+  programs show 240 lines as on the Falcon at VGA, and `Tt_vbl`, called
+  from the program's VBL with the source the Falcon would show, copies
+  them line-doubled into one of two TT pictures in ST-RAM. A new source
+  (`Basis_setzen`, `Anzeige_setzen`) is copied whole into the hidden
+  picture and shown from the next frame. Writes into the shown source
+  are marked (`Tt_merken`: `Zeilen_ungueltig`, `Blit_starten`, the
+  pointer, the fairy's `Fee_tt_merken`), and the VBL copies the marked
+  lines in two VBLs, since `Zeilen_ungueltig` marks before the write.
+  Every VBL `TT_ROLL` (16) more lines are copied round the picture, for
+  a writer that does not mark. `Basis_wartet` is never set on the TT.
+- **Colours.** 256 words at `$FFFF8400` in plain `$0RGB`, like the
+  Amiga: Thalion's colours go in unchanged. Desktop mode and colours are
+  saved with `EgetShift`/`EgetPalette` and given back.
+- **No blitter.** The layer's few blitter jobs (plane conversion, bank
+  plane, clearing, the intro's cloud columns) set the same registers in
+  a block in the BSS (`BL_BASIS` = `Tt_blitter`), and a CPU
+  `Blit_starten` carries them out (HOP 2 with OP 3, OP 0 or OP 15;
+  anything else is counted in `Tt_blit_fremd`).
+- **No sound yet.** `Musik_mischen` leaves the mixer off; the TT's DMA
+  sound is to come.
+- **Machine and time.** `Falcon_pruefen` takes `_MCH` 2 in the TT build
+  and refuses TT high (a monochrome monitor). TT low runs at about
+  60 Hz; Thalion counts VBLs, so the programs run as on the Falcon at
+  VGA.
+- **Memory.** The programs load into ST-RAM; the two TT pictures are
+  2 × 150 KB of BSS.
+
 ## Files
 
 | File | What it does |
@@ -674,6 +715,7 @@ taken at a cut, and the way back: [chapter 13](13-deviations.md), D14.
 | `amiga/AMIGA_BLIT.S` | `Amiga_blit`: the Amiga blitter on the CPU |
 | `amiga/AMIGA_MUSIK.S` | loading and binding Thalion's music player |
 | `amiga/AMIGA_NOTAUS.S` | emergency exit |
+| `amiga/AMIGA_TT.S`, `amiga_tt.i`, `amiga_tt_bss.i` | the TT: line-doubled copies of the shown screen, the palette at `$FFFF8400`, the blitter jobs on the CPU |
 | `amiga/AMIGA_MESSEN.S`, `amiga_strahl.i` | measurement builds |
 | `amiga/amiga_vorspann.i` | constants: TOS, Videl, blitter, `AR_*`, screen format, `SCHIRM` |
 | `tools/amiga_programm.py` | hunks, K1, K2, K3 for intro and extro |
@@ -682,4 +724,5 @@ taken at a cut, and the way back: [chapter 13](13-deviations.md), D14.
 | `tools/imploder_exe.py` | Imploder unpacker |
 | `tools/musik_k1.py` | the music files' hardware operands |
 | `tools/fantasy_bauen.sh`, `amiga_bauen.sh` | single builds into `build/`; `fantasy_bauen.sh` with `TESTBUILDS=1` also builds `FEEMESS.TOS` and `FEECHECK.TOS` |
+| `tools/tt_intros.sh` | the TT's three programs, `build/FANTSYTT.TOS`, `INTROTT.TOS`, `EXTROTT.TOS`; called by `build_tt.sh` |
 | `tools/amiga_places.py`, `amiga_places_maps.py`, `amiga_places_generate.py`, `amiga_names_convert.py` | the 1.20 places in other versions: moving them, the map, making the map, the names |

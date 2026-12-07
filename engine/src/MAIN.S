@@ -90,7 +90,7 @@ start:
 	bne	quit
 	lea	Zeichensatz,a0		; fuer Put_text_line (WORDS_SUP.S)
 	move.l	a0,p_font(a5)
-	bsr	Load_objects		; Objects.amb -> Object_data
+	jsr	Load_objects		; Objects.amb -> Object_data
 	tst.l	d0
 	bpl.b	.objekte_da
 	pea	m_noobj(pc)
@@ -446,17 +446,47 @@ Absturz_pruefen:
 ; des Falcon muss dort liegen.  Jeder Schirm hat oben und unten SCHIRM_RAND
 ; schwarze Zeilen, in die das Bildschuetteln hineinschiebt; die Schirme
 ; beginnen auf einer 256-Byte-Grenze.  Der ganze Block wird geloescht.
+; The TT (SCREEN_RAM 3, vorspann.i) never shows these two screens itself
+; (HULL/TT.S shows a line-doubled copy), so they go to TT-RAM where there
+; is some: the processor draws there fastest.
+; With SCREEN_SAME_HIGH (the ST, vorspann.i) the block may start up to
+; BASE_SPAN bytes later, at a 64 KB step, so that both screens' video
+; bases share the high byte.
 ; Zurueck: d0 = 0 gut, -1 kein Speicher.
 ; ***************************************************************************
 Bildpuffer_anlegen:
-	move.l	#2*SCHIRM_BLOCK+256,d0
-	moveq	#0,d1			; mode 0 = ST-RAM (Malloc on TOS 1.0x, 277)
+	move.l	#2*SCHIRM_BLOCK+256+SCREEN_EXTRA,d0
+	moveq	#SCREEN_RAM,d1		; 0 = ST-RAM (Malloc on TOS 1.0x, 277); TT: 3
 	jsr	Mxalloc_or_Malloc
 	tst.l	d0
-	beq.b	.nichts
+	beq	.nichts
 	move.l	d0,p_scrr(a5)		; unausgerichtet, zum Freigeben
 	add.l	#255,d0
 	and.l	#-256,d0
+	IFNE	SCREEN_SAME_HIGH
+	; Every base of both screens under one high byte (vorspann.i): if the
+	; last one, BASE_SPAN behind the start, would cross a 64 KB step, the
+	; block starts at that step.  Then no swap changes the high byte, and
+	; none is left to the VBL (torn video base, docs/05 T200).  The tail
+	; goes back to TOS; the block keeps its start, so Mfree stays as is.
+	move.l	d0,d1
+	and.l	#$FFFF,d1
+	cmp.l	#$FFFF-BASE_SPAN,d1
+	bls.b	.ein_byte
+	add.l	#$FFFF,d0		; up to the next 64 KB step
+	clr.w	d0
+.ein_byte:
+	move.l	d0,-(sp)		; TOS destroys d0-d2/a0-a2 (270)
+	sub.l	p_scrr(a5),d0
+	add.l	#2*SCHIRM_BLOCK,d0
+	move.l	d0,-(sp)		; Mshrink(0, block, gap + both screens)
+	move.l	p_scrr(a5),-(sp)
+	clr.w	-(sp)
+	move.w	#Mshrink,-(sp)
+	Gemdos
+	lea	12(sp),sp
+	move.l	(sp)+,d0
+	ENDC
 	move.l	d0,a0
 	move.l	#(2*SCHIRM_BLOCK)/4-1,d1
 	moveq	#0,d0

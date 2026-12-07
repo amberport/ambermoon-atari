@@ -191,7 +191,7 @@ the ST:
 | Family | Thalion's names | Our file (`engine/src/`) |
 |---|---|---|
 | drawing | `Put_unmasked_block`, `Put_masked_block`, `Put_masked_icon`, `Draw_box`, `Plot_pixel`, `Get_block`, `Get_pixel` | `HULL/LIBRARY.S`, with the machine parts `FALCON_LIB.S` and `ST_LIB.S` |
-| screens | `Update_screen`, `Switch_screens`, `Copy_screen`, `Work_screen`, `Off_screen` | `HULL/LIBRARY.S`; the hardware in `FALCON.S` / `ST.S` |
+| screens | `Update_screen`, `Switch_screens`, `Copy_screen`, `Work_screen`, `Off_screen` | `HULL/LIBRARY.S`; the hardware in `FALCON.S` / `TT.S` / `ST.S` |
 | colours | `Set_fade`, `Wait_4_fade`, `My_vsync` | `HULL/FADE_SUP.S`, `HULL/RASTER.S` |
 | areas | `Push_MA`, `Pop_MA`, `Push_Mptr`, `Push_CA` … (mouse areas, pointers, clip areas, print areas) | `HULL/AREAS.S`, `HULL/EFFECTS_SUP.S` |
 | input | `Mouse_X`, `Button_state`, `Read_Mev`, `Read_key`, `Mouse_on` | `HULL/LIBRARY.S`, `HULL/VARIOUS_SUP.S` |
@@ -202,10 +202,12 @@ the ST:
 | start and end | `Restart_game`, `Exit_program`, `Return_value` | `MAIN.S` |
 | diagnostics | `Init_diagnostic_screen`, `DI_Print` … | `HULL/DIAGNOSE_SUP.S` |
 
-Where a routine has to behave differently on the two machines,
+Where a routine has to behave differently on the machines,
 `LIBRARY.S` keeps Thalion's name and the shared part, and calls a
 machine part under a neutral name that `FALCON_LIB.S` and `ST_LIB.S`
-both define ([chapter 5](05-our-layer.md)).
+both define ([chapter 5](05-our-layer.md)). The TT draws with
+`FALCON_LIB.S`: its screen has the Falcon's format, and only the edge to
+the hardware is its own (`TT.S`).
 
 **3. Read from the game files at run time.** Some of what the library
 held is also in the game files, and goal 2 of the project says to read
@@ -230,7 +232,7 @@ itself:
 |---|---|---|
 | `Init_program` | `Restart_game` (`MAIN.S`) | at start, and after loading a save game |
 | `Update_display`, `Handle_input` | `Main_loop` (`MAIN.S`) | every frame: the top module draws and takes the input |
-| `VblQ_handler` | `Bibliothek_vbl` (`LIBRARY.S`) | in every vertical blank: the modules' timers |
+| `VblQ_handler` | `Bibliothek_vbl` (`LIBRARY.S`) | every 1/50 s, in the vertical blank: the modules' timers (at 60 Hz every sixth VBL is left out) |
 | `ScrQ_handler` | `Switch_screens` (`LIBRARY.S`) | at every screen swap |
 
 The program entry itself is ours too: `start` in `engine/src/MAIN.S`
@@ -243,3 +245,5 @@ C1 to C3 take the hard problems of the second way one at a time:
 [five planes on a machine that has eight](concepts-1-five-planes.md),
 [the copper that becomes colour banks](concepts-2-colour-banks.md),
 [files unpacked while playing](concepts-3-files-at-run-time.md).
+C4 follows the 3D renderer: how ours draws Thalion's picture with fewer
+memory accesses, [fast paths and forms](concepts-4-3d-fast-paths.md).

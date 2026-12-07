@@ -13,8 +13,9 @@ tools/testpaket_<branch>.tab; each line names one file or folder:
     Test  Machine  Source  Name
     T26   falcon   build/test/T26ENG.TOS   T26ENG.TOS
     T24   beide    ATARI                   -
+    T181  tt       -                       -
 
-Machine is falcon, st or beide (both).  Source is relative to the root of
+Machine is falcon, st, tt or beide (Falcon and ST).  Source is relative to the root of
 the worktree that holds the table.  The package always holds a whole build
 (AMBER.TOS, AMBFILES\\ with the game data): main's ATARI/, unless folder
 lines (Name -) name others; those are laid over the root of ATARI/ in
@@ -25,12 +26,16 @@ build only the game's go along (SPIEL_TOS); the measuring and diagnostic
 builds a Falcon build with TESTBUILDS=1 also delivers (INTROMES.TOS ...) stay
 out unless a file line names them (user, 2026-10-21).  A file lands in
 AMBFILES\\ under Name (8.3).  A test number in the tables of two worktrees,
-or one target name from two sources, stops the run.
+or one target name from two sources, stops the run.  A row line (Source
+- and Name -) carries no file: the test checks the package's whole build
+(a look-closer row of a test round), it only goes into TESTS.TXT.
 
 The instructions TESTS.TXT come from the test rows (| Tnn | What | ... |
 HW |) in the status file of the worktree whose table names the test: main
 docs/05, falcon-tempo docs/05b, st docs/05c, doku docs/05d; without that
-file, that worktree's docs/05.  One TESTS.TXT, sorted by machine.
+file, that worktree's docs/05.  One TESTS.TXT, sorted by machine, after
+the fixed walkthrough of a test round, tools/walkthrough.txt (user,
+2026-12-06).
 The "What" of a test row is the tester's instruction and nothing else
 (user, 2026-11-29): one short line "Change: ..." naming what is under
 test, then what to set up, what to do, what must be seen, about five lines
@@ -75,17 +80,21 @@ STATUS = {'main': 'docs/05-Naechste-Schritte.md',
           'doku': 'docs/05d-Doku.md'}
 STATUS_SONST = 'docs/05-Naechste-Schritte.md'
 
-RECHNER = {'falcon': ('falcon',), 'st': ('st',), 'beide': ('falcon', 'st')}
+RECHNER = {'falcon': ('falcon',), 'st': ('st',), 'tt': ('tt',),
+           'beide': ('falcon', 'st')}
+TITEL = {'falcon': 'FALCON', 'st': 'MEGA STE', 'tt': 'TT'}
 
 FALCON = paths.value('AMBER_FALCON')     # the test Falcon's address, personal
 FALCON_ORDNER = os.environ.get('AMBER_FALCON_ORDNER', '/g').rstrip('/')
 
 
-# The programs of the game, for both machines.  Every other *.TOS in a
-# folder line stays out of the package.
-SPIEL_TOS = {'AMBER.TOS', 'ENGINE.TOS', 'ENGINEST.TOS',
+# The programs of the game, for both machines, and the crash report tool
+# every build delivers.  Every other *.TOS in a folder line stays out of
+# the package.
+SPIEL_TOS = {'AMBER.TOS', 'ENGINE.TOS', 'ENGINEST.TOS', 'ENGINETT.TOS',
              'FANTASY.TOS', 'INTRO.TOS', 'EXTRO.TOS',
-             'FANTSYST.TOS', 'INTROST.TOS', 'EXTROST.TOS'}
+             'FANTSYST.TOS', 'INTROST.TOS', 'EXTROST.TOS',
+             'FANTSYTT.TOS', 'INTROTT.TOS', 'EXTROTT.TOS', 'BUGREPRT.TOS'}
 
 
 def nur_messbau(name):
@@ -126,7 +135,9 @@ class Zeile:
     def __init__(self, test, rechner, quelle, name, ort, zweig):
         self.test, self.rechner, self.quelle, self.name = test, rechner, quelle, name
         self.ort, self.zweig = ort, zweig       # where the table lies
-        self.ordner = name == '-'
+        self.zeile_nur = quelle == '-' and name == '-'   # a row, no file
+        self.ordner = name == '-' and not self.zeile_nur
+        self.datei = name != '-'
 
 
 def tabellen_lesen():
@@ -143,7 +154,7 @@ def tabellen_lesen():
             wo = f'{os.path.relpath(tab, WURZEL)}:{nr}'
             if len(teile) != 4 or teile[1] not in RECHNER:
                 sys.exit(f'{wo}: expected "Test Machine Source Name" '
-                         f'(machine falcon, st or beide)')
+                         f'(machine falcon, st, tt or beide)')
             test, rechner, quelle, name = teile
             if herkunft.setdefault(test, zweig) != zweig:
                 sys.exit(f'{wo}: {test} also stands in the table of '
@@ -152,11 +163,14 @@ def tabellen_lesen():
                 stamm, _, endung = name.partition('.')
                 if len(stamm) > 8 or len(endung) > 3 or geschuetzt(name):
                     sys.exit(f'{wo}: {name} is not an allowed 8.3 name')
-            zeilen.append(Zeile(test, rechner, os.path.join(pfad, quelle),
+            if quelle == '-' and name != '-':
+                sys.exit(f'{wo}: Source - only with Name - (a row line)')
+            zeilen.append(Zeile(test, rechner,
+                                quelle if quelle == '-' else os.path.join(pfad, quelle),
                                 name, pfad, zweig))
     ziele = {}
     for z in zeilen:
-        if not z.ordner and ziele.setdefault(z.name.upper(), z.quelle) != z.quelle:
+        if z.datei and ziele.setdefault(z.name.upper(), z.quelle) != z.quelle:
             sys.exit(f'{z.name} comes from two sources: {ziele[z.name.upper()]} '
                      f'and {z.quelle}')
     return zeilen
@@ -200,11 +214,25 @@ def testnummer(test):
     return (int(m.group(1)), m.group(2)) if m else (1 << 30, test)
 
 
+def rundgang():
+    """The fixed walkthrough of a test round (tools/walkthrough.txt, user,
+    2026-12-06), without its # lines."""
+    datei = os.path.join(WURZEL, 'tools', 'walkthrough.txt')
+    zeilen = [z.rstrip() for z in open(datei, encoding='ascii')
+              if not z.startswith('#')]
+    zu_lang = [z for z in zeilen if len(z) > 72]
+    if zu_lang:
+        sys.exit(f'{datei}: lines over 72 columns: {zu_lang}')
+    return zeilen
+
+
 def tests_txt(zeilen):
     liste = testliste_lesen(zeilen)
     dateien, rechner = {}, {}
     for z in zeilen:
-        if z.ordner:
+        if z.zeile_nur:
+            eintrag = "the round's whole build"
+        elif z.ordner:
             eintrag = 'whole build (ATARI\\)'
         elif os.path.basename(z.quelle).upper() != z.name.upper():
             eintrag = f'{z.name} (= {os.path.basename(z.quelle)})'
@@ -218,10 +246,13 @@ def tests_txt(zeilen):
            'One folder ATARI\\ for both machines; AMBER.TOS starts the game',
            'on either.  Test programs lie in AMBFILES\\ and are',
            'started there directly.  Save games and *.INF are not in the',
-           'package; the tests say which save games to copy by hand.',
-           'Answer per number, e.g. "T26 good, T29 garbage lines".', '']
-    for titel, menge in (('FALCON', {'falcon'}), ('MEGA STE', {'st'}),
-                         ('FALCON AND MEGA STE', {'falcon', 'st'})):
+           'package; the tests say which save games to copy by hand.', '']
+    aus += rundgang()
+    folge = list(TITEL)                         # falcon, st, tt
+    mengen = sorted({frozenset(m) for m in rechner.values()},
+                    key=lambda m: (len(m), sorted(folge.index(r) for r in m)))
+    for menge in mengen:
+        titel = ' AND '.join(TITEL[r] for r in folge if r in menge)
         auswahl = sorted((t for t in dateien if rechner[t] == menge),
                          key=testnummer)
         if not auswahl:
@@ -240,6 +271,10 @@ def tests_txt(zeilen):
 def zeigen(zeilen):
     fehlt = False
     for z in zeilen:
+        if z.zeile_nur:
+            print(f'{z.test:<4} {z.rechner:<6} {"-":<13} {"(row only)":<22} '
+                  f'the whole build')
+            continue
         if os.path.isdir(z.quelle):
             t = time.strftime('%m-%d %H:%M', time.localtime(neueste(z.quelle)))
             info = f'{t}  {"folder":>8}'
@@ -292,7 +327,7 @@ def auftraege(zeilen):
                     liste.append((os.path.join(wurzel, d),
                                   os.path.normpath(os.path.join(rel, d))))
     for z in zeilen:
-        if not z.ordner:
+        if z.datei:
             liste.append((z.quelle, os.path.join('AMBFILES', z.name)))
     return liste
 
@@ -378,7 +413,7 @@ def nach_ordner(zeilen, pfad):
     leeren(ziel)
     inf_umstellen(ziel)
     auslegen(zeilen, ziel, True)
-    n = sum(1 for z in zeilen if not z.ordner)
+    n = sum(1 for z in zeilen if z.datei)
     bauten = ', '.join(os.path.relpath(q, WURZEL) for q in gesamtbauten(zeilen))
     print(f'{ziel}: whole build ({bauten}) and {n} test files, with TESTS.TXT')
 
@@ -405,7 +440,7 @@ def nach_falcon(zeilen, echt, pruefen):
                  'variable or in build.cfg (build.cfg.example)')
     basis = f'http://{FALCON}{FALCON_ORDNER}'
     liste = [(z.quelle, f'{basis}/AMBFILES/{z.name}') for z in zeilen
-             if not z.ordner]
+             if z.datei]
     txt = tests_txt(zeilen)
     if not echt:
         for q, ziel in liste:

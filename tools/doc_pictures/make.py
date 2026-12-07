@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.join(HERE, '..', '..', 'docs', 'developer')
 PICTURES = {
     'c1.py': 'five-planes.svg', 'c2.py': 'colour-banks.svg', 'c3.py': 'files-at-run-time.svg',
+    'c4.py': '3d-fast-paths.svg', 'c4_forms.py': '3d-forms.svg',
     'ch01.py': 'getting-started.svg', 'ch03.py': 'entry-flow.svg', 'ch04.py': 'interface.svg',
     'ch05.py': 'our-layer.svg', 'ch07.py': '3d-frame.svg', 'ch08.py': 'music.svg',
     'ch09.py': 'build.svg', 'ch10.py': 'amiga-layer.svg', 'ch11.py': 'tools.svg',

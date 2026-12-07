@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="640" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">The renderer's form of a wall (the ST), its tables and its life</text>
+  <rect x="24" y="60" width="250" height="150" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="80" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Thalion's wall, as loaded</text>
+  <text x="36" y="98" font-size="12" fill="#333" xml:space="preserve">128 × 80 texels</text>
+  <text x="36" y="115" font-size="12" fill="#333" xml:space="preserve">80 rows of 64 bytes</text>
+  <text x="36" y="132" font-size="12" fill="#333" xml:space="preserve">8 texels a longword, 4 planes</text>
+  <text x="36" y="149" font-size="12" fill="#333" xml:space="preserve">Thalion's code reads it; it</text>
+  <text x="36" y="166" font-size="12" fill="#333" xml:space="preserve">stays as it is</text>
+  <path d="M274,135 L352,135" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="313" y="122" font-size="11" font-weight="bold" text-anchor="middle" fill="#333" xml:space="preserve">made once</text>
+  <text x="313" y="156" font-size="10" text-anchor="middle" fill="#555" xml:space="preserve">while the view</text>
+  <text x="313" y="169" font-size="10" text-anchor="middle" fill="#555" xml:space="preserve">stands</text>
+  <rect x="354" y="60" width="582" height="150" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="366" y="80" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">The renderer's form · about 30 KB</text>
+  <rect x="370" y="104" width="60" height="50" rx="3" fill="#ffffff" stroke="#888888"/>
+  <text x="400.0" y="134.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">W0</text>
+  <rect x="436" y="104" width="60" height="50" rx="3" fill="#ffffff" stroke="#888888"/>
+  <text x="466.0" y="134.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">W1</text>
+  <rect x="502" y="104" width="60" height="50" rx="3" fill="#ffffff" stroke="#888888"/>
+  <text x="532.0" y="134.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">W2</text>
+  <rect x="568" y="104" width="60" height="50" rx="3" fill="#ffffff" stroke="#888888"/>
+  <text x="598.0" y="134.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">W3</text>
+  <text x="370" y="172" font-size="12" fill="#333" xml:space="preserve">W: a word a texel, code &lt;&lt; 6</text>
+  <text x="370" y="188" font-size="12" fill="#333" xml:space="preserve">four quarters of 32 columns</text>
+  <rect x="650" y="104" width="126" height="50" rx="3" fill="#ffffff" stroke="#888888"/>
+  <text x="713.0" y="134.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">B0</text>
+  <rect x="782" y="104" width="126" height="50" rx="3" fill="#ffffff" stroke="#888888"/>
+  <text x="845.0" y="134.0" font-size="12" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">B1</text>
+  <text x="650" y="172" font-size="12" fill="#333" xml:space="preserve">B: a byte a texel, code &lt;&lt; 2</text>
+  <text x="650" y="188" font-size="12" fill="#333" xml:space="preserve">two halves of 64 columns</text>
+  <text x="370" y="98" font-size="11" fill="#555" xml:space="preserve">each part 80 rows of 64 bytes: Thalion's step lists walk them unchanged</text>
+  <text x="24" y="250" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Two points of a pair from one table entry: no shift, no mask</text>
+  <rect x="24" y="266" width="200" height="62" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="36" y="286" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">W of the left column</text>
+  <text x="36" y="302" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">code_L &lt;&lt; 6</text>
+  <rect x="24" y="338" width="200" height="62" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="36" y="358" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">B of the right column</text>
+  <text x="36" y="374" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">code_R &lt;&lt; 2</text>
+  <rect x="24" y="410" width="200" height="62" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="36" y="430" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">the pair's place</text>
+  <text x="36" y="446" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">(k − 1) × 1024</text>
+  <path d="M224,297 L262,369" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M224,369 L262,369" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M224,441 L262,369" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="264" y="330" width="150" height="78" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="339.0" y="350" font-size="13" font-weight="bold" text-anchor="middle" fill="#222" xml:space="preserve">or</text>
+  <text x="339.0" y="367" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">= byte offset</text>
+  <text x="339.0" y="384" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">of the entry</text>
+  <path d="M414,369 L452,369" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="454" y="316" width="190" height="106" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="466" y="336" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">tex_pairs</text>
+  <text x="466" y="353" font-size="12" fill="#333" xml:space="preserve">7 tables of 16 × 16</text>
+  <text x="466" y="370" font-size="12" fill="#333" xml:space="preserve">longwords, one per</text>
+  <text x="466" y="387" font-size="12" fill="#333" xml:space="preserve">place of the pair, in</text>
+  <text x="466" y="404" font-size="12" fill="#333" xml:space="preserve">the frame's colours</text>
+  <path d="M644,369 L676,369" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="828" y="312" font-size="11" font-weight="bold" text-anchor="middle" fill="#333" xml:space="preserve">the entry, k = 5</text>
+  <text x="722" y="333" font-size="10" text-anchor="end" fill="#333" xml:space="preserve">plane 0</text>
+  <rect x="728" y="318" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="753" y="318" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="778" y="318" width="25" height="22" rx="0" fill="#fbe9e6" stroke="#b04a3a"/>
+  <rect x="803" y="318" width="25" height="22" rx="0" fill="#fbe9e6" stroke="#b04a3a"/>
+  <rect x="828" y="318" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="853" y="318" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="878" y="318" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="903" y="318" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <text x="722" y="355" font-size="10" text-anchor="end" fill="#333" xml:space="preserve">plane 1</text>
+  <rect x="728" y="340" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="753" y="340" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="778" y="340" width="25" height="22" rx="0" fill="#fbe9e6" stroke="#b04a3a"/>
+  <rect x="803" y="340" width="25" height="22" rx="0" fill="#fbe9e6" stroke="#b04a3a"/>
+  <rect x="828" y="340" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="853" y="340" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="878" y="340" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="903" y="340" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <text x="722" y="377" font-size="10" text-anchor="end" fill="#333" xml:space="preserve">plane 2</text>
+  <rect x="728" y="362" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="753" y="362" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="778" y="362" width="25" height="22" rx="0" fill="#fbe9e6" stroke="#b04a3a"/>
+  <rect x="803" y="362" width="25" height="22" rx="0" fill="#fbe9e6" stroke="#b04a3a"/>
+  <rect x="828" y="362" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="853" y="362" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="878" y="362" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="903" y="362" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <text x="722" y="399" font-size="10" text-anchor="end" fill="#333" xml:space="preserve">plane 3</text>
+  <rect x="728" y="384" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="753" y="384" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="778" y="384" width="25" height="22" rx="0" fill="#fbe9e6" stroke="#b04a3a"/>
+  <rect x="803" y="384" width="25" height="22" rx="0" fill="#fbe9e6" stroke="#b04a3a"/>
+  <rect x="828" y="384" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="853" y="384" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="878" y="384" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <rect x="903" y="384" width="25" height="22" rx="0" fill="#ffffff" stroke="#888888"/>
+  <text x="828" y="422" font-size="11" text-anchor="middle" fill="#333" xml:space="preserve">both points at bits 5 and 4,</text>
+  <text x="828" y="436" font-size="11" text-anchor="middle" fill="#333" xml:space="preserve">all four plane bytes</text>
+  <rect x="264" y="456" width="672" height="50" rx="6" fill="#fffbe6" stroke="#c9b458"/>
+  <text x="276" y="476" font-size="12" fill="#333" xml:space="preserve">A wall close in front (Tc_uniform): four pairs a row, four entries ORed, the group's longword written</text>
+  <text x="276" y="493" font-size="12" fill="#333" xml:space="preserve">straight into the buffer: 14 memory accesses for 8 points, against Thalion's 48.</text>
+  <text x="24" y="540" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">A form's life</text>
+  <rect x="24" y="554" width="170" height="66" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="36" y="574" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">no form</text>
+  <text x="36" y="591" font-size="11" fill="#333" xml:space="preserve">drawn from the colour</text>
+  <text x="36" y="607" font-size="11" fill="#333" xml:space="preserve">copy, as before</text>
+  <path d="M194,587 L238,587" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="216" y="578" font-size="10" text-anchor="middle" fill="#555" xml:space="preserve">stands</text>
+  <rect x="240" y="554" width="170" height="66" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="252" y="574" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">form</text>
+  <text x="252" y="591" font-size="11" fill="#333" xml:space="preserve">drawn from it;</text>
+  <text x="252" y="607" font-size="11" fill="#333" xml:space="preserve">one made a frame</text>
+  <path d="M410,576 L454,576" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M454,600 L410,600" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="432" y="568" font-size="10" text-anchor="middle" fill="#555" xml:space="preserve">freed</text>
+  <text x="432" y="616" font-size="10" text-anchor="middle" fill="#555" xml:space="preserve">back</text>
+  <rect x="456" y="554" width="220" height="66" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="468" y="574" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">kept with its block</text>
+  <text x="468" y="591" font-size="11" fill="#333" xml:space="preserve">Thalion freed the wall; the</text>
+  <text x="468" y="607" font-size="11" fill="#333" xml:space="preserve">same handle comes back</text>
+  <path d="M676,587 L720,587" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="698" y="578" font-size="10" text-anchor="middle" fill="#555" xml:space="preserve">goes</text>
+  <rect x="722" y="554" width="214" height="66" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="734" y="574" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">back to TOS</text>
+  <text x="734" y="591" font-size="11" fill="#333" xml:space="preserve">the block goes or is killed;</text>
+  <text x="734" y="607" font-size="11" fill="#333" xml:space="preserve">or memory runs short</text>
+</svg>

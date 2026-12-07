@@ -21,19 +21,20 @@ grep -rn "DEVIATION (goal" engine shared tools lader intro extro fantasy amiga m
 | Nr | Goal | What | Machine | Where |
 |---|---|---|---|---|
 | D1 | 2 | ST palettes reduced at build time, `STPAL.DAT` loaded once at start | ST/STE | `ST_LIB.S`, `tools/st_palettes.py`, `tools/st_palettes.txt`, `tools/build_st.sh` |
-| D2 | 1, 2 | Library data, pure memory routines and the music player of `AM2_CPU` taken at build time; `AM2_CPU` is never read at run time | both | `tools/am2cpu_extract.py`, `am2cpu_code.py`, `am2cpu_read.py`, `engine/engine.s` |
-| D3 | 1, 2 | Fantasy intro, intro, extro: Thalion's programs taken apart at build time and bent (K1, K2), own routines at the bottlenecks (K3) | both | `fantasy/`, `intro/`, `extro/`, `amiga/`, `fantasy_st/`, `intro_st/`, `extro_st/`, their tools |
-| D4 | 1, 2 | Our own start menu when `ENGINE.TOS` is started alone; its four texts from `Ambermoon_intro` at build time | both | `HULL/STARTMENUE.S`, `tools/intro_auszug.py` |
-| D5 | 2 | Positions of the library's texts inside `Text.amb` fixed at build time | both | `tools/text_labels.py`, `HULL/WORDS_SUP.S` |
-| D6 | 1, 2 | YM music: Big Alec's arrangement and player from an SNDH file, extracted at build time | ST; Falcon with `MUSIC=YM` | `tools/ym_extract.py`, `HULL/MUSIK_YM.S` |
-| D7 | 2 | Versions 1.01 and 1.07: `Text.amb`, `Objects.amb`, `Button_graphics` made from `AM2_CPU` at build time | both | `tools/thalion_prepare.py` |
-| D8 | 1 | Our `put_dpoly` with our column loop for opaque 3D walls; same picture | both | `HULL/D3_WALLS.S`, `HULL/D3_TEX.S`, `tools/am2cpu_3d.py` |
-| D9 | 1 | Our `Draw_floor`/`Draw_ceiling` with our texel loop; same picture | Falcon | `HULL/D3_FLOOR.S`, `tools/am2cpu_3d.py` |
-| D10 | 1 | Coarse walls while the view moves; a switch, off by default | both | `HULL/D3_WALLS.S`, `HULL/D3_FRAME.S` |
-| D11 | 1 | `Timer` capped in the VBL, against a bug of the original | both | `HULL/LIBRARY.S` |
-| D12 | 1 | Our `draw_zoomshape` with our loops for 3D objects; same picture | both | `HULL/D3_ZOOM.S`, `tools/am2cpu_3d.py` |
-| D13 | 1 | Our rotation of the 3D point grid and our sort of the faces instead of Thalion's `rotate_y` and `Quicksort`; same results | both | `HULL/D3_GEOM.S`, `HULL/D3_FRAME.S` |
+| D2 | 1, 2 | Library data, pure memory routines and the music player of `AM2_CPU` taken at build time; `AM2_CPU` is never read at run time | all | `tools/am2cpu_extract.py`, `am2cpu_code.py`, `am2cpu_read.py`, `engine/engine.s` |
+| D3 | 1, 2 | Fantasy intro, intro, extro: Thalion's programs taken apart at build time and bent (K1, K2), own routines at the bottlenecks (K3) | Falcon, ST | `fantasy/`, `intro/`, `extro/`, `amiga/`, `fantasy_st/`, `intro_st/`, `extro_st/`, their tools |
+| D4 | 1, 2 | Our own start menu when `ENGINE.TOS` is started alone; its four texts from `Ambermoon_intro` at build time | all | `HULL/STARTMENUE.S`, `tools/intro_auszug.py` |
+| D5 | 2 | Positions of the library's texts inside `Text.amb` fixed at build time | all | `tools/text_labels.py`, `HULL/WORDS_SUP.S` |
+| D6 | 1, 2 | YM music: Big Alec's arrangement and player from an SNDH file, extracted at build time | ST, TT; Falcon with `MUSIC=YM` | `tools/ym_extract.py`, `HULL/MUSIK_YM.S` |
+| D7 | 2 | Versions 1.01 and 1.07: `Text.amb`, `Objects.amb`, `Button_graphics` made from `AM2_CPU` at build time | all | `tools/thalion_prepare.py` |
+| D8 | 1 | Our `put_dpoly` with our column loop for opaque 3D walls; same picture | all | `HULL/D3_WALLS.S`, `HULL/D3_TEX.S`, `tools/am2cpu_3d.py` |
+| D9 | 1 | Our `Draw_floor`/`Draw_ceiling` with our texel loop; same picture | Falcon, TT | `HULL/D3_FLOOR.S`, `tools/am2cpu_3d.py` |
+| D10 | 1 | Coarse walls while the view moves; a switch, off by default | all | `HULL/D3_WALLS.S`, `HULL/D3_FRAME.S` |
+| D11 | 1 | `Timer` capped in the VBL, against a bug of the original | all | `HULL/LIBRARY.S` |
+| D12 | 1 | Our `draw_zoomshape` with our loops for 3D objects; same picture | all | `HULL/D3_ZOOM.S`, `tools/am2cpu_3d.py` |
+| D13 | 1 | Our rotation of the 3D point grid and our sort of the faces instead of Thalion's `rotate_y` and `Quicksort`; same results | all | `HULL/D3_GEOM.S`, `HULL/D3_FRAME.S` |
 | D14 | 1 | ST intros with `LOWER_BORDER=CLOSED`: the lower border stays shut, 200 lines of each picture, the intro's window moved per scene; from a 68020 on always so | ST/STE | `intro_st/INTRO_ST.S`, `SHOW_ST.S`, `intro_st_defs.i`, `fantasy_st/FANTASY_ST.S` |
+| D15 | 1 | Combat pace: while a combat round plays, a frame is shown no sooner than 1/25 s after the one before | all | `HULL/LIBRARY.S` |
 
 Not deviations: the 8.3 names of the game files (the contents stay as
 they are) and the save-game folders `SAVE.nn` (copies of the original
@@ -352,7 +353,7 @@ YM2149; Big Alec's arrangement for the YM exists.
 
 **Going back.** Without the SNDH file the build goes on and the YM stays
 silent; the Falcon then plays Thalion's songs through the mixer, the ST
-has no music.
+and the TT have no music.
 
 ## D7: text, items and buttons of Thalion's disks (goal 2)
 
@@ -396,7 +397,7 @@ that share a longword of the 3D buffer are gathered in a column of our
 own, and each row is written once, where Thalion does two
 read-modify-writes per point; two neighbouring columns go through the
 gather loop together. See-through walls go on in Thalion's loop
-(`put_dpoly_seethru`). The same code runs on Falcon and ST.
+(`put_dpoly_seethru`). The same code runs on Falcon, TT and ST.
 
 **On the ST, from the renderer's forms.** Where the renderer keeps a form
 of a wall (`D3_TEX.S`: colour codes made from Thalion's block, which stays
@@ -417,7 +418,7 @@ One point at the bottom edge of a wall, in an oblique close view.
 version of `AM2_CPU`, written for Amigas with fast RAM; on the ST it runs
 on a 68000 at 8 MHz, and the A500 draws walls with the blitter instead
 ([chapter 12](12-3d-measurements.md), "Why Thalion's loops cost more
-here"). One code base for both machines.
+here"). One code base for every machine.
 
 **Where.** `engine/src/HULL/D3_WALLS.S` (`put_dpoly`, `Wall_columns`),
 `D3_TEX.S` (the forms), `UMBENENNEN` and `EINSPRUENGE` in
@@ -436,7 +437,8 @@ gathers the 8 points of a longword of the 3D buffer in a register through
 a table of 16 longwords, where Thalion writes each texel as a byte into a
 line, reads it back and converts four at a time through a 64 KB table
 that the 68030's data cache cannot hold. 68000 code; it runs on the
-Falcon only, because Thalion draws floors only on a 68020 or better.
+Falcon and the TT only, because Thalion draws floors only on a 68020 or
+better.
 
 **Hidden groups.** Floor and ceiling wait in a slot until the first
 drawing call of pass 2 of `Draw_faces`, then skip the 8-column groups
@@ -510,12 +512,13 @@ cmp.w   d3,d2
 bmi.s   .Exit
 ```
 
-On the 2D map the VBL queue counts `Timer` up every frame, and only a step
-clears it. After 32768 frames of standing still the low word is negative,
+On the 2D map the VBL queue counts `Timer` up every tick of Thalion's
+50 Hz clock (every VBL at 50 Hz, chapter 3), and only a step clears it.
+After 32768 ticks of standing still the low word is negative,
 `bmi` is taken every time, and no move is accepted (no click on the map,
 no arrow icon, no cursor key) until the low word wraps again, 32768
-frames later. At 60 Hz it begins after 9:06 minutes, at 50 Hz after
-10:55. The Amiga original has the same bug: `AM2_CPU` 1.07 has the same
+ticks later. It begins after 10:55 minutes (without the 50 Hz clock, at
+60 Hz, after 9:06). The Amiga original has the same bug: `AM2_CPU` 1.07 has the same
 `cmp.w`, and its VBL calls the queue every frame.
 
 **Why $1000.** Any value from `M2_movement_speed` (8) up acts the same in
@@ -695,3 +698,34 @@ there as on a 68000. The glide alone: a `Window_set` to `WINDOW_LOW`
 instead of `Window_glide` in `Space_begin`. The cuts alone: drop the two
 `Window_next` calls; the cities and Twinlake then keep the space scene's
 window.
+
+## D15: the combat pace (goal 1)
+
+**What.** While a combat round plays, `Schirmwechsel` shows a frame no
+sooner than `COMBAT_TICKS` (2) ticks of Thalion's 50 Hz clock after the
+one before: at most 25 frames a second. `Combat_pace` waits on `Tick50`
+before the pointer is held; `Schirmwechsel` notes `Tick50` in
+`cp_shown` once the frame is shown. Since `Anzeige_setzen` waits one
+more VBL, the loop stops one tick early. Only within a round (Thalion's
+`Fighting`, set from `Do_combat_round` to its `.Leave` in `COMBAT.S`):
+choosing the actions, and everything outside combat, is not paced.
+
+**Why.** Thalion's spell effects, hits, zooms and moving monsters count
+frames: they loop over `Update_combat_screen`, which ends in
+`Switch_screens`. So they play as fast as the machine draws. In the
+same combat (the imps of map 449) an A500 takes 5.2 to 6.6 VBLs a frame,
+an A1200 with a 68030 at 50 MHz and fast RAM 2.44, the Falcon 1.17, the
+TT 1.11 at 60 Hz. On Falcon and TT the effects ran five to six times as
+fast as on an A500. Two ticks, 25 frames a second, give the pace of a
+fast Amiga: zooms, hits and dying monsters slower than without the pace,
+the monsters' idle animation unchanged. The ST draws slower than this
+and does not notice.
+
+**Where.** `engine/src/HULL/LIBRARY.S`: `COMBAT_TICKS`, `Combat_pace`,
+its call and the line `move.w Tick50,cp_shown` in `Schirmwechsel`, the
+variable `cp_shown`.
+
+**Going back.** Build with `-DPACE_THALION` (chapter 9); that also turns
+off Thalion's 50 Hz clock (chapter 3). For good: delete `Combat_pace`,
+its call, `cp_shown` and the line that sets it. A different pace: change
+`COMBAT_TICKS`.

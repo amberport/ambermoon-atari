@@ -56,6 +56,12 @@ Exec_basis:		ds.b	300
 			ds.b	6*GFX_EINTRAEGE
 Gfx_basis:		ds.b	64
 	include	"amiga_messen_bss.i"
+	IFD	ZIEL_TT
+Tt_blit_fremd:		ds.l	1	; blits Blit_starten did not do
+Tt_blitter:		ds.b	BL_GROESSE_REG	; the blitter's registers
+	even
+	include	"amiga_tt_bss.i"
+	ENDC
 	IFD	STRAHL
 St_vbl:			ds.b	ST_LAENGE
 St_ganz:		ds.b	ST_LAENGE

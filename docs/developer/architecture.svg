@@ -5,7 +5,7 @@
     </marker>
   </defs>
   <rect x="0" y="0" width="960" height="1010" rx="12" fill="#ffffff"/>
-  <text x="24" y="38" font-size="20" font-weight="bold" fill="#222">Ambermoon on the Atari Falcon030 and ST: architecture</text>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#222">Ambermoon on the Atari Falcon030, ST and TT: architecture</text>
 
   <!-- top: include file and game sources -->
   <rect x="24" y="60" width="250" height="92" rx="6" fill="#fbe9e6" stroke="#b04a3a"/>
@@ -49,28 +49,36 @@
   <text x="480" y="462" font-size="12" fill="#555" text-anchor="middle">LIBRARY.S: Thalion's names and the shared part, then the machine part</text>
 
   <rect x="24" y="474" width="452" height="96" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
-  <text x="40" y="498" font-size="14" font-weight="bold" fill="#222">Falcon part</text>
-  <text x="40" y="518" font-size="12" fill="#333">FALCON_LIB.S: 8 planes, colour banks, tile cache</text>
-  <text x="40" y="536" font-size="12" fill="#333">FALCON.S: screen · RASTER.S: banks and gradients</text>
-  <text x="40" y="554" font-size="12" fill="#333">musik/: Paula mixed on the DSP or the CPU</text>
+  <text x="40" y="498" font-size="14" font-weight="bold" fill="#222">Falcon and TT part</text>
+  <text x="40" y="518" font-size="12" fill="#333">FALCON_LIB.S: 8 planes, colour banks, tile cache · RASTER.S</text>
+  <text x="40" y="536" font-size="12" fill="#333">Falcon: FALCON.S, musik/ (Paula mixed on the DSP or the CPU)</text>
+  <text x="40" y="554" font-size="12" fill="#333">TT: TT.S (480 lines, line-doubled copy), the ST's YM player</text>
 
   <rect x="484" y="474" width="452" height="96" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
   <text x="500" y="498" font-size="14" font-weight="bold" fill="#222">ST part</text>
   <text x="500" y="518" font-size="12" fill="#333">ST_LIB.S: 4 planes, 32 colours on 16, Timer B</text>
   <text x="500" y="536" font-size="12" fill="#333">ST.S: screen, STE detection</text>
-  <text x="500" y="554" font-size="12" fill="#333">MUSIK_YM.S: Big Alec's YM version</text>
+  <text x="500" y="554" font-size="12" fill="#333">MUSIK_YM.S: Big Alec's YM version (also on the TT)</text>
 
   <!-- hardware -->
-  <line x1="250" y1="570" x2="250" y2="596" stroke="#555" stroke-width="1.6" marker-end="url(#pfeil)"/>
-  <line x1="710" y1="570" x2="710" y2="596" stroke="#555" stroke-width="1.6" marker-end="url(#pfeil)"/>
+  <line x1="172" y1="570" x2="172" y2="596" stroke="#555" stroke-width="1.6" marker-end="url(#pfeil)"/>
+  <line x1="400" y1="570" x2="400" y2="596" stroke="#555" stroke-width="1.6" marker-end="url(#pfeil)"/>
+  <line x1="788" y1="570" x2="788" y2="596" stroke="#555" stroke-width="1.6" marker-end="url(#pfeil)"/>
 
-  <rect x="24" y="600" width="452" height="56" rx="6" fill="#ececec" stroke="#666"/>
-  <text x="40" y="624" font-size="14" font-weight="bold" fill="#222">Falcon030</text>
-  <text x="40" y="644" font-size="12" fill="#333">68030 · Videl, 256 colours · DSP56001 · TOS through Gemdos/Bios/Xbios</text>
+  <rect x="24" y="600" width="296" height="56" rx="6" fill="#ececec" stroke="#666"/>
+  <text x="40" y="619" font-size="14" font-weight="bold" fill="#222">Falcon030</text>
+  <text x="40" y="636" font-size="11" fill="#333">68030 · Videl, 256 colours · DSP56001</text>
+  <text x="40" y="650" font-size="11" fill="#333">TOS through Gemdos/Bios/Xbios</text>
 
-  <rect x="484" y="600" width="452" height="56" rx="6" fill="#ececec" stroke="#666"/>
-  <text x="500" y="624" font-size="14" font-weight="bold" fill="#222">ST / STE</text>
-  <text x="500" y="644" font-size="12" fill="#333">68000 · Shifter, 16 colours · YM2149 · MFP · blitter where present</text>
+  <rect x="332" y="600" width="296" height="56" rx="6" fill="#ececec" stroke="#666"/>
+  <text x="348" y="619" font-size="14" font-weight="bold" fill="#222">TT</text>
+  <text x="348" y="636" font-size="11" fill="#333">68030 · TT low 320×480, 256 colours</text>
+  <text x="348" y="650" font-size="11" fill="#333">YM2149 · TT-RAM</text>
+
+  <rect x="640" y="600" width="296" height="56" rx="6" fill="#ececec" stroke="#666"/>
+  <text x="656" y="619" font-size="14" font-weight="bold" fill="#222">ST / STE</text>
+  <text x="656" y="636" font-size="11" fill="#333">68000 · Shifter, 16 colours · YM2149</text>
+  <text x="656" y="650" font-size="11" fill="#333">MFP · blitter where present</text>
 
 
   <!-- build time and run time -->
@@ -79,7 +87,7 @@
   <text x="40" y="728" font-size="13" fill="#333">AM2_CPU → am2cpu_extract.py, am2cpu_code.py → build/*.i</text>
   <text x="40" y="748" font-size="13" fill="#333">Text.amb → text_labels.py (where the library's texts lie)</text>
   <text x="40" y="768" font-size="13" fill="#333">Ambermoon_intro, Extro → amiga_programm.py (K1, K2)</text>
-  <text x="40" y="788" font-size="13" fill="#333">vasm + vlink → ENGINE.TOS (68030), ENGINEST.TOS (68000)</text>
+  <text x="40" y="788" font-size="13" fill="#333">vasm + vlink → ENGINE.TOS, ENGINETT.TOS, ENGINEST.TOS</text>
   <text x="40" y="808" font-size="13" fill="#333">checks: 68000 opcodes, traps, registers, variables, placeholders</text>
   <text x="40" y="836" font-size="12" fill="#555">Nothing of Thalion's goes into the repository.</text>
 
@@ -123,5 +131,5 @@
     <text x="843" y="962">Thalion's binary on our</text>
     <text x="843" y="978">Amiga layer; which ending</text>
   </g>
-  <text x="24" y="1000" font-size="12" fill="#555">On the ST: FANTSYST.TOS, INTROST.TOS, ENGINEST.TOS, EXTROST.TOS; AMBER.TOS is the same for both.</text>
+  <text x="24" y="1000" font-size="12" fill="#555">On the ST: FANTSYST, INTROST, ENGINEST, EXTROST; on the TT: FANTSYTT, INTROTT, ENGINETT, EXTROTT (.TOS). AMBER.TOS is the same for all.</text>
 </svg>

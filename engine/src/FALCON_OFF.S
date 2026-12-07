@@ -317,6 +317,19 @@ ZS_DA   = 8				; .b  gezeichnet
 ZS_SIZE = 10
 ; One screen with its border lines (SCHIRM_RAND, per machine in vorspann.i).
 SCHIRM_BLOCK = SCRROW*(SCRH+2*SCHIRM_RAND)	; ein Schirm samt Rand
+; Every video base the two screens can have, from the first to the last
+; (Basis_setzen clamps the shake to SCHIRM_RAND lines): SCREEN_SAME_HIGH
+; (vorspann.i) keeps them under one high byte, Bildpuffer_anlegen (MAIN.S)
+; asks for this much more to have room for the move.
+BASE_SPAN = SCHIRM_BLOCK+2*SCHIRM_RAND*SCRROW
+	IFNE	SCREEN_SAME_HIGH
+SCREEN_EXTRA = BASE_SPAN
+	IFGT	BASE_SPAN-$FF00
+	fail	"SCREEN_SAME_HIGH: the two screens do not fit under one high byte"
+	ENDC
+	ELSE
+SCREEN_EXTRA = 0
+	ENDC
 
 ; Groesse des Puffers fuer den aufbereiteten Text.  Der laengste Kartentext
 ; hat gut 600 Zeichen; je Zeile kommen ein Tintenbyte und ein Nullbyte dazu.

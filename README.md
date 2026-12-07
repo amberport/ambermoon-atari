@@ -21,7 +21,7 @@
 
 **Play:** [prebuilt binaries](https://github.com/amberport/ambermoon-atari-packages) · **Build:** [Quickstart](QUICKSTART.md) · [Release notes](RELEASE-NOTES.md) · [Guide for players](docs/testers/playing.md) · [Screenshots](SCREENSHOTS.md)
 
-New in 0.9.6: the settings window `AMBERCFG.PRG`, a bug report program for crashes, LCD screens (STacy) and accelerated STs, faster 3D on the ST and faster loading, see the [release notes](RELEASE-NOTES.md).
+New in 0.9.7: the Atari TT with the Falcon's picture (tried in an emulator only); on a Falcon or a TT, `AMBERCFG.PRG` now chooses between the machine's own version and the ST version; faster combat on the ST, the combat pace on fast Falcons, see the [release notes](RELEASE-NOTES.md).
 
 To me, *Ambermoon* is more than one of the great role-playing games of the 16-bit era. The game has stayed with me for many years and helped shape my enthusiasm for that era, its technology and the particular way games were made back then.
 
@@ -39,7 +39,8 @@ That is how this project began.
 - **50 Hz, as on the Amiga:** on an RGB monitor the game runs in PAL, because Thalion's game time and animations count frames.
 
 **Atari Falcon030**
-- **32 colours per screen area**, as the Amiga's Copper palettes give them.
+- **32 colours per screen area**, as the Amiga's Copper palettes give them, in the Falcon's 256-colour mode.
+- **Floor and ceiling textures in 3D**, as Thalion's code draws them on an Amiga with a 68020 or faster.
 - **The original music, played by Thalion's own player routine**, mixed by the DSP; optionally by the CPU, or Big Alec's YM version instead.
 - **Fantasy intro, intro and extro**, with music.
 - **RGB and VGA monitors.**
@@ -53,12 +54,17 @@ That is how this project began.
 - **Mega STE at 16 MHz:** the game runs at the clock you set; the fantasy intro and the intro switch to 8 MHz for their timing and set the clock back at the end.
 - **Big Alec's YM music**, the fantasy intro, the intro with its start menu, and the extro (without music).
 
-**On both machines**
-- **One folder for the Falcon and the ST:** one `AMBER.TOS` detects the machine.
+**Atari TT030** (new, tried in the Hatari emulator only)
+- **The Falcon's picture:** 32 colours per screen area in TT low's 256-colour mode, the game's 200 lines shown line-doubled.
+- **Floor and ceiling textures in 3D**, as on the Falcon.
+- **Big Alec's YM music**; the fantasy intro, the intro and the extro still silent.
+
+**On every machine**
+- **One folder for the Falcon, the TT and the ST:** one `AMBER.TOS` detects the machine. On the Falcon and the TT, `AMBERCFG.PRG` chooses the game variant: the machine's own version (the default) or the ST version, which runs the ST's programs as on an STE (16 colours, YM music).
 - **Caches:** loaded files stay in memory while there is room; a second visit loads faster.
 - **Shared save games:** save on the Falcon, go on playing on the ST, and back.
 - **Save games compatible with the Amiga version:** the format is Thalion's, unchanged; save games go from the Amiga to the Atari and back.
-- **One settings file `AMBER.INF`** and the settings window `AMBERCFG.PRG` to change it on the Atari; `MUSIK_YM.INF` chooses which YM piece plays where.
+- **One settings file `AMBER.INF`** and the settings window `AMBERCFG.PRG` to change it on the Atari ([pictures](docs/testers/playing.md#the-settings-window-ambercfgprg)); `MUSIK_YM.INF` chooses which YM piece plays where.
 
 **For those who build it themselves**
 - **The build checks every place it takes from the original files:** another version of the game stops it with a message instead of giving a broken program.
@@ -67,9 +73,10 @@ That is how this project began.
 
 ### Known limitations
 
-State: 2026-11-30.
+State: 2026-12-07.
 
-- **STE at 8 MHz against an Amiga 500:** 3D and 2D maps run about as fast; combat is up to a quarter slower while the monsters animate (measured in Hatari and FS-UAE).
+- **STE at 8 MHz against an Amiga 500:** 3D and 2D maps run about as fast; combat was up to a quarter slower while the monsters animate (measured in Hatari and FS-UAE before 0.9.7, which draws combat faster).
+- **The TT is tried in the Hatari emulator only**, its intros and extro are silent, and the game variant `VARIANT=ST` on a TT is untested.
 - **YM music: 18 pieces instead of 32.** Big Alec's YM version covers 18 of Thalion's pieces; with YM, the other places stay silent, intro and extro too. Grandfather's house, where the game starts, is one of them. `AMBFILES\MUSIK_YM.INF` says which YM piece plays for which of Thalion's pieces and can be changed. YM music for the intro and the extro is being worked on: first tests went well, but not well enough.
 - **ST: the palettes are not fine-tuned everywhere yet.**
 - **ST/STE with a 68020/68030 accelerator:** the game takes the processor from the `_CPU` cookie. A card whose driver sets no `_CPU` (for example under TOS 1.04) is taken for a 68000, and the game may crash there.

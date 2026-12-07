@@ -15,7 +15,8 @@ The Videl knows 1, 2, 4 or 8 planes, not 5, so the screen has 8.
 320×200 on RGB and VGA monitors. Of the desktop's mode only the time
 base is inherited (`MD_VGA`); the rest follows from it:
 on RGB `Open_screen` sets `MD_PAL` (50 Hz), because Thalion counts VBLs
-for 50 Hz (`Realtime`, `VBLs_per_step`, `Delay`); on VGA
+for 50 Hz (`Realtime`, `VBLs_per_step`, `Delay`; at VGA's 60 Hz the
+library keeps that clock, chapter 3); on VGA
 `MD_VERTFLAG`, 320×240, and `Vga_200_lines` (`FALCON.S`) narrows the
 Videl's display window by 20 lines at the top and at the bottom, so our
 200 lines stand in the middle on a black border.
@@ -193,6 +194,49 @@ through XBIOS `VsetRGB` (`$00RRGGBB`). The hardware registers at
 
 Hatari does not show palette changes inside a Falcon frame. For colours only the hardware is evidence.
 
+## The TT: the Falcon's drawing on 480 lines
+
+TT low is 320 pixels wide with 256 colours from 4096 and eight
+interleaved planes: the Falcon's screen format. So the TT build draws
+with `FALCON_LIB.S` as it is, colour banks included; the bank is in the
+pixels, and one palette per frame is enough, without an interrupt.
+
+**480 lines.** TT low always shows 480 lines and has no line doubling.
+The library keeps drawing into its two screens of 200 lines, in TT-RAM
+where there is some (`SCREEN_RAM`), where the processor draws fastest.
+`TT.S` keeps two pictures of 480 lines in ST-RAM, since the shifter reads
+only ST-RAM: the shown one (`Tt_shown`) and the hidden one
+(`Tt_hidden`). Each shows our 200 lines doubled, 400 lines with 40 black
+lines above and below, and edges for the screen shake. Three hooks
+(chapter 4) keep the shown picture equal to `Schirm_vorn`:
+
+- at a screen swap (`SHOW_NEW_FRONT` in `Anzeige_setzen`), `Tt_new_front`
+  copies the new `Schirm_vorn` whole into the hidden picture, with
+  `movem.l` from TT-RAM, and the two pictures change places; then
+  `Basis_setzen` shows it;
+- the pointer moves in `Schirm_vorn` every frame; `Tt_spot`
+  (`SHOWN_SPOT`) copies the spot's lines into the shown picture;
+- Thalion's code sometimes draws into the shown screen (`Work_screen` =
+  `Schirm_vorn`); `Zeichenliste` notes it (`SHOWN_DRAWN`), and `Tt_vbl`
+  copies the whole screen into the shown picture every frame until the
+  drawing has moved elsewhere.
+
+The copy runs only at swaps and stays well below the frame time of
+Thalion's own drawing, so copying only the changed lines would save
+nothing that shows.
+
+**The palette.** 256 words from `$FFFF8400`, `$0RGB` with four plain
+bits per channel: the Amiga's format, so Thalion's colour words go in
+unchanged and the colours are the Amiga's exactly (only the ST registers
+at `$FFFF8240` use the STE's bit order). `Bank_setzen` hands its 32
+words to `Colours_write` (`TT.S`), which puts them into a shadow;
+`Tt_vbl` (`MACHINE_VBL`, first in `Bibliothek_vbl`) writes the shadow at
+the start of the next frame, in the border. The colours of `Drugged_FX`
+come from inside the VBL and go through `Colours_vbl` into shadow and
+registers at once. The gradients (`R_range`) take the Falcon's way
+through `Bank_setzen`. `Open_screen` saves the desktop's mode and all
+256 colours; `Close_screen` puts them back.
+
 ## The ST: 32 colours on 16 registers
 
 The ST has 16 colour registers and no banks. **The picture data stays;
@@ -209,7 +253,10 @@ the palette is reduced** (`ST_LIB.S`):
    after all; with 16 colours there is no other way. TOS's own MFP
    handlers (Timer C, keyboard) let Timer B in, so a border is never a
    line late (`St_tos_vor_an`; switch `TOS_IPL6` keeps TOS's
-   vectors).
+   vectors). Where ST low is shown with doubled lines, on the Falcon at
+   VGA and always on the TT (31 kHz monitors), Timer B is taken to count
+   each line twice, and `Open_screen` (`ST.S`) doubles the counts
+   (`St_zfaktor`); assumed, not measured.
 4. Back through `Get_block` goes through a representative: register *r*
    becomes a colour whose table entry is *r* again.
 5. Gradients stay flat, except the sky of 3D
@@ -294,9 +341,9 @@ again every frame. All of them are in `ST_LIB.S` except the wall forms
 | Tile cache | `st_kachel` (`St_kachel`) | a 16×16 map cell, converted from five planes to four with the register set of its line, plus its mask: Lyramion's grass; each frame of the water animation as an entry of its own; a tree as an overlay. Found by source address; valid only under the `Data_change_count` it was built with | 192 KB, 1024 places | fixed |
 | Tile pairs | `st_paare` (`st_paar`) | one finished cell: underlay and overlay of a place in Thalion's map loop, mixed: grass with a tree, a path with a fence | 34 KB, 256 places | fixed |
 | Memo list | `st_merk` (`St_block`) | one converted row of 16 points (five source words, four screen words): rows of a window frame, of the status bar, of a text window's background | 32 KB, 1024 places | fixed |
-| Central cache | `st_cpool`, `cc_stuecke`, directory `st_cdir` (`St_block_cache`, `St_cache_take`) | large converted blocks and finished zoom rows: the combat background (320×96, 35 KB); each zoom step of a monster (about 18 KB for the desert lizards); monster animation frames; the layout picture at a map change (46 KB, rarely found again) | 256 KB fixed, plus up to 8 pieces of 64 KB | base fixed, pieces from TOS |
-| Colour copies | `sab_tab`, `sab_block` (`St_abschrift_bild`, `St_abschrift_zeiger`) | a coloured copy of each 3D graphic Thalion claims, in the current map's register set, indexed by Thalion's handle: Spannenberg's half-timbered wall, a barrel, a lamp | per map, up to 4 pieces | from TOS |
-| Parks | `sab_parks` (`sab_parken`, `sab_park_nehmen`, `sab_aus_park`) | the copies of a map left, indexed by file entry (or checksums) and register set: Spannenberg's walls while the party is in the tavern | up to 6 maps | from TOS |
+| Central cache | `st_cpool`, `cc_stuecke`, directory `st_cdir` (`St_block_cache`, `St_cache_take`) | large converted blocks and finished zoom rows: the combat background (320×96, 35 KB); each zoom step of a monster (about 18 KB for the desert lizards); monster animation frames; the layout picture at a map change (46 KB, rarely found again) | 256 KB fixed, plus up to 8 pieces of 64 KB | base fixed, pieces from TOS, TT-RAM first |
+| Colour copies | `sab_tab`, `sab_block` (`St_abschrift_bild`, `St_abschrift_zeiger`) | a coloured copy of each 3D graphic Thalion claims, in the current map's register set, indexed by Thalion's handle: Spannenberg's half-timbered wall, a barrel, a lamp | per map, up to 4 pieces | from TOS, TT-RAM first |
+| Parks | `sab_parks` (`sab_parken`, `sab_park_nehmen`, `sab_aus_park`) | the copies of a map left, indexed by file entry (or checksums) and register set: Spannenberg's walls while the party is in the tavern | up to 6 maps | from TOS, TT-RAM first |
 | Wall forms | `tex_form`, `tex_all` (`D3_TEX.S`) | a wall in the renderer's own format: four quarters and two halves, coloured, for drawing columns fast (chapter 7). Made one per frame while the view stands | 30 KB each, up to 64 | from TOS, TT-RAM first |
 | Kept file blocks | `memtab` (`Mem_halten`, `MEMORY.S`) | freed, unpacked file entries in Thalion's format, as `AM2_CPU` keeps them: Spannenberg's map data and wall graphics after the party enters a house; a monster graphic after a combat | no limit of their own | from TOS |
 | Palettes | `st_cache`, `stp_puffer` (`St_bauen`, `St_from_file`) | register sets of 16 built from Thalion's 32-colour palettes, with their conversion tables: Lyramion by day, the same palette at dusk, the combat palette | 8 sets; a buffer of about 20 KB for `STPAL.DAT` (112 entries; 1.07 has 65) | fixed |
@@ -310,15 +357,29 @@ grows from TOS by use cost about 50 VBL once while walking and did not
 fit on 2 MB. The central cache's base is fixed so that a combat
 background with its zoom always fits.
 
-**Caches taken from TOS** all follow one rule: the largest free block of
-ST-RAM stays at least `MEM_RESERVE` (576 KB on the ST, `vorspann.i`),
-because Thalion's memory requests have no way to fail. Below it the
-oldest revisit item goes first, by one clock (`mem_uhr`): a kept file
+**Caches taken from TOS** all follow one rule: the largest free block
+of ST-RAM stays at least `MEM_RESERVE` (576 KB on the ST, `vorspann.i`),
+because Thalion's memory requests have no way to fail, and the screens,
+`Allocate_CHIP` and TOS need ST-RAM. One routine makes that room for
+every cache (`Mem_make_room`, `MEMORY.S`): while the reserve is missing,
+the oldest revisit item goes first, by one clock (`mem_uhr`): a kept file
 block or a park (`Mem_alt_weg`); revisit items never push out the
-central cache. When a request still fails after every revisit item has
-gone, `MEM_FULL_HOOK` (`St_speicher_abgeben`) gives back one working
-cache's memory a call: the last piece of the central cache, then the last
-wall form made. The central cache grows by use: it takes a piece only
+central cache. The central cache's pieces and the colour copies are read
+only by the processor, so they ask for TT-RAM first (`Mxalloc_or_Malloc`
+mode 3, whatever the program header's flags say; `Malloc` on TOS 1.00 to
+1.04); a new piece also needs its own block of that mode beside the
+reserve, so `cc_wachsen` names its bytes and mode to `Mem_make_room`. The
+kept file blocks and the parks ask for the reserve only (`Mem_halten`,
+`sab_reserve`). The wall forms measure the largest block of mode 3
+themselves (`Tex_new_block`, `TEX_RESERVE` = `MEM_RESERVE`) and give
+back revisit items the same way. When a request still fails after every
+revisit item has gone, `MEM_FULL_HOOK` (`St_speicher_abgeben`) gives
+back one working cache's memory a call: the last piece of the central
+cache, then the last wall form made, and last the colour copies of the
+running 3D map (`sab_weg`, given back, not parked; the next 3D frame
+makes them again). `sab_malloc`, which makes the copies, calls only the
+working caches (`ssa_caches`), never the copies it is building. The
+central cache grows by use: it takes a piece only
 when it would push out a block that was found again (`CE_HIT`).
 
 **Parks.** The copies of a map live in up to four pieces from TOS, laid

@@ -10,4 +10,4 @@
 # Whoever puts a test here leaves its build in place until the date;
 # afterwards the lines go.
 
-# (no tests yet)
+T128	falcon	-	-	# AMBERCFG: the game variant (row only, the build is main's)

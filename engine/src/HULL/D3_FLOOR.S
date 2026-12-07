@@ -36,7 +36,17 @@
 ;
 ; The group loop is unrolled eight times only: the 68030 has a 256 byte
 ; instruction cache, and the loop has to fit into it.  68000 code, no machine
-; switch: on the ST Thalion never draws floors (CPU_68020_plus is clear).
+; switch: on a plain ST Thalion never draws floors (CPU_68020_plus is clear);
+; the ST build on a 68020+ (an accelerated STE, a Falcon, a TT) does.
+;
+; **Floor_spread (2026-12-04, user):** the 16 entries of fl_table come from
+; the table Floor_spread points to, read again for every surface.  By
+; default fl_spread (a texel writes Thalion's colour).  The ST build points
+; it at a table of its own for a frame with colour copies (E12, ST_LIB.S):
+; entry c = the pattern of the register colour c gets in the 3D rows, so the
+; floor writes registers as the copied walls do, and Show_MOVEP_screen only
+; copies.  Same format as fl_spread, 16 longwords; the pointer stays set
+; until the surfaces of the frame are drawn (Floor_flush, D3_frame_end).
 ;
 ; **Hidden groups (E16 step 3, 2026-11-15).**  Thalion's M3_DisUpd draws
 ; floor and ceiling before Draw_dungeon knows the walls, and the walls then
@@ -70,6 +80,10 @@ fl_spread:
 	dc.l	$00000100,$01000100,$00010100,$01010100
 	dc.l	$00000001,$01000001,$00010001,$01010001
 	dc.l	$00000101,$01000101,$00010101,$01010101
+
+; Floor_spread -- the table fl_rows builds fl_table from (see the head).
+Floor_spread:
+	dc.l	fl_spread
 
 	SECTION	Fast_BSS,bss
 	cnop	0,4
@@ -693,7 +707,7 @@ fl_rows:
 	move.l	a3,d0
 	and.w	#$FFF0,d0
 	movea.l	d0,a3
-	lea	fl_spread,a4
+	movea.l	Floor_spread,a4	; fl_spread, or the ST's registers (E12)
 	moveq	#16-1,d0
 fll_tabelle:
 	move.l	(a4)+,(a3)+

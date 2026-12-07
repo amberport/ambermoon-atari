@@ -274,10 +274,9 @@ ym_install:
 	blt	.zu
 	cmp.l	#YM_HOECHSTENS,d2
 	bhi	.zu
-	move.l	d2,-(sp)		; Malloc(Laenge)
-	move.w	#Malloc,-(sp)
-	Gemdos
-	addq.l	#6,sp
+	move.l	d2,d0			; the length, TT-RAM first: the processor
+	moveq	#3,d1			; plays the YM, nothing reads it by DMA
+	jsr	Mxalloc_or_Malloc	; MEMORY.S; Malloc on TOS 1.0x
 	tst.l	d0
 	beq	.zu
 	move.l	d0,a2

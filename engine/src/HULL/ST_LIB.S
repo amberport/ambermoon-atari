@@ -1065,6 +1065,9 @@ sta_punkt:
 ;      sein Bau (ST_GEN) wechseln (st_mv_bauen).
 ; movep.l schreibt die vier Byte auf die Ebenenworte: links nach 0(a1),
 ; rechts nach 1(a1).  Die Farben sind dieselben wie ueber ST_TAB2.
+; On a 68060 (st_ohne_movep) the two halves become plane words in registers
+; instead (St_movep_zeile_060, behind St_cpu_lesen), as in
+; St_abschrift_zeigen.
 ; ***************************************************************************
 ; SMV_HAELFTE -- acht Punkte: vier Ebenenbytes aus (a0)+ -> d7 (movep-Lage).
 ;   a2 = st_mv_s, a3..a6 = st_mv_t (Byte 0..3); zerstoert d5, d6.
@@ -1146,6 +1149,10 @@ smv_alt:
 	lea	256*4(a5),a6
 	move.l	a1,-(sp)
 	movem.w	d2-d4,-(sp)
+	tst.b	st_ohne_movep
+	beq.b	smv_gruppe
+	bsr	St_movep_zeile_060	; 68060: one row without movep
+	bra	smv_zeile_aus
 smv_gruppe:
 	SMV_HAELFTE
 	movep.l	d7,0(a1)		; die linken acht Punkte, Ebenen 0..3
@@ -1153,6 +1160,7 @@ smv_gruppe:
 	movep.l	d7,1(a1)		; die rechten acht Punkte
 	addq.l	#8,a1
 	dbf	d4,smv_gruppe
+smv_zeile_aus:
 	movem.w	(sp)+,d2-d4
 	move.l	(sp)+,a1
 	lea	SCRROW(a1),a1
@@ -1482,7 +1490,8 @@ CC_N		= 128			; directory entries, a power of two (cc_hand);
 ; to CC_STUECKE pieces of CC_STUECK bytes from TOS above it, so the most is
 ; still 768 KB.  A piece is taken only when a block in use is in the
 ; ring's way (since 2026-11-19, below) and the
-; largest free block keeps CC_RESERVE behind it (cc_wachsen); pieces go back,
+; largest free block keeps MEM_RESERVE behind it (cc_wachsen, Mem_make_room
+; in MEMORY.S); pieces go back,
 ; the last first, when Thalion's memory runs short (St_speicher_abgeben,
 ; MEM_FULL_HOOK in vorspann.i) and in Kill_unclaimed_memory.  A block lies
 ; whole in one segment; the largest is below 64 KB (CC_SRC_MAX + CC_RES_MAX
@@ -1518,10 +1527,8 @@ CC_BASE		= 256*1024		; bytes of the pool in BSS (segment 0)
 CC_STUECK	= 64*1024		; a piece from TOS
 	IFD	CC_GIERIG
 CC_STUECKE	= 48
-CC_RESERVE	= 0
 	ELSE
 CC_STUECKE	= 8			; pieces at most: 256 + 512 = 768 KB
-CC_RESERVE	= MEM_RESERVE		; largest free block left after a piece (E44)
 	ENDC
 CC_SRC_MAX	= 32000			; source bytes of a block at most (.w, sbc_len)
 CC_RES_MAX	= 32000			; result bytes of St_cache_take at most (.w)
@@ -2189,8 +2196,9 @@ ccg_stueck:
 
 ; cc_wachsen -- one more piece for the pool, if there may be one: fewer
 ; than CC_STUECKE, not in an interrupt (GEMDOS), and the largest free block
-; keeps CC_RESERVE behind it; for that the oldest revisit items go first,
-; kept file blocks and parks (Mem_alt_weg, E44).  OUT: Z set and d0.w = its
+; keeps MEM_RESERVE behind it; for that the oldest revisit items go first,
+; kept file blocks and parks (Mem_make_room in MEMORY.S, E44; CC_GIERIG
+; takes the piece without the reserve).  OUT: Z set and d0.w = its
 ; segment number; else Z clear.  Changes d0-d2/a1.
 cc_wachsen:
 	move.w	cc_n_st,d0
@@ -2200,21 +2208,15 @@ cc_wachsen:
 	and.w	#$0700,d0
 	cmp.w	#$0300,d0
 	bhi.b	ccw_nein		; an interrupt: no GEMDOS
-ccw_platz:
-	move.l	#-1,-(sp)
-	move.w	#Malloc,-(sp)
-	Gemdos
-	addq.l	#6,sp
-	cmp.l	#CC_RESERVE+CC_STUECK,d0
-	bcc.b	ccw_holen
-	jsr	Mem_alt_weg		; the oldest revisit item (MEMORY.S, E44)
-	bne.b	ccw_platz
-	bra.b	ccw_nein		; none left: no piece
-ccw_holen:
-	move.l	#CC_STUECK,-(sp)
-	move.w	#Malloc,-(sp)
-	Gemdos
-	addq.l	#6,sp
+	IFND	CC_GIERIG
+	move.l	#CC_STUECK,d0		; the piece, beyond the reserve
+	moveq	#3,d1			; its mode: TT-RAM first (Malloc on TOS 1.0x)
+	jsr	Mem_make_room		; MEMORY.S, E44; Z: no room
+	beq.b	ccw_nein
+	ENDC
+	move.l	#CC_STUECK,d0
+	moveq	#3,d1
+	jsr	Mxalloc_or_Malloc
 	tst.l	d0
 	beq.b	ccw_nein
 	lea	cc_stuecke,a1
@@ -2278,7 +2280,10 @@ csw_nix:
 ; last piece of the central cache, then one of the 3D renderer's wall forms
 ; (E33, D3_tex_give: the last form made; never inside a frame).  The cache before the forms: it grows again by itself,
 ; while a form given back is not made again before the map's lists change.
-; Never the copies of the running 3D map, never the BSS.
+; Last the copies of the running 3D map (sab_weg, given back, not parked):
+; the next 3D frame makes them again.  Without this step a 2 MB STE with
+; MUSIC=OFF ran out of memory at the imps' combat on map 449 while 216 KB
+; of copies stood (Hatari, 2026-12-05).  Never the BSS.
 ;   IN : d2.l = the length asked for (not used: what one piece gives back is
 ;        not known before, as TOS places blocks itself; Speicher_holen calls
 ;        again until it gets its memory or d0 = 0).
@@ -2286,6 +2291,22 @@ csw_nix:
 ;   All other registers are preserved.  It never asks the memory list.
 ; ***************************************************************************
 St_speicher_abgeben:
+	bsr.b	ssa_caches		; d0 = 1: a cache gave something
+	bne.b	ssa_rts
+	tst.l	sab_block
+	beq.b	ssa_rts			; no copies: d0 = 0
+	movem.l	d1-d7/a0-a6,-(sp)
+	sf	d7			; given back, not parked
+	bsr	sab_weg
+	movem.l	(sp)+,d1-d7/a0-a6
+	moveq	#1,d0
+ssa_rts:
+	rts
+
+; ssa_caches -- the working caches only (St_speicher_abgeben without the
+; copies), for sab_malloc, which makes the copies.  IN, OUT and registers
+; as St_speicher_abgeben.
+ssa_caches:
 	movem.l	d1-d7/a0-a6,-(sp)
 	IFD	CC_GIERIG
 	addq.l	#1,cc_abgaben
@@ -4274,9 +4295,9 @@ Bank0_setzen:
 ; str_aktiv (ein Langwort): die VBL liest nie eine halbe.
 ;
 ; Counted up to two lines before the boundary (T118); St_raster_int waits
-; out the rest (why: there).  Am Falcon an VGA zaehlt Timer B
-; vermutlich jede Zeile doppelt (St_zfaktor, ST.S) -- angenommen, nicht
-; gemessen.
+; out the rest (why: there).  On the TT Timer B probably counts each line
+; twice (St_zfaktor, ST.S); assumed, not measured.  The Falcon at VGA counts
+; each doubled pair once, as at RGB (T180).
 ;
 ; **The sky of 3D cities in steps** (user, 2026-11-19; main's wish in
 ; docs/05).  Thalion's C3_RL has R_range Map3D_Y,C3_raster_colour,
@@ -5152,17 +5173,45 @@ shi_setzen:
 shs_c:	rts
 
 ; ***************************************************************************
+; St_movep_zeile_060 -- one row of St_movep_schirm on a 68060, without movep
+; (it has none; each one traps).  SMV_HAELFTE gives each half in movep
+; order, PLANE_SWAP (D3_SUP.S, the Falcon's way) turns the two into the
+; four plane words.  It stands here, not in St_movep_schirm, so that main's
+; bsr Platz_setzen in FADE_SUP.S keeps its reach.
+;   IN : a0 = buffer, a1 = screen row, d4.w = groups - 1, a2..a6 as in
+;        St_movep_schirm.  OUT: a0, a1 behind the row; d0/d1/d3-d7 changed.
+; ***************************************************************************
+St_movep_zeile_060:
+	SMV_HAELFTE
+	move.l	d7,d0			; the left eight points, movep order
+	SMV_HAELFTE
+	move.l	d7,d3			; the right eight
+	PLANE_SWAP			; d0 = W0:W2, d3 = W1:W3
+	move.w	d0,4(a1)
+	move.w	d3,6(a1)
+	swap	d0
+	swap	d3
+	move.w	d0,(a1)
+	move.w	d3,2(a1)
+	addq.l	#8,a1
+	dbf	d4,St_movep_zeile_060
+	rts
+
+; ***************************************************************************
 ; St_cpu_lesen -- the processor from the cookie _CPU, for code that differs
 ; from the 68000 (an STE or Mega STE with an accelerator, Hatari's STE with
 ; a 68020/030; user 2026-11-23).  No cookie jar or no _CPU: a 68000, as
 ; Code_changed assumes.  Sets st_ab_68010 (exception frames carry a format
 ; word) and st_icache (instruction cache: 0 none, 1 68020/030, 2 68040/060).
+; Sets st_ohne_movep on a 68060 (it has no movep; each one traps):
+; St_abschrift_zeigen and St_movep_schirm then write plane words.
 ; Supervisor.  Keeps all registers.
 ; ***************************************************************************
 St_cpu_lesen:
 	move.l	d0,-(sp)
 	sf	st_ab_68010
 	sf	st_icache
+	sf	st_ohne_movep
 	jsr	Cpu_kennung		; d0 = _CPU, -1 without it
 	tst.l	d0
 	bmi.b	scl_x
@@ -5174,6 +5223,8 @@ St_cpu_lesen:
 	cmp.l	#40,d0
 	bcs.b	scl_x
 	move.b	#2,st_icache
+	cmp.l	#60,d0
+	scc	st_ohne_movep
 scl_x:	move.l	(sp)+,d0
 	rts
 
@@ -5347,9 +5398,17 @@ St_spurious:
 ; (in TOS's VBL queue) runs later, behind TOS's VBL work and any interrupt at
 ; IPL 5 or 6.  A base written in that gap counts as taken although it is
 ; not.  The video counter tells: if it is not inside the new screen (with its
-; border lines for the shake), wait one more VBL and count it in
-; st_swap_late.  At most two extra VBLs, so an unexpected counter cannot
-; hang the game.  Supervisor.  Keeps all registers.
+; border lines for the shake), wait one more VBL.  At most two extra VBLs,
+; so an unexpected counter cannot hang the game.  Counted for a savestate
+; or a debugger:
+;   st_swap_late      the counter in the old screen: taken a frame late;
+;   st_swap_torn      the counter in neither screen: the shifter reloaded
+;                     the base between its high and its middle byte (torn
+;                     video base, main's docs/05 "Open: functions"), or an
+;                     unexpected counter;
+;   st_swap_deferred  (St_base_write_ok) the base left to the VBL; such a
+;                     swap is late by design and not counted again here.
+; Supervisor.  Keeps all registers.
 ; ***************************************************************************
 VIDEO_CNT_H	= $FFFF8205		; video address counter, high/mid/low
 VIDEO_CNT_M	= $FFFF8207
@@ -5359,29 +5418,105 @@ Swap_check:
 	movem.l	d0-d3,-(sp)
 	moveq	#1,d3			; at most two more VBLs
 sc_neu:
-	moveq	#0,d0			; the counter, high byte first
-	move.b	VIDEO_CNT_H.w,d0
-	swap	d0
-	move.b	VIDEO_CNT_M.w,d0
-	lsl.w	#8,d0
-	move.b	VIDEO_CNT_L.w,d0
+	bsr.b	st_videozaehler		; d0 = the counter
 	move.l	Schirm_vorn,d1
 	beq.b	sc_x
-	move.l	d1,d2
-	sub.l	#SCHIRM_RAND*SCRROW,d1
-	add.l	#(SCRH+SCHIRM_RAND)*SCRROW,d2
-	cmp.l	d1,d0
-	bcs.b	sc_spaet
-	cmp.l	d2,d0
+	bsr.b	sc_drin
 	bcs.b	sc_x			; inside the new screen
+	tst.b	st_base_spaeter
+	bne.b	sc_warten_an		; the VBL writes it: counted already
+	move.l	Off_screen,d1
+	bsr.b	sc_drin
+	bcs.b	sc_spaet		; still the old screen
+	addq.l	#1,st_swap_torn		; neither screen
+	bra.b	sc_warten_an
 sc_spaet:
 	addq.l	#1,st_swap_late
+sc_warten_an:
 	move.w	VBL_counter,d0		; the base stays written: next frame
 sc_warten:
 	cmp.w	VBL_counter,d0
 	beq.b	sc_warten
 	dbf	d3,sc_neu
-sc_x:	movem.l	(sp)+,d0-d3
+sc_x:	sf	st_base_spaeter
+	movem.l	(sp)+,d0-d3
+	rts
+
+; sc_drin -- is the counter d0 inside the screen at d1, with its border
+; lines (the shake, SCHIRM_RAND above and below)?  OUT: C set: inside.
+; Changes d1.
+sc_drin:
+	neg.l	d1
+	add.l	d0,d1			; counter - screen
+	add.l	#SCHIRM_RAND*SCRROW,d1
+	cmp.l	#(SCRH+2*SCHIRM_RAND)*SCRROW,d1
+	rts
+
+; st_videozaehler -- d0.l = the video counter ($FF8205/07/09).  It runs
+; while it is read byte by byte; a carry between two reads would put it
+; 256 bytes or 64 KB off (a false st_swap_torn), so the high and the middle
+; byte are read again until they agree.  Changes d1.
+st_videozaehler:
+	moveq	#0,d0
+	move.b	VIDEO_CNT_H.w,d0
+	swap	d0
+	move.b	VIDEO_CNT_M.w,d0
+	lsl.w	#8,d0
+	move.b	VIDEO_CNT_L.w,d0
+	moveq	#0,d1
+	move.b	VIDEO_CNT_H.w,d1
+	swap	d1
+	move.b	VIDEO_CNT_M.w,d1
+	lsl.w	#8,d1			; its low byte 0
+	eor.l	d0,d1
+	and.l	#$FFFF00,d1
+	bne.b	st_videozaehler		; a carry in between: once more
+	rts
+
+; ***************************************************************************
+; St_base_write_ok -- BASE_WRITE_OK (vorspann.i) for the ST: may
+; Base_on_swap (LIBRARY.S) write a new high byte of the video base now?
+; The shifter reloads the base from the registers at the start of each
+; frame; if that falls between the high and the middle byte, one frame
+; shows memory 64 KB away (torn video base).  The reload comes after the
+; last line of the shown screen, in the lower border or the blank, and
+; there the counter stands still at the screen's end, so how close the
+; reload is cannot be seen: from BASE_MARGIN lines before the end on, the
+; answer is "not now", and the VBL writes the base right after the reload
+; (Basis_setzen), one VBL later.  BASE_MARGIN covers an interrupt between
+; the two writes (some thousand cycles; a line is 512 cycles at 8 MHz) and
+; the shake: the base written now may lie up to SCHIRM_RAND lines from the
+; one the counter runs on.  A counter outside the shown screen is
+; unexpected: "not now" too, the safe way.
+;   IN : d0.l = the new base, whose high byte differs from the written one
+;        (not used: only where the beam is counts).  Outside the VBL,
+;        supervisor.
+;   OUT: Z clear: write now; Z set: not now (counted in st_swap_deferred,
+;        st_base_spaeter tells Swap_check).  All registers stay.
+; ***************************************************************************
+BASE_MARGIN	= SCHIRM_RAND+8		; lines before the end: "not now"
+
+St_base_write_ok:
+	movem.l	d0-d2,-(sp)
+	bsr.b	st_videozaehler		; d0 = the counter
+	moveq	#0,d1			; the base written now, the one shown
+	move.b	VIDEO_BASE_H.w,d1
+	swap	d1
+	move.b	VIDEO_BASE_M.w,d1
+	lsl.w	#8,d1
+	tst.b	Feinbasis
+	beq.b	sbw_grob
+	move.b	VIDEO_BASE_L.w,d1	; the low byte from the STE on
+sbw_grob:
+	sub.l	d1,d0			; counter - base
+	add.l	#SCHIRM_RAND*SCRROW,d0
+	cmp.l	#(SCHIRM_RAND+SCRH-BASE_MARGIN)*SCRROW,d0
+	scs	d2			; set: now
+	bcs.b	sbw_x
+	addq.l	#1,st_swap_deferred
+	st	st_base_spaeter
+sbw_x:	tst.b	d2			; Z set: not now
+	movem.l	(sp)+,d0-d2		; (movem leaves the flags)
 	rts
 
 ; ***************************************************************************
@@ -5433,11 +5568,14 @@ sc_x:	movem.l	(sp)+,d0-d3
 ;     first looks there (sab_aus_park), so town -> house -> town colours the
 ;     town once.  A park of the set becomes the copies again, its pieces
 ;     as they are, and what it lacks gets a piece of its own: nothing is
-;     copied (sab_park_nehmen, E44; up to SAB_STUECKE pieces).  Parks go when less than SAB_RESERVE stays free, when the
+;     copied (sab_park_nehmen, E44; up to SAB_STUECKE pieces).  Parks go when less than MEM_RESERVE stays free, when the
 ;     copies of a new map find no memory, and in Kill_unclaimed_memory.
-; Der alte Weg (St_movep_schirm) bleibt, wenn kein Speicher da ist, die
-; 144 Zeilen nicht einen Satz haben oder Draw_floor/Draw_ceiling malen
-; (Floor_ceiling_status: nur mit CPU_68020_plus, der ST-Bau auf einem Falcon).
+; Der alte Weg (St_movep_schirm) bleibt, wenn kein Speicher da ist oder die
+; 144 Zeilen nicht einen Satz haben.  Floors and ceilings (68020+: an
+; accelerated ST, the ST build on a Falcon or a TT) keep the copies since
+; 2026-12-04: our texel loop writes registers through Floor_spread
+; (sab_boden_tabelle, D3_FLOOR.S); only Thalion's own Draw_floor
+; (D3_THALION, D3CHECK's inner run) takes the old way.
 ; ***************************************************************************
 
 ; St_alt_alter -- MEM_OLD_HOOK (vorspann.i, E44): OUT d0.l = the stamp
@@ -5471,7 +5609,6 @@ saw_aus:
 SAB_MOVEP_LEN	equ	(144*144)/2+100	; Thalion's MOVEP buffer (3D_MAP.S)
 SAB_PARKS	equ	6		; maps whose coloured copies are kept (E44: 2 before)
 SAB_PE		equ	128		; copies per park
-SAB_RESERVE	equ	MEM_RESERVE	; free memory a park must leave (E44)
 ; TEX_RESERVE: free memory the 3D renderer's wall forms must leave
 ; (D3_TEX.S, Falcon Tempo's E33; FALCON_LIB.S has 0).  The reserves of the
 ; parks and of the central cache are thresholds on the same free memory,
@@ -5493,41 +5630,72 @@ PE_KEY		equ	16		; .l MEM_KEY of Thalion's block, 0: none
 PE_SZ		equ	20
 PK_SZ		equ	PK_E+SAB_PE*PE_SZ
 
+; It runs on every claim, about 110 times a 3D frame (Falcon Tempo's wish,
+; 2026-12-05), so the common cases come first and save no more than they
+; use: outside a frame no register; a block coloured with this set, or one
+; without a copy, only a1.  Only a copy not yet coloured asks D3_tex_owns
+; and colours.  sab_tab is read on every call, never remembered: copies
+; come only at the start of a frame (St_abschrift_bild) and go only all
+; together, with sab_aktiv (sab_weg).
 St_abschrift_zeiger:
-	movem.l	d1/a1,-(sp)
-	moveq	#0,d1
-	move.b	d0,d1
-	cmp.b	MOVEP_handle,d1
-	bne.b	saz_kopie
+	cmp.b	MOVEP_handle,d0
+	beq.b	saz_movep
+saz_kein_bild:
+	tst.b	sab_aktiv
+	bne.b	saz_bild
+	move.l	MEM_ADR(a0),d0		; no frame with copies runs
+	rts
+saz_movep:
 	; Between Remove_3D_map_data and the next allocation MOVEP_handle still
 	; names the freed handle, and Allocate_memory hands the number out
 	; again: only Thalion's MOVEP buffer itself starts a frame (finding 243).
 	cmp.l	#SAB_MOVEP_LEN,MEM_LEN(a0)
-	bne.b	saz_kopie
+	bne.b	saz_kein_bild
 	bsr	St_abschrift_bild	; Beginn eines 3D-Bilds
-	bra.b	saz_original
-saz_kopie:
-	tst.b	sab_aktiv
-	beq.b	saz_original
-	lea	sab_ok,a1
-	tst.b	0(a1,d1.w)
-	bne.b	saz_da
-	move.l	d1,d0			; E33: a block the renderer draws from its
-	jsr	D3_tex_owns		; own form needs no copy; Thalion's block
-	tst.l	d0			; goes out uncoloured.  Not kept in sab_ok:
-	bne.b	saz_original		; the answer can change between frames
-	bsr	sab_eins_faerben	; first use with this set (Z: no copy)
-	beq.b	saz_original
-saz_da:	add.w	d1,d1
-	add.w	d1,d1
-	lea	sab_tab,a1
-	move.l	0(a1,d1.w),d0
-	bne.b	saz_aus
-saz_original:
 	move.l	MEM_ADR(a0),d0
-saz_aus:
-	movem.l	(sp)+,d1/a1
 	rts
+saz_bild:
+	move.l	a1,-(sp)
+	and.w	#$FF,d0			; d0.w = handle
+	lea	sab_ok,a1
+	tst.b	0(a1,d0.w)
+	bne.b	saz_da			; coloured with this set
+	add.w	d0,d0
+	add.w	d0,d0
+	lea	sab_tab,a1
+	tst.l	0(a1,d0.w)
+	bne.b	saz_neu			; a copy, not yet coloured
+saz_original:
+	move.l	MEM_ADR(a0),d0		; no copy: Thalion's block
+	move.l	(sp)+,a1
+	rts
+saz_da:	add.w	d0,d0
+	add.w	d0,d0
+	lea	sab_tab,a1
+saz_tab:
+	move.l	0(a1,d0.w),d0		; a1 = sab_tab, d0.w = handle*4
+	beq.b	saz_original
+	move.l	(sp)+,a1
+	rts
+saz_neu:
+	move.l	d1,-(sp)
+	move.w	d0,d1
+	lsr.w	#2,d1			; d1.w = handle
+	move.w	d1,d0
+	jsr	D3_tex_owns		; E33: a block the renderer draws from its
+	tst.l	d0			; own form needs no copy; Thalion's block
+	bne.b	saz_neu_original	; goes out uncoloured.  Not kept in sab_ok:
+					; the answer can change between frames
+	bsr	sab_eins_faerben	; colours, sets sab_ok (Z: no copy)
+	beq.b	saz_neu_original
+	move.w	d1,d0
+	move.l	(sp)+,d1
+	add.w	d0,d0
+	add.w	d0,d0
+	bra.b	saz_tab			; a1 = sab_tab still: both calls keep it
+saz_neu_original:
+	move.l	(sp)+,d1
+	bra.b	saz_original
 
 ; ***************************************************************************
 ; St_abschrift_weg -- the hook in Free_memory and Invalidate_memory.
@@ -5601,8 +5769,19 @@ sw_l:	clr.l	(a0)+
 St_abschrift_bild:
 	movem.l	d0-d7/a0-a6,-(sp)
 	bsr	sab_ende		; ein Bild ohne Show (sollte nicht sein)
-	tst.b	Floor_ceiling_status	; Draw_floor/Draw_ceiling malen Nummern
+	; Floors and ceilings (68020+): ours write registers through
+	; Floor_spread (below), so the copies stay.  Thalion's Draw_floor and
+	; Draw_ceiling write colour numbers: with D3_THALION, and in D3CHECK's
+	; inner run, the frame takes the old way, so D3CHECK compares two
+	; pictures in colour numbers.
+	IFD	D3_THALION
+	tst.b	Floor_ceiling_status
 	bne	sbb_aus
+	ENDC
+	IFD	D3CHECK
+	tst.b	Floor_ceiling_status
+	bne	sbb_aus
+	ENDC
 	; ---- ein Satz fuer alle 144 Zeilen ----
 	bsr	St_zeilen_pruefen
 	move.w	#Map3D_Y,d0
@@ -5648,6 +5827,7 @@ sbb_gefaerbt:
 	move.l	d0,sab_boden
 	bsr	sab_ein_langwort
 	move.l	d0,Floor_colour
+	bsr	sab_boden_tabelle	; Floor_spread: the texels in registers
 	st	sab_aktiv
 	lea	ST_TAB(a2),a0		; the renderer's forms in this set's colours
 	bra.b	sbb_tex
@@ -5660,14 +5840,40 @@ sbb_tex:
 	rts
 
 ; sab_ende -- ein laufendes Bild beenden: Fuellfarben zurueck, sab_aktiv aus.
-; Alle Register bleiben.
+; Floor_spread goes back to Thalion's colours whether a frame ran or not
+; (Show_MOVEP_screen calls this after D3_frame_end, which draws the last
+; deferred floor).  Alle Register bleiben.
 sab_ende:
+	move.l	#fl_spread,Floor_spread
 	tst.b	sab_aktiv
 	beq.b	sae_aus
 	sf	sab_aktiv
 	move.l	sab_himmel,Sky_colour
 	move.l	sab_boden,Floor_colour
 sae_aus:
+	rts
+
+; sab_boden_tabelle -- the texel table of floor and ceiling for the set a2:
+; entry c = what fl_spread holds for the register colour c gets in the 3D
+; rows (the mapping the copies use, ST_TAB), so the floor writes registers
+; as the copied walls do and Show_MOVEP_screen only copies.  Floor_spread
+; points at it until sab_ende (D3_FLOOR.S, the head).  Colour 0 keeps
+; register 0.  Alle Register bleiben.
+sab_boden_tabelle:
+	movem.l	d0-d1/a0-a1,-(sp)
+	lea	fl_spread,a0
+	lea	sab_spread,a1
+	moveq	#0,d0
+sbt_c:	moveq	#15,d1
+	and.b	ST_TAB(a2,d0.w),d1
+	add.w	d1,d1
+	add.w	d1,d1
+	move.l	0(a0,d1.w),(a1)+
+	addq.w	#1,d0
+	cmp.w	#16,d0
+	bcs.b	sbt_c
+	move.l	#sab_spread,Floor_spread
+	movem.l	(sp)+,d0-d1/a0-a1
 	rts
 
 ; sab_handles_pruefen -- jedes Handle des Bilds (Waende, Objekte, Horizont)
@@ -6136,7 +6342,7 @@ sapsu_aus:
 
 ; sab_parken -- keep the pieces spk_bloecke (the copies) as a park, or give
 ; them back if no copy is coloured.  An empty park slot is taken, else the oldest is
-; given back.  Afterwards SAB_RESERVE must stay free (sab_reserve).
+; given back.  Afterwards MEM_RESERVE must stay free (sab_reserve).
 ; Reached from Free_memory, Kill_memory, Invalidate_memory and
 ; Kill_all_memory through MEM_FREE_HOOK, so sab_reserve calls the memory
 ; list from inside it: Mem_alt_weg touches only kept entries (MEM_ADR 0),
@@ -6263,37 +6469,30 @@ spd_pw:	lea	PK_SZ(a3),a3
 	rts
 
 ; sab_reserve -- give revisit items back, the oldest first, kept file
-; blocks and parks alike (Mem_alt_weg, E44), until the largest free block
-; has SAB_RESERVE.  The park just made is the newest, so it goes last.
-; Changes d0.
+; blocks and parks alike, until the largest free block has MEM_RESERVE
+; (Mem_make_room in MEMORY.S, E44).  The park just made is the newest, so
+; it goes last.  Changes d0.
 sab_reserve:
-	move.l	#-1,-(sp)
-	move.w	#Malloc,-(sp)
-	Gemdos
-	addq.l	#6,sp
-	cmp.l	#SAB_RESERVE,d0
-	bcc.b	srv_aus
-	jsr	Mem_alt_weg		; MEMORY.S; Z: nothing left
-	bne.b	sab_reserve
-srv_aus:
-	rts
+	moveq	#0,d0			; the reserve only
+	jmp	Mem_make_room
 
-; sab_malloc -- Malloc(d0.l) for the copies; without memory the revisit
+; sab_malloc -- d0.l bytes for the copies, TT-RAM first (Mxalloc mode 3:
+; the processor reads them, so they need no ST-RAM, whatever the program
+; header's flags say); without memory the revisit
 ; items go, the oldest first (Mem_alt_weg, E44), then the working caches
-; (St_speicher_abgeben), and it tries again after each.  OUT: d0 = block or
+; (ssa_caches: never the copies it is making), and it tries again after each.  OUT: d0 = block or
 ; 0.  Changes d1/a0.
 sab_malloc:
 	move.l	a2,-(sp)
 	move.l	d0,-(sp)
-sml_l:	move.l	(sp),-(sp)
-	move.w	#Malloc,-(sp)
-	Gemdos
-	addq.l	#6,sp
+sml_l:	move.l	(sp),d0
+	moveq	#3,d1
+	jsr	Mxalloc_or_Malloc
 	tst.l	d0
 	bne.b	sml_aus
 	jsr	Mem_alt_weg		; a kept block or a park, the oldest
 	bne.b	sml_l
-	bsr	St_speicher_abgeben	; then a piece of the pool
+	bsr	ssa_caches		; then a piece of the pool or a form
 	tst.l	d0
 	beq.b	sml_aus			; nothing left: d0 = 0
 	bra.b	sml_l
@@ -6532,9 +6731,15 @@ sps_mw:	addq.l	#4,a1
 ; one movem fetches three groups and the movep go by displacement, without
 ; a group loop: 68 instead of 90 cycles a group, about 30 k a frame.
 ; Other widths take the plain loop.
+;
+; **68060** (st_ohne_movep, 2026-12-04): it has no movep, each one traps
+; (2592 a frame).  There the two halves of a group become the four plane
+; words in registers (PLANE_WORDS, D3_SUP.S, the Falcon's way).
 ; ***************************************************************************
 St_abschrift_zeigen:
 	movem.l	d0-d7/a0-a2,-(sp)
+	tst.b	st_ohne_movep
+	bne	sazg_060
 	cmp.w	#8,d6
 	bne.b	sazg_z
 sazg_9:	movem.l	(a0)+,d0-d5
@@ -6571,6 +6776,18 @@ sazg_g:	move.l	(a0)+,d0
 	dbf	d4,sazg_g
 	lea	SCRROW(a1),a1
 	dbf	d7,sazg_z
+	bra.b	sazg_aus
+sazg_060:
+	move.l	a1,a2
+	move.w	d6,d4
+sazg_6g:
+	move.l	(a0)+,d0		; L0 L1 L2 L3
+	move.l	(a0)+,d3		; R0 R1 R2 R3
+	PLANE_WORDS			; D3_SUP.S: the four plane words to (a2)
+	addq.l	#8,a2
+	dbf	d4,sazg_6g
+	lea	SCRROW(a1),a1
+	dbf	d7,sazg_060
 sazg_aus:
 	bsr	sab_ende
 	movem.l	(sp)+,d0-d7/a0-a2
@@ -6636,12 +6853,16 @@ stv_tos_acia:	ds.l	1		; TOS's ACIA vector
 stv_tos_spur:	ds.l	1		; TOS's vector 24 (St_spur_an), 0: not hooked
 st_spurious:	ds.l	1		; spurious interrupts counted (St_spurious)
 st_swap_late:	ds.l	1		; swaps the shifter took a frame late (Swap_check)
+st_swap_torn:	ds.l	1		; video counter in neither screen (Swap_check)
+st_swap_deferred: ds.l	1		; new high byte left to the VBL (St_base_write_ok)
 str_zeiger:	ds.l	1		; St_raster_int: naechste Grenze
 str_rest:	ds.w	1		; Grenzen in diesem Bild
 str_warte:	ds.b	1		; lines the interrupt waits out (TBDR reload)
 stv_da:		ds.b	1		; set: the wrappers hang in (E45)
 st_ab_68010:	ds.b	1		; St_cpu_lesen: set, frames carry a format word
 st_icache:	ds.b	1		; St_cpu_lesen: 0 none, 1 68020/030, 2 68040/060
+st_ohne_movep:	ds.b	1		; St_cpu_lesen: set on a 68060 (no movep)
+st_base_spaeter: ds.b	1		; set: St_base_write_ok left the base to the VBL
 st_farb_belegt:	ds.b	1		; > 0: Platz_setzen, St_stand, st_regs_bauen run
 	even
 sdf_drog:	ds.b	1		; set: str_aktiv is a shifted list (Drogen_farben)
@@ -6777,7 +6998,7 @@ bchk_buf:	ds.b	20*8*ST_ZEILEN
 	ENDC
 ; E12, Abschriften der 3D-Bloecke (St_abschrift_*)
 sab_tab:	ds.l	256		; je Handle die Abschrift (0: keine; -1 beim Zaehlen)
-sab_block:	ds.l	SAB_STUECKE	; the pieces at TOS (Malloc), the used ones
+sab_block:	ds.l	SAB_STUECKE	; the pieces at TOS (sab_malloc), the used ones
 				; first; sab_block 0: no copies
 spk_bloecke:	ds.l	SAB_STUECKE	; sab_weg -> sab_parken
 spn_neu:	ds.l	1		; sab_park_nehmen: what the park lacks
@@ -6787,6 +7008,7 @@ sab_satz:	ds.l	1		; gefaerbt mit diesem Satz (0: noch nicht)
 sab_himmel:	ds.l	1		; Sky_colour, wie Thalion es hatte
 sab_boden:	ds.l	1		; Floor_colour, ebenso
 sab_puffer:	ds.l	1		; sab_ein_langwort
+sab_spread:	ds.l	16		; sab_boden_tabelle: Floor_spread in registers
 sab_gen:	ds.w	1		; und dessen Bau (ST_GEN)
 spn_treffer:	ds.w	1		; sab_park_nehmen: copies found in the park
 sab_aktiv:	ds.b	1		; gesetzt: ein 3D-Bild mit Abschriften laeuft
@@ -7067,14 +7289,17 @@ bsm_raus:
 ; a block boundary and visible, 1..5 planes, a multiple of sixteen rows,
 ; each sixteen with one set.  The mask is the same as in Maskiert_setzen:
 ; register 0 is transparent.  All checks come before the first write.
+; Everything else of 1..5 planes goes to Pm2_direct (since 2026-12-06):
+; the generic path only takes our own data (SCHIRM_FORMAT) and blocks too
+; big for the cache.
 ; ***************************************************************************
 Pm2_schnell:
-	cmp.w	#1,d6
-	bne	spm_nein
 	tst.w	d5
 	beq	spm_nein
 	cmp.w	#Data_depth,d5
 	bhi	spm_nein
+	cmp.w	#1,d6
+	bne	Pm2_direct		; wider: straight from the central cache
 	movem.l	d0-d7/a0-a4,-(sp)
 	move.w	d0,d2
 	and.w	#15,d2
@@ -7135,6 +7360,7 @@ spm_streifen:
 	rts
 spm_zurueck:
 	movem.l	(sp)+,d0-d7/a0-a4
+	bra	Pm2_direct		; not a tile: straight from the cache
 spm_nein:
 	ori.b	#1,ccr			; C an: der allgemeine Weg
 	rts
@@ -7196,6 +7422,358 @@ ZN	SET	ZN+1
 	ENDR
 	lea	16*SCRROW(a4),a4
 	rts
+
+; ***************************************************************************
+; Pm2_direct -- Put_masked_block2 of the ST for Thalion's data (1..5
+; planes) of any width and any X, straight from the central cache.
+;   IN : as Pm2_schnell.  OUT: C clear = drawn; C set = not handled (too
+;        big for the cache, NO_BLOCKCACHE, NO_PM2DIRECT): the generic path
+;        follows.  All registers are preserved.
+;
+; Until 2026-12-06 Quelle_aufweiten copied the cached lines into
+; pmo_puffer and the generic Maskiert_setzen (LIBRARY.S) set them: per
+; sixteen points it asked twice whether a block is visible (Bl_sichtbar),
+; ORed the mask and shifted and set each plane into two blocks, about
+; 1000 cycles per sixteen points, the copy on top; a front imp cost
+; 223 k cycles (profile of the imps' combat, map 449, Hatari STE).  Here
+; the visible target blocks are known before the loop, the converted lines
+; are read where the cache keeps them (sbc_slot, the same entry, hits and
+; parts as Quelle_aufweiten), and each target block is set once: its four
+; plane words are the right part of source block t-1, kept from the step
+; before, and the left part of source block t.  The mask is the OR of the
+; four words set (the OR of shifted planes is the shifted OR), as in
+; Maskiert_setzen, so it is not stored.  Transparent blocks are skipped,
+; opaque ones written.  X on a block boundary takes a loop of longs.
+; One difference to the generic path: that one draws nothing when the
+; block is bigger than pmo_puffer (6144 bytes on the ST, PMO_MAX in
+; LIBRARY.S); here the cache's limits hold (20 blocks, 199 lines).
+; Switches: NO_PM2DIRECT the way back (the generic path as before);
+; PM2CHECK draws both ways, keeps the generic one and counts (pm2c_*,
+; read in the debugger) the calls, the calls with a difference, the
+; longs that differ and the calls the generic path did not draw.
+; At the end of the file, see st_maskiert_16.
+; ***************************************************************************
+; SPD_SET -- set one target block: d0-d3.w = its four plane words, a2 =
+; target, a2 eight bytes further after it.  Changes d6.
+SPD_SET	MACRO
+	move.w	d0,d6
+	or.w	d1,d6
+	or.w	d2,d6
+	or.w	d3,d6			; the mask, 1 = set
+	beq.b	spt\@			; transparent
+	cmp.w	#-1,d6
+	beq.b	spv\@			; opaque
+	not.w	d6			; 1 = keep the screen
+	and.w	d6,(a2)
+	or.w	d0,(a2)+
+	and.w	d6,(a2)
+	or.w	d1,(a2)+
+	and.w	d6,(a2)
+	or.w	d2,(a2)+
+	and.w	d6,(a2)
+	or.w	d3,(a2)+
+	bra.b	spn\@
+spv\@:
+	move.w	d0,(a2)+
+	move.w	d1,(a2)+
+	move.w	d2,(a2)+
+	move.w	d3,(a2)+
+	bra.b	spn\@
+spt\@:
+	addq.l	#8,a2
+spn\@:
+	ENDM
+; SPD_PL Dn -- the next plane word of the source (a4)+, shifted by d4:
+; before, Dn = carry : last word; after, Dn = new carry : (left part OR
+; carry).  Changes d5.
+SPD_PL	MACRO
+	moveq	#0,d5
+	move.w	(a4)+,d5
+	ror.l	d4,d5			; right part : left part
+	swap	\1			; last word : carry
+	or.w	\1,d5
+	move.l	d5,\1
+	ENDM
+; SPD_CARRY Dn,offset -- the carry of the source word offset(a4) into Dn.
+SPD_CARRY	MACRO
+	moveq	#0,\1
+	move.w	\2(a4),\1
+	ror.l	d4,\1
+	ENDM
+
+Pm2_direct:
+	IFD	NO_PM2DIRECT
+	bra	spm_nein
+	ELSE
+	IFD	NO_BLOCKCACHE
+	bra	spm_nein
+	ELSE
+	movem.l	d0-d7/a0-a6,-(sp)
+	; ---- the cache entry, as Quelle_aufweiten finds it ----
+	moveq	#-1,d0			; offset bits: from d5 to the Amiga depth
+	lsl.w	d5,d0
+	and.w	#(1<<Data_depth)-1,d0
+	and.w	d0,d4
+	move.w	d6,d3			; all blocks
+	subq.w	#1,d7
+	bmi	spd_aus			; no lines (Block_beschneiden: never)
+	jsr	St_zeilen_pruefen
+	move.w	d1,a2			; first line
+	swap	d7
+	move.w	d4,d7
+	swap	d7			; offset bits<<16 + lines-1
+	IFD	CCMESS
+	move.w	#24,ccm_wer
+	ENDC
+	jsr	sbc_slot		; a3 = first line; destroys d0-d2, a1, a4
+	bne	spd_nein		; too big for the cache
+	; ---- source stride, target, shift ----
+	move.w	d6,d0
+	lsl.w	#3,d0
+	add.w	sbc_skip,d0
+	ext.l	d0
+	move.l	d0,a0			; bytes from line to line in the cache
+	move.w	d7,d5			; lines-1
+	move.l	Work_screen,a1
+	move.w	6(sp),d1		; Y, as passed
+	mulu.w	#SCRROW,d1
+	add.l	d1,a1
+	move.w	2(sp),d0		; X, as passed
+	move.w	d0,d4
+	and.w	#15,d4			; the shift
+	asr.w	#4,d0
+	ext.l	d0
+	lsl.l	#3,d0			; * TROW, X may lie left of the screen
+	add.l	d0,a1			; target block 0 of the first line
+	; ---- visible target blocks L..R ----
+	move.w	bl_links,d0
+	bpl.b	spd_l
+	moveq	#0,d0			; L
+spd_l:	move.w	d6,d1
+	subq.w	#1,d1			; n-1, the last source block
+	move.w	d1,d2
+	tst.w	d4
+	beq.b	spd_r0
+	addq.w	#1,d2			; n: the right part of the last
+spd_r0:	cmp.w	bl_rechts,d2
+	ble.b	spd_r
+	move.w	bl_rechts,d2		; R
+spd_r:	cmp.w	d2,d0
+	bgt	spd_aus			; nothing visible
+	; the source blocks L..min(R, n-1); the spill (target n) on its own
+	cmp.w	d1,d2
+	ble.b	spd_ohne
+	bset	#16,d4			; R = n: the spill (ror counts mod 64)
+	move.w	d1,d2
+spd_ohne:
+	sub.w	d0,d2			; source blocks - 1 (-1: the spill only)
+	move.w	d2,a5
+	tst.w	d0
+	beq.b	spd_l0
+	bset	#17,d4			; L > 0: the carry from block L-1
+spd_l0:	lsl.w	#3,d0
+	add.w	d0,a1			; target block L
+	add.w	d0,a3			; source block L
+	; ---- the lines: a1 target, a3 source; end at a6 ----
+	addq.w	#1,d5
+	mulu.w	#SCRROW,d5
+	lea	0(a1,d5.l),a6
+	IFD	PM2CHECK
+	bsr	pm2c_vorher
+	ENDC
+	tst.w	d4			; the shift (bits 16, 17 are flags)
+	beq	spd_z
+	; ---- X off the block boundary: each target block from two ----
+spd_zeile:
+	move.l	a1,a2
+	move.l	a3,a4
+	btst	#17,d4			; the carry from block L-1?
+	beq.b	spd_c0
+	SPD_CARRY d0,-8
+	SPD_CARRY d1,-6
+	SPD_CARRY d2,-4
+	SPD_CARRY d3,-2
+	bra.b	spd_c1
+spd_c0:	moveq	#0,d0
+	moveq	#0,d1
+	moveq	#0,d2
+	moveq	#0,d3
+spd_c1:	move.w	a5,d7
+	bmi.b	spd_spill
+spd_block:
+	SPD_PL	d0
+	SPD_PL	d1
+	SPD_PL	d2
+	SPD_PL	d3
+	SPD_SET
+	dbf	d7,spd_block
+spd_spill:
+	btst	#16,d4
+	beq.b	spd_weiter
+	swap	d0			; the carries as the last words
+	swap	d1
+	swap	d2
+	swap	d3
+	SPD_SET
+spd_weiter:
+	lea	SCRROW(a1),a1
+	add.l	a0,a3
+	cmpa.l	a6,a1
+	bne	spd_zeile
+	bra	spd_fertig
+	; ---- X on a block boundary: longs ----
+spd_z:
+	move.l	a1,a2
+	move.l	a3,a4
+	move.w	a5,d7
+spd_zblock:
+	move.l	(a4)+,d0		; planes 0, 1
+	move.l	(a4)+,d1		; planes 2, 3
+	move.l	d0,d6
+	or.l	d1,d6
+	move.w	d6,d5
+	swap	d6
+	or.w	d5,d6			; the mask, 1 = set
+	beq.b	spd_zt
+	cmp.w	#-1,d6
+	beq.b	spd_zv
+	move.w	d6,d5
+	swap	d6
+	move.w	d5,d6
+	not.l	d6			; 1 = keep, in both words
+	and.l	d6,(a2)
+	or.l	d0,(a2)+
+	and.l	d6,(a2)
+	or.l	d1,(a2)+
+	dbf	d7,spd_zblock
+	bra.b	spd_zweiter
+spd_zv:	move.l	d0,(a2)+
+	move.l	d1,(a2)+
+	dbf	d7,spd_zblock
+	bra.b	spd_zweiter
+spd_zt:	addq.l	#8,a2
+	dbf	d7,spd_zblock
+spd_zweiter:
+	lea	SCRROW(a1),a1
+	add.l	a0,a3
+	cmpa.l	a6,a1
+	bne.b	spd_z
+spd_fertig:
+	IFD	PM2CHECK
+	bsr	pm2c_vergleich
+	ENDC
+spd_aus:
+	movem.l	(sp)+,d0-d7/a0-a6
+	andi.b	#$FE,ccr		; C clear: drawn
+	rts
+spd_nein:
+	movem.l	(sp)+,d0-d7/a0-a6
+	bra	spm_nein
+	ENDC	; NO_BLOCKCACHE
+	ENDC	; NO_PM2DIRECT
+
+	IFD	PM2CHECK
+; pm2c_vorher -- PM2CHECK: the region Pm2_direct will set (target blocks
+; L..R of every line), noted and saved.  All registers are preserved.
+pm2c_vorher:
+	movem.l	d0/a2,-(sp)
+	move.l	a1,pm2c_start
+	move.l	a6,pm2c_ende
+	move.w	a5,d0
+	addq.w	#1,d0
+	btst	#16,d4
+	beq.b	pcv_b
+	addq.w	#1,d0			; the spill
+pcv_b:	lsl.w	#3,d0
+	move.w	d0,pm2c_breite
+	lea	pm2c_alt,a2
+	bsr.b	pm2c_aus
+	movem.l	(sp)+,d0/a2
+	rts
+; pm2c_aus -- the region of the screen into a2; pm2c_ein from a2 back.
+; Keep all registers.
+pm2c_aus:
+	movem.l	d0/a1-a3,-(sp)
+	move.l	pm2c_start,a1
+pca_z:	move.l	a1,a3
+	move.w	pm2c_breite,d0
+	lsr.w	#1,d0
+	subq.w	#1,d0
+pca_w:	move.w	(a3)+,(a2)+
+	dbf	d0,pca_w
+	lea	SCRROW(a1),a1
+	cmpa.l	pm2c_ende,a1
+	bne.b	pca_z
+	movem.l	(sp)+,d0/a1-a3
+	rts
+pm2c_ein:
+	movem.l	d0/a1-a3,-(sp)
+	move.l	pm2c_start,a1
+pce_z:	move.l	a1,a3
+	move.w	pm2c_breite,d0
+	lsr.w	#1,d0
+	subq.w	#1,d0
+pce_w:	move.w	(a2)+,(a3)+
+	dbf	d0,pce_w
+	lea	SCRROW(a1),a1
+	cmpa.l	pm2c_ende,a1
+	bne.b	pce_z
+	movem.l	(sp)+,d0/a1-a3
+	rts
+; pm2c_vergleich -- PM2CHECK, after Pm2_direct has drawn: its picture
+; noted, the region as before, the generic path drawn (Quelle_aufweiten,
+; Maskiert_setzen) and compared; the generic picture stays.  All registers
+; are preserved.
+pm2c_vergleich:
+	movem.l	d0-d7/a0-a6,-(sp)
+	lea	pm2c_neu,a2
+	bsr.b	pm2c_aus
+	lea	pm2c_alt,a2
+	bsr.b	pm2c_ein
+	addq.l	#1,pm2c_rufe
+	movem.l	64(sp),d0-d7/a0-a6	; as passed to Pm2_direct
+	jsr	Quelle_aufweiten
+	cmpa.w	#0,a0
+	beq.b	pcg_nicht		; the generic path draws nothing
+	jsr	Maskiert_setzen
+	move.l	pm2c_start,a1
+	lea	pm2c_neu,a2
+	moveq	#0,d2
+pcg_z:	move.l	a1,a3
+	move.w	pm2c_breite,d0
+	lsr.w	#2,d0
+	subq.w	#1,d0
+pcg_l:	cmpm.l	(a2)+,(a3)+
+	beq.b	pcg_g
+	addq.l	#1,d2
+pcg_g:	dbf	d0,pcg_l
+	lea	SCRROW(a1),a1
+	cmpa.l	pm2c_ende,a1
+	bne.b	pcg_z
+	add.l	d2,pm2c_diffs
+	tst.l	d2
+	beq.b	pcg_aus
+	addq.l	#1,pm2c_falsch
+	bra.b	pcg_aus
+pcg_nicht:
+	addq.l	#1,pm2c_nicht
+pcg_aus:
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+	SECTION	Fast_BSS,bss
+	even
+pm2c_rufe:	ds.l	1		; calls checked
+pm2c_falsch:	ds.l	1		; calls with a difference
+pm2c_diffs:	ds.l	1		; longs that differ
+pm2c_nicht:	ds.l	1		; calls the generic path did not draw
+pm2c_start:	ds.l	1
+pm2c_ende:	ds.l	1
+pm2c_breite:	ds.w	1
+pm2c_alt:	ds.b	SCRROW*ST_ZEILEN
+pm2c_neu:	ds.b	SCRROW*ST_ZEILEN
+	SECTION	Program,code
+	ENDC	; PM2CHECK
 
 ; ***************************************************************************
 ; The STE's blitter (05c a6, T165, passed 2026-11-27), only with
@@ -7616,3 +8194,379 @@ hsu_nein:
 	moveq	#1,d0			; Z clear
 hsu_raus:
 	rts
+
+	IFD	TIMERB_PROBE
+; ***************************************************************************
+; St_timerb_probe -- diagnostic switch TIMERB_PROBE (T180).  PROGRAMS=ST on
+; the Falcon shows the palette changes on wrong lines at VGA, right at RGB
+; (user, 2026-12-06).  What does Timer B count there?  Open_screen (ST.S)
+; calls it once, with the mode set and before Raster_install (MAIN.S):
+; for TBP_N frames Timer B counts in event mode as St_raster_vbl arms it,
+; and a VBL handler of its own, in front of TOS's, reads the counter and
+; on the Falcon the Videl's line counter VFC.  Then the result goes to
+; TIMERB.TXT beside the program, and the game starts as usual.
+;
+; Per frame: the events from one VBL to the next (Timer B fires at the
+; first event and then every TBP_R events, so a late interrupt loses no
+; event), on the Falcon the VFC at the first event and at event 1+TBP_R
+; (VFC counts half lines: its step over TBP_R events says how many lines
+; one event is) and at each VBL.  A late interrupt moves its VFC later,
+; never earlier: the smallest values count.  The machine, the monitor, the
+; mode and on the Falcon the Videl's timing registers head the file.
+;   All registers are preserved.  Never in an interrupt.
+; ***************************************************************************
+TBP_SKIP	equ	3		; frames before the measuring (the mode settles)
+TBP_N		equ	50		; frames measured
+TBP_R		equ	64		; Timer B reload behind the first event
+TBP_SZ		equ	10		; a frame's record: counter, interrupts, VFC at VBL, first, 1+TBP_R
+TBP_VREGS	equ	16		; Videl registers in tbp_vadr
+VIDEL_VFC	equ	$FFFF82A0	; Videl line counter, half lines (read only)
+MFP_AER		equ	$03		; active edge (bit 3: Timer B's input)
+MFP_VR		equ	$17		; vector register (bit 3: software end of interrupt)
+
+St_timerb_probe:
+	movem.l	d0-d7/a0-a4,-(sp)
+	; ---- what the machine says, while TOS may still be called ----
+	move.w	oldmode(a5),tbp_desk
+	move.l	#'_MCH',d0
+	jsr	St_cookie
+	move.l	d0,tbp_mch
+	move.w	#-1,tbp_monitor
+	move.w	#-1,tbp_modus
+	tst.b	St_falcon
+	beq.b	tbp_kein_f
+	move.w	#VgetMonitor,-(sp)
+	Xbios
+	addq.l	#2,sp
+	move.w	d0,tbp_monitor
+	move.w	#-1,-(sp)
+	move.w	#VsetMode,-(sp)
+	Xbios
+	addq.l	#4,sp
+	move.w	d0,tbp_modus
+	lea	tbp_vadr,a0		; the Videl's timing registers
+	lea	tbp_videl,a1
+	moveq	#TBP_VREGS-1,d1
+tbp_vr:	move.w	(a0)+,a2		; sign extended: $FFFF82xx
+	move.w	(a2),(a1)+
+	dbf	d1,tbp_vr
+tbp_kein_f:
+	move.b	MFP+MFP_AER,tbp_aer
+	move.b	MFP+MFP_VR,tbp_vr_mfp
+	move.b	$FFFF8260.w,tbp_shift
+	; ---- take Timer B and the VBL ----
+	clr.w	tbp_bild
+	move.w	sr,-(sp)
+	move.w	#$2700,sr
+	move.l	$70.w,tbp_alt_vbl
+	move.l	VEC_TIMERB.w,tbp_alt_tb
+	move.b	MFP+MFP_TBCR,tbp_alt_tbcr
+	move.b	MFP+MFP_IERA,tbp_alt_iera
+	move.b	MFP+MFP_IMRA,tbp_alt_imra
+	clr.b	MFP+MFP_TBCR
+	move.l	#tbp_tb,VEC_TIMERB.w
+	bset	#0,MFP+MFP_IERA
+	bset	#0,MFP+MFP_IMRA
+	move.l	#tbp_vbl,$70.w
+	move.w	(sp)+,sr
+	; ---- wait for the frames, at most three seconds (_hz_200) ----
+	move.l	$4BA.w,d7
+	add.l	#600,d7
+tbp_w:	cmp.w	#TBP_SKIP+TBP_N+1,tbp_bild
+	bhs.b	tbp_da
+	cmp.l	$4BA.w,d7
+	bhi.b	tbp_w
+tbp_da:
+	; ---- give back ----
+	move.w	sr,-(sp)
+	move.w	#$2700,sr
+	clr.b	MFP+MFP_TBCR
+	move.l	tbp_alt_vbl,$70.w
+	move.l	tbp_alt_tb,VEC_TIMERB.w
+	btst	#0,tbp_alt_iera
+	bne.b	tbp_g1
+	bclr	#0,MFP+MFP_IERA
+tbp_g1:	btst	#0,tbp_alt_imra
+	bne.b	tbp_g2
+	bclr	#0,MFP+MFP_IMRA
+tbp_g2:	move.b	#$FE,MFP+MFP_IPRA
+	move.b	#$FE,MFP+MFP_ISRA
+	move.b	tbp_alt_tbcr,MFP+MFP_TBCR
+	move.w	(sp)+,sr
+	bsr	tbp_schreiben
+	movem.l	(sp)+,d0-d7/a0-a4
+	rts
+
+; tbp_vbl -- the VBL: close the frame that ends here (Timer B's counter,
+; its interrupts, the VFC), arm Timer B for the next one, then TOS's VBL.
+; IPL 7 while it reads and arms, so Timer B does not come in between.
+tbp_vbl:
+	move.w	sr,-(sp)
+	or.w	#$0700,sr
+	movem.l	d0-d2/a0,-(sp)
+	moveq	#0,d1
+	tst.b	St_falcon
+	beq.b	tbv_f
+	move.w	VIDEL_VFC.w,d1
+tbv_f:	moveq	#0,d0
+	move.b	MFP+MFP_TBDR,d0		; running: the counter
+	clr.b	MFP+MFP_TBCR
+	move.w	tbp_bild,d2
+	cmp.w	#TBP_SKIP+TBP_N+1,d2
+	bhs.b	tbv_aus			; done: Timer B stays stopped
+	tst.w	d2
+	beq.b	tbv_neu			; the first VBL opens the first frame
+	subq.w	#1,d2			; the record of the frame that ends here
+	mulu.w	#TBP_SZ,d2
+	lea	tbp_daten,a0
+	add.l	d2,a0
+	move.w	d0,(a0)+		; the counter
+	move.w	tbp_ints,(a0)+		; the interrupts
+	move.w	d1,(a0)+		; VFC at this VBL
+	move.w	tbp_vfc_1,(a0)+		; VFC at the first event
+	move.w	tbp_vfc_r,(a0)+		; VFC at event 1+TBP_R
+tbv_neu:
+	addq.w	#1,tbp_bild
+	cmp.w	#TBP_SKIP+TBP_N+1,tbp_bild
+	bhs.b	tbv_aus
+	clr.w	tbp_ints
+	clr.w	tbp_vfc_1
+	clr.w	tbp_vfc_r
+	move.b	#1,MFP+MFP_TBDR		; stopped: loads the counter too
+	move.b	#$FE,MFP+MFP_IPRA
+	move.b	#8,MFP+MFP_TBCR		; event count mode, as St_raster_vbl
+	move.b	#TBP_R,MFP+MFP_TBDR	; running: only the reload
+tbv_aus:
+	movem.l	(sp)+,d0-d2/a0
+	move.w	(sp)+,sr
+	move.l	tbp_alt_vbl,-(sp)
+	rts
+
+; tbp_tb -- Timer B: count; on the Falcon the VFC at the first event and at
+; event 1+TBP_R.
+tbp_tb:
+	move.l	d0,-(sp)
+	addq.w	#1,tbp_ints
+	move.w	tbp_ints,d0
+	cmp.w	#2,d0
+	bhi.b	tbt_q
+	tst.b	St_falcon
+	beq.b	tbt_q
+	subq.w	#1,d0
+	beq.b	tbt_1
+	move.w	VIDEL_VFC.w,tbp_vfc_r
+	bra.b	tbt_q
+tbt_1:	move.w	VIDEL_VFC.w,tbp_vfc_1
+tbt_q:	move.b	#$FE,MFP+MFP_ISRA
+	move.l	(sp)+,d0
+	rte
+
+; tbp_schreiben -- the result as text to TIMERB.TXT.  Changes d0-d7, a0-a3.
+tbp_schreiben:
+	lea	tbp_text,a1
+	lea	tbp_t_kopf,a0
+	bsr	tbp_kopie
+	move.l	tbp_mch,d0
+	moveq	#8,d1
+	bsr	tbp_hex
+	lea	tbp_t_mon,a0
+	bsr	tbp_kopie
+	move.w	tbp_monitor,d0
+	moveq	#4,d1
+	bsr	tbp_hex
+	lea	tbp_t_modus,a0
+	bsr	tbp_kopie
+	move.w	tbp_modus,d0
+	moveq	#4,d1
+	bsr	tbp_hex
+	lea	tbp_t_desk,a0
+	bsr	tbp_kopie
+	move.w	tbp_desk,d0
+	moveq	#4,d1
+	bsr	tbp_hex
+	lea	tbp_t_zf,a0
+	bsr	tbp_kopie
+	move.w	St_zfaktor,d0
+	bsr	tbp_dez
+	lea	tbp_t_aer,a0
+	bsr	tbp_kopie
+	move.b	tbp_aer,d0
+	moveq	#2,d1
+	bsr	tbp_hex
+	lea	tbp_t_vr,a0
+	bsr	tbp_kopie
+	move.b	tbp_vr_mfp,d0
+	moveq	#2,d1
+	bsr	tbp_hex
+	lea	tbp_t_shift,a0
+	bsr	tbp_kopie
+	move.b	tbp_shift,d0
+	moveq	#2,d1
+	bsr	tbp_hex
+	tst.b	St_falcon
+	beq.b	tbs_spalten
+	lea	tbp_t_videl,a0
+	bsr	tbp_kopie
+	lea	tbp_vadr,a2
+	lea	tbp_videl,a3
+	moveq	#TBP_VREGS-1,d7
+tbs_vr:	move.b	#' ',(a1)+
+	move.w	(a2)+,d0
+	moveq	#4,d1
+	bsr	tbp_hex
+	move.b	#'=',(a1)+
+	move.w	(a3)+,d0
+	moveq	#4,d1
+	bsr	tbp_hex
+	dbf	d7,tbs_vr
+tbs_spalten:
+	lea	tbp_t_spalten,a0
+	bsr	tbp_kopie
+	; ---- one line a frame ----
+	lea	tbp_daten+(TBP_SKIP-1)*TBP_SZ,a2	; the frame before: its VBL
+	moveq	#TBP_SKIP,d6
+tbs_bild:
+	move.w	d6,d0
+	bsr	tbp_dez
+	move.w	TBP_SZ+2(a2),d1		; interrupts
+	moveq	#0,d0			; no interrupt: no event
+	tst.w	d1
+	beq.b	tbs_ev
+	subq.w	#1,d1			; 1 + (n-1)*R + (R - counter)
+	mulu.w	#TBP_R,d1
+	move.l	d1,d0
+	add.l	#1+TBP_R,d0
+	moveq	#0,d1
+	move.w	TBP_SZ+0(a2),d1
+	sub.l	d1,d0
+tbs_ev:	bsr	tbp_dez			; events
+	move.w	TBP_SZ+2(a2),d0
+	bsr	tbp_dez			; interrupts
+	move.w	TBP_SZ+0(a2),d0
+	bsr	tbp_dez			; the counter at the VBL
+	move.w	4(a2),d0
+	bsr	tbp_dez			; VFC at the VBL before
+	move.w	TBP_SZ+6(a2),d0
+	bsr	tbp_dez			; VFC at the first event
+	move.w	TBP_SZ+8(a2),d0
+	bsr	tbp_dez			; VFC at event 1+TBP_R
+	move.w	TBP_SZ+4(a2),d0
+	bsr	tbp_dez			; VFC at the VBL after
+	move.b	#13,(a1)+
+	move.b	#10,(a1)+
+	lea	TBP_SZ(a2),a2
+	addq.w	#1,d6
+	cmp.w	#TBP_SKIP+TBP_N,d6
+	blo.b	tbs_bild
+	; ---- the file ----
+	move.l	a1,d6
+	sub.l	#tbp_text,d6
+	clr.w	-(sp)			; Fcreate(name, 0)
+	pea	tbp_name
+	move.w	#Fcreate,-(sp)
+	Gemdos
+	addq.l	#8,sp
+	tst.l	d0
+	bmi.b	tbs_aus
+	move.w	d0,d5
+	pea	tbp_text		; Fwrite(handle, length, text)
+	move.l	d6,-(sp)
+	move.w	d5,-(sp)
+	move.w	#Fwrite,-(sp)
+	Gemdos
+	lea	12(sp),sp
+	move.w	d5,-(sp)		; Fclose(handle)
+	move.w	#Fclose,-(sp)
+	Gemdos
+	addq.l	#4,sp
+tbs_aus:
+	rts
+
+; tbp_kopie -- text a0 (end zero) to (a1)+.
+tbp_kopie:
+	move.b	(a0)+,(a1)+
+	bne.b	tbp_kopie
+	subq.l	#1,a1
+	rts
+
+; tbp_hex -- the low d1 nibbles of d0 as hex to (a1)+.  Changes d0-d2.
+tbp_hex:
+	move.w	d1,d2
+	lsl.w	#2,d2
+	ror.l	d2,d0			; the first nibble on top
+	subq.w	#1,d1
+tbh_l:	rol.l	#4,d0
+	move.b	d0,d2
+	and.w	#$F,d2
+	move.b	tbp_ziffern(pc,d2.w),(a1)+
+	dbf	d1,tbh_l
+	rts
+tbp_ziffern:
+	dc.b	'0123456789ABCDEF'
+
+; tbp_dez -- d0.w (unsigned) as a decimal number to (a1)+, right aligned
+; in seven places.  Changes d0-d2, a0.
+tbp_dez:
+	and.l	#$FFFF,d0
+	lea	tbp_zahl+8,a0
+	moveq	#0,d2			; digits
+tbd_l:	divu	#10,d0
+	swap	d0
+	add.b	#'0',d0
+	move.b	d0,-(a0)
+	clr.w	d0
+	swap	d0
+	addq.w	#1,d2
+	tst.l	d0
+	bne.b	tbd_l
+	moveq	#7,d1
+	sub.w	d2,d1
+	bra.b	tbd_r
+tbd_rl:	move.b	#' ',(a1)+
+tbd_r:	dbf	d1,tbd_rl
+	subq.w	#1,d2
+tbd_k:	move.b	(a0)+,(a1)+
+	dbf	d2,tbd_k
+	rts
+
+	SECTION	Fast_DATA,data
+tbp_vadr:	dc.w	$820E,$8210,$8266,$8282,$8284,$8286,$8288,$828A
+		dc.w	$828C,$82A2,$82A4,$82A6,$82A8,$82AA,$82AC,$82C2
+tbp_name:	dc.b	'TIMERB.TXT',0
+tbp_t_kopf:	dc.b	'TIMERB.TXT, Timer B probe (TIMERB_PROBE, T180)',13,10
+		dc.b	'_MCH=',0
+tbp_t_mon:	dc.b	' VgetMonitor=',0
+tbp_t_modus:	dc.b	' VsetMode=',0
+tbp_t_desk:	dc.b	' desktop=',0
+tbp_t_zf:	dc.b	' St_zfaktor=',0
+tbp_t_aer:	dc.b	13,10,'MFP AER=',0
+tbp_t_vr:	dc.b	' VR=',0
+tbp_t_shift:	dc.b	' 8260=',0
+tbp_t_videl:	dc.b	13,10,'Videl',0
+tbp_t_spalten:	dc.b	13,10,'  frame events   ints counter vfc_vbl  first   1+64 vfc_vbl',13,10,0
+	even
+
+	SECTION	Fast_BSS,bss
+tbp_daten:	ds.b	(TBP_SKIP+TBP_N)*TBP_SZ
+tbp_videl:	ds.w	TBP_VREGS
+tbp_mch:	ds.l	1
+tbp_alt_vbl:	ds.l	1
+tbp_alt_tb:	ds.l	1
+tbp_bild:	ds.w	1		; VBLs since the start of the probe
+tbp_ints:	ds.w	1		; Timer B interrupts in this frame
+tbp_vfc_1:	ds.w	1
+tbp_vfc_r:	ds.w	1
+tbp_monitor:	ds.w	1
+tbp_modus:	ds.w	1
+tbp_desk:	ds.w	1
+tbp_alt_tbcr:	ds.b	1
+tbp_alt_iera:	ds.b	1
+tbp_alt_imra:	ds.b	1
+tbp_aer:	ds.b	1
+tbp_vr_mfp:	ds.b	1
+tbp_shift:	ds.b	1
+tbp_zahl:	ds.b	8
+	even
+tbp_text:	ds.b	4096
+	SECTION	Program,code
+	ENDC

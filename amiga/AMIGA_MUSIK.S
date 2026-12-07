@@ -138,7 +138,11 @@ Musik_mischen:
 	moveq	#MISCHER_DSP,d0		; DSP, YM, no file
 	bra.b	.wahl
 .cpu:	moveq	#MISCHER_CPU,d0
-.wahl:	move.w	d0,MS_WAHL(a1)
+.wahl:
+	IFD	ZIEL_TT
+	moveq	#0,d0			; the TT: silent for now (AMIGA_TT.S)
+	ENDC
+	move.w	d0,MS_WAHL(a1)
 	move.l	a1,a0
 	bsr	Mischer_install
 .aus:	movem.l	(sp)+,d0/a0-a1

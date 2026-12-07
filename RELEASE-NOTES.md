@@ -1,5 +1,44 @@
 # Release notes
 
+## 0.9.7
+
+### The Atari TT (new, third machine)
+
+- **The game on the Atari TT030 with the Falcon's picture:** 32 colours per screen area in TT low's 256-colour mode (320x480). `ENGINETT.TOS` draws its 200 lines as on the Falcon and shows them line-doubled, with black borders above and below. The same `AMBER.TOS` starts it on a TT.
+- **Floor and ceiling textures in 3D**, as on the Falcon.
+- **Music: Big Alec's YM version**; the TT has no DSP.
+- **Fantasy intro, intro and extro** as on the Falcon, still silent.
+- **Tested in the Hatari emulator only.** We have no real TT; reports from TT owners are welcome.
+
+### Falcon and TT: the game variant
+
+- **New setting "Game variant"** in `AMBERCFG.PRG`: on a Falcon or a TT, choose the machine's own version (shown as `FALCON` or `TT`, the default) or the ST version (`ST`: the ST's fantasy intro, intro, game and extro, as on an STE, 16 colours, YM music). In `AMBER.INF` the line is `VARIANT=OWN` or `VARIANT=ST`. [Pictures and details](docs/testers/playing.md#the-settings-window-ambercfgprg).
+- The ST's programs take a Falcon or a TT for an STE. With a 68020 or faster, 3D maps keep floor and ceiling textures; on a 68060 (CT60) they run without `movep`.
+- They load into TT-RAM where there is some, and keep their caches and the YM music there.
+- The ST's intros start on a Falcon in any screen mode, and the desktop gets its screen mode back after every program.
+
+### Falcon
+
+- **60 Hz** (VGA monitors, a 60 Hz RGB desktop): the game keeps Thalion's 50 Hz clock, so animations and waits no longer run a fifth too fast.
+- **YM music in TT-RAM:** with `MUSIC=YM` the YM data go to TT-RAM where there is some (CT60).
+
+### ST/STE
+
+- **Faster combat:** monsters in the front row and the icons of the tactic field are drawn a faster way (a front monster in about a third of the time before), and monsters that zoom in and out are drawn from a cache.
+
+### All machines
+
+- **Combat pace:** on fast machines, spell effects, hits and zooms play at most 25 frames a second, the pace of a fast Amiga, instead of five to six times an A500's. Choosing actions is not slowed. Noticeable on fast Falcons, the CT60 above all.
+- **No more torn pictures:** a rare frame of garbage when the game switched screens is gone.
+- **Black between the programs:** the loader keeps the screen black from one program to the next and gives the desktop its colours back at the end.
+- **`AMBERCFG.PRG`** knows the TT and the game variant, explains each choice per machine, and leaves the start page out when it starts the game (`START.TXT` is still written).
+- **`install.py`** reports one line per step and, at the end, what each machine will play. [Sample](docs/testers/install-and-music.md).
+- **Pyrdacor's 1.22** (German and English, 13-10-2026): packages for it. The programs are those for 1.21, built for the new game files. The fixes of 1.22 in the game files come along (the map texts at the borders of the world map, for example); the fixes in Pyrdacor's game program do not, as the port runs Thalion's source.
+
+### Documentation
+
+- Developer docs: the TT as third target, the 50 Hz clock and the combat pace, the game variant, a fifth guide page on the 3D renderer's fast paths. Player guide: the game variant, the installer's report, the settings window on the Falcon, the TT and the STE.
+
 ## 0.9.6
 
 ### ST/STE

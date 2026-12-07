@@ -17,7 +17,7 @@ ST/STE.
 [amberport/ambermoon-atari-packages](https://github.com/amberport/ambermoon-atari-packages).
 This page is for building from source.
 
-**The short way is the [Quickstart in the README](../../README.md#quickstart):**
+**The short way is the [Quickstart](../../QUICKSTART.md):**
 put the game files into `ambermoon_gamedata/` next to the repository and
 run `sh tools/build_all.sh`. On Linux x86-64 the build fetches what else
 it needs. It is also where the versions of the game are listed with how
@@ -251,8 +251,8 @@ their own package names.
    *Check:* the closing lines say `Done in m:ss. No warnings.` (without
    `node`, its one warning) and `Built: Ambermoon Atari …` with the version
    of your game files,
-   `ATARI/AMBER.TOS` exists, and `ATARI/AMBFILES/` holds `ENGINE.TOS` and
-   `ENGINEST.TOS`.
+   `ATARI/AMBER.TOS` exists, and `ATARI/AMBFILES/` holds `ENGINE.TOS`,
+   `ENGINEST.TOS` and `ENGINETT.TOS`.
 
 ## macOS
 
@@ -318,8 +318,8 @@ is not planned.
 ## What comes out
 
 ```
-ATARI/AMBER.TOS           the loader: start this, on the Falcon or the ST
-ATARI/AMBFILES/           the programs of both machines, the game files
+ATARI/AMBER.TOS           the loader: start this, on the Falcon, the ST or the TT
+ATARI/AMBFILES/           the programs of all three machines, the game files
                           under 8.3 names, the save games, AMBER.INF,
                           BUILD.TXT (the build's name)
 build/                    everything intermediate; never part of the repository
@@ -331,9 +331,9 @@ folder starts a new game with the character editor, as on the Amiga.
 Settings, such as `MUSIC=OFF`, go into `ATARI/AMBFILES/AMBER.INF`
 (chapter 1).
 
-`sh tools/build_falcon.sh` or `sh tools/build_st.sh` builds one machine
-only; both write into the same `ATARI/`, and both take the game files on
-the command line too. `TESTBUILDS=1 sh tools/build_all.sh` also builds
+`sh tools/build_falcon.sh`, `sh tools/build_st.sh` or
+`sh tools/build_tt.sh` builds one machine only; each writes into the same
+`ATARI/` and takes the game files on the command line too. `TESTBUILDS=1 sh tools/build_all.sh` also builds
 the test versions of the intros and the extro (chapter 9).
 
 **Packages for others:** to hand the programs to someone without the

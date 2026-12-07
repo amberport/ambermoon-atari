@@ -1,0 +1,26 @@
+# The fixed walkthrough of a test round (user, 2026-12-06).
+# tools/testpaket.py puts it at the top of TESTS.TXT; lines with # stay out.
+# Plain ASCII, at most 72 columns: the Atari shows it as it is.
+=== WALKTHROUGH (every round, on every machine) ===
+
+Machines: Mega STE (4 MB, YM), Falcon 030, Falcon 060, Falcon with
+VARIANT=ST; the TT only when a row below asks for it.
+
+ 1. AMBER.TOS: fantasy intro and intro start and play a while (key).
+ 2. Load a save game in a town: walk in 2D, enter a house, talk to
+    someone, leave.
+ 3. Grandfather's cellar or a dungeon in 3D: walk, turn, a door, an
+    object, the automap.
+ 4. A fight to its end (e.g. your save "IMPS SCHWERT", one step
+    south).
+ 5. Rest; inventory and a character's screen; use an item.
+ 6. Several map changes 2D <-> 3D and back; save, load again.
+ 7. Quit to the desktop.
+
+Expected: no bombs, no hang, no missing or wrong graphics or colours,
+music plays, no message about missing memory, nothing slower than the
+last round.  Answer per machine, e.g. "STE ok, 060 step 4 bombs".
+
+Then the rows below: what changed in this round and where to look
+closer.  Answer per number, e.g. "T200 good".
+

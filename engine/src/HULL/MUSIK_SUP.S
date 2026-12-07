@@ -28,7 +28,8 @@
 ; (MAIN.S) schalten die Tonausgabe des Falcon ein und aus.
 ; Since 2026-10-23 the mixer, or none, is chosen at run time by MUSIC= in
 ; AMBER.INF beside the game files (OFF, DSP, CPU, YM; E17, Musik_inf_lesen).
-; Stand 2026-10-10: Im ST-Bau (ZIEL_ST) faellt der Mischer weg, siehe unten.
+; The ST build (since 2026-10-10) and the TT build (since 2026-12-02) drop
+; the mixer: MACHINE_YM_ONLY (vorspann.i), see below.
 ; Big Alecs YM-Fassung steht in MUSIK_YM.S, samt der Weiche Music_routine
 ; vor Thalions Spieler (der heisst darum Sa_spieler).
 ; Since 2026-10-12 the mixer itself is the module musik/MISCHER.S, shared
@@ -91,7 +92,7 @@ MI_CPU		equ	SET_CPU
 MI_YM		equ	SET_YM
 Musik_inf_lesen:
 	movem.l	d0-d1/a0,-(sp)
-	IFD	ZIEL_ST
+	IFNE	MACHINE_YM_ONLY	; ST and TT (vorspann.i)
 	move.b	#MI_YM,mi_wahl
 	ELSE
 	IFD	MUSIK_CPU
@@ -118,11 +119,11 @@ mi_wahl:
 	SECTION	Program,code
 
 ; ---------------------------------------------------------------------------
-; **ST/STE (ZIEL_ST, tools/baue_st.sh):** Beide Mischer brauchen den Ton
-; des Falcon und fallen im ST-Bau ganz weg (ueber 40 KB: Lautstaerketabelle,
-; Ring, DSP-Code).  Die drei Einsprunge fuer MAIN.S und Bibliothek_vbl
-; fuehren zum YM-Spieler (MUSIK_YM.S, seit 2026-10-10); ohne MUSIK_YM.BIN
-; oder mit MUSIC=OFF in AMBER.INF bleibt es still.
+; **ST/STE and TT (MACHINE_YM_ONLY, vorspann.i):** both mixers need the
+; Falcon's sound and are left out of these builds (over 40 KB: volume table,
+; ring, DSP code).  The three entries for MAIN.S and Bibliothek_vbl lead to
+; the YM player (MUSIK_YM.S, since 2026-10-10); without MUSIK_YM.BIN or with
+; MUSIC=OFF in AMBER.INF it stays silent.
 ; MU_CLOCK routine: in the measuring build FRAME_CLOCK the music is section
 ; 31 of the frame clock, inside the VBL's 21 (FRAME_CLOCK.S, 2026-11-20);
 ; by hand, as FC_DIRECT is defined only later (D3_FRAME.S).  Before the
@@ -138,7 +139,7 @@ MU_CLOCK	MACRO
 .mc_plain\@:
 	ENDM
 
-	IFD	ZIEL_ST
+	IFNE	MACHINE_YM_ONLY	; ST and TT (vorspann.i)
 	IFD	MUSIKMESS
 	fail	"MUSIKMESS misst den Falcon-Ton, im ST-Bau gibt es ihn nicht"
 	ENDC
@@ -629,7 +630,7 @@ mm_text:	ds.b	300+MM_HOECHSTENS*80
 	; the DMA ring: mu_ring_holen (Mxalloc mode 0), not mischer_chip.i
 
 	SECTION	Program,code
-	ENDC				; ZIEL_ST
+	ENDC				; MACHINE_YM_ONLY
 
 ; Die YM-Fassung und die Weiche Music_routine, in beiden Bauten.
 	INCLUDE	"src/HULL/MUSIK_YM.S"

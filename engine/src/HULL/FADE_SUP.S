@@ -122,7 +122,7 @@ sf_neu:
 	lsl.w	#2,d4
 	move.l	0(a1,d4.w),a0
 	move.w	d3,d0
-	bsr	Platz_setzen
+	jsr	Platz_setzen
 sf_neu_weiter:
 	addq.w	#1,d3
 	cmp.w	#PLAETZE,d3
@@ -192,7 +192,7 @@ sf_dim:
 	jsr	Dim_colours
 	lea	Fade_work,a0
 	move.w	d3,d0
-	bsr	Platz_setzen
+	jsr	Platz_setzen
 sf_platz_weiter:
 	addq.w	#1,d3
 	cmp.w	#PLAETZE,d3
@@ -224,20 +224,36 @@ Wait_4_fade:
 	rts
 
 ; ***************************************************************************
-; My_vsync -- ein Bild abwarten.  **Rettet alle Register.**
+; My_vsync -- wait for one frame.  **Preserves all registers.**
 ;
-; Das ist sein Vertrag, nicht unsere Vorsicht: sein Delay (HULL/VARIOUS.S)
-; zaehlt in d0 und ruft dazwischen My_vsync.  XBIOS darf d0-d2/a0-a2
-; ueberschreiben, und Vsync hinterlaesst dort den Bildzaehler -- d0 faengt
-; dann jedes Bild neu an, und Delay kehrt nie zurueck.  Am Savestate
-; nachgewiesen: Meldung "Kann nicht bereit gemacht werden." -> Display_text
-; -> Delay 10 -> Stillstand (Erkenntnis 178).
+; That is its contract, not our caution: Thalion's Delay (HULL/VARIOUS.S)
+; counts in d0 and calls My_vsync in between.  XBIOS may overwrite
+; d0-d2/a0-a2, and Vsync leaves the frame counter there -- d0 then starts
+; anew every frame, and Delay never returns.  Proven on a savestate:
+; message "Kann nicht bereit gemacht werden." -> Display_text -> Delay 10
+; -> standstill (finding 178).
+;
+; **One step of Thalion's 50 Hz clock** (Tick50_due, LIBRARY.S): at 60 Hz
+; a VBL without a tick is followed by one more, so that Delay counts 1/50 s
+; as on the Amiga.  At 50 Hz, and before the library's VBL runs, no VBL is
+; without a tick: one Vsync, as before.
 ; ***************************************************************************
 My_vsync:
 	movem.l	d0-d2/a0-a2,-(sp)
+	IFND	PACE_THALION
+	sf	t50_skipped
+	ENDC
 	move.w	#Vsync,-(sp)
 	Xbios
 	addq.l	#2,sp
+	IFND	PACE_THALION
+	tst.b	t50_skipped
+	beq.s	myv_out
+	move.w	#Vsync,-(sp)
+	Xbios
+	addq.l	#2,sp
+myv_out:
+	ENDC
 	movem.l	(sp)+,d0-d2/a0-a2
 	rts
 

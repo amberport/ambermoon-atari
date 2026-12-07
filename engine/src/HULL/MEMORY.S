@@ -328,7 +328,7 @@ mw_leeren:
 ; Mem_halten -- keep a freed file block (in use, not claimed, valid, with
 ; a file entry): its handle goes, its memory stays.  While the largest free
 ; block of ST-RAM is below MEM_RESERVE, the oldest revisit items go back
-; (Mem_alt_weg), this one last: it is the newest (E44).
+; (Mem_make_room), this one last: it is the newest (E44).
 ;   IN : a0 = the entry.  All registers are preserved.
 ; ***************************************************************************
 Mem_halten:
@@ -345,12 +345,48 @@ Mem_halten:
 	move.l	d0,mz_behalten_max
 	ENDC
 mh_grenze:
-	bsr	Mem_frei
+	moveq	#0,d0			; the reserve only
+	bsr	Mem_make_room
+	move.l	(sp)+,d0
+	rts
+
+; ***************************************************************************
+; Mem_make_room -- make room (E44; ST's wish of 2026-12-04): the oldest
+; revisit items go back (Mem_alt_weg), kept file blocks and the machine's
+; own, until the largest free block of ST-RAM is at least MEM_RESERVE and,
+; if d0 is not 0, the largest free block of mode d1 is at least
+; MEM_RESERVE + d0.  The one loop for every cache that makes room this way.
+;   IN : d0.l = the bytes the caller wants beyond the reserve (0: the
+;        reserve only), d1.w = the mode of the caller's request (Mxalloc:
+;        0 ST-RAM, 3 TT-RAM first; Malloc on TOS 1.0x).
+;   OUT: Z set if nothing was left to give back and the room is still
+;        missing.  All registers are preserved.
+; Calls GEMDOS: outside interrupts, like Mem_alt_weg.
+; ***************************************************************************
+Mem_make_room:
+	movem.l	d0-d3,-(sp)
+	move.l	d0,d2			; the bytes wanted
+	move.w	d1,d3			; their mode
+mmr_l:	bsr	Mem_frei		; the largest block of ST-RAM
 	cmp.l	#MEM_RESERVE,d0
-	bcc.b	mh_out
+	bcs.b	mmr_give
+	tst.l	d2
+	beq.b	mmr_ok			; the reserve only: there
+	moveq	#-1,d0			; the largest block of the caller's mode
+	move.w	d3,d1
+	jsr	Mxalloc_or_Malloc
+	sub.l	#MEM_RESERVE,d0
+	bcs.b	mmr_give		; not even the reserve
+	cmp.l	d2,d0
+	bcc.b	mmr_ok
+mmr_give:
 	bsr	Mem_alt_weg
-	bne.b	mh_grenze
-mh_out:	move.l	(sp)+,d0
+	bne.b	mmr_l
+	moveq	#0,d2			; Z: nothing left, no room
+	bra.b	mmr_out
+mmr_ok:	moveq	#1,d2			; not Z
+mmr_out:
+	movem.l	(sp)+,d0-d3		; (movem leaves the flags)
 	rts
 
 ; ***************************************************************************
@@ -608,28 +644,33 @@ Mxalloc_or_Malloc:
 	rts
 
 ; ***************************************************************************
-; Handle -> Tabelleneintrag in a0.  Z gesetzt, wenn das Handle nichts taugt.
+; Mem_eintrag -- handle -> its entry in memtab.
+;   IN : d0.b = handle (the original carries a byte)
+;   OUT: a0 = the entry; Z set if the handle is not in use (0, above
+;        MEM_MAX, an empty or a kept entry), a0 is then 0
+;   All other registers are preserved.
+;
+; The entry comes from mem_zeiger, one long per handle byte (T59, Falcon
+; Tempo's wish of 2026-12-05): no range check, no mulu.  Handle 0 and every
+; byte above MEM_MAX point at mem_leer, an entry that is always empty, so
+; the one tst.l MEM_ADR answers for all of them.  Claim_pointer,
+; Free_pointer and Block_adresse do the same lines inline, because they run
+; 50-100 times a 3D frame each.  Nothing may write to mem_leer: every path
+; writes an entry only when Z is clear.
 ; ***************************************************************************
 Mem_eintrag:
-	movem.l	d1,-(sp)
-	move.w	d0,d1
-	and.w	#$FF,d1			; das Original fuehrt ein Byte
-	beq.b	me_nix
-	subq.w	#1,d1
-	cmp.w	#MEM_MAX,d1
-	bcc.b	me_nix
-	mulu.w	#MEM_SZ,d1
-	lea	memtab,a0
-	add.l	d1,a0
-	tst.l	MEM_ADR(a0)		; belegt?  setzt Z, wenn nicht
-	movem.l	(sp)+,d1
-	rts
-me_nix:
-	sub.l	a0,a0
-	moveq	#0,d1			; Z setzen
-	tst.w	d1
-	movem.l	(sp)+,d1
-	rts
+	move.l	d1,-(sp)
+	moveq	#0,d1
+	move.b	d0,d1
+	add.w	d1,d1
+	add.w	d1,d1
+	lea	mem_zeiger,a0
+	move.l	(a0,d1.w),a0
+	move.l	(sp)+,d1
+	tst.l	MEM_ADR(a0)		; in use?  Z if not
+	bne.b	me_ok
+	sub.l	a0,a0			; suba leaves Z set
+me_ok:	rts
 
 ; ***************************************************************************
 ; Claim_pointer -- the address of a handle; counts the claim up.
@@ -640,10 +681,19 @@ me_nix:
 ; Zaehlt hoch, bei 255 nicht weiter (0:$24B30).
 ;
 ; Block_adresse -- dasselbe ohne Zaehlen, fuer unsere eigene Schicht.
+; Both find the entry as Mem_eintrag does, inline (T59).
 ; ***************************************************************************
 Claim_pointer:
 	move.l	a0,-(sp)
-	bsr	Mem_eintrag
+	move.l	d1,-(sp)
+	moveq	#0,d1
+	move.b	d0,d1
+	add.w	d1,d1
+	add.w	d1,d1
+	lea	mem_zeiger,a0
+	move.l	(a0,d1.w),a0
+	move.l	(sp)+,d1
+	tst.l	MEM_ADR(a0)
 	beq.b	cp_nix
 	addq.b	#1,MEM_ZAHL(a0)
 	bcc.b	cp_zaehlt
@@ -662,7 +712,15 @@ cp_nix:
 
 Block_adresse:
 	move.l	a0,-(sp)
-	bsr	Mem_eintrag
+	move.l	d1,-(sp)
+	moveq	#0,d1
+	move.b	d0,d1
+	add.w	d1,d1
+	add.w	d1,d1
+	lea	mem_zeiger,a0
+	move.l	(a0,d1.w),a0
+	move.l	(sp)+,d1
+	tst.l	MEM_ADR(a0)
 	beq.b	cp_nix
 	bra.b	cp_adr
 
@@ -674,7 +732,15 @@ Block_adresse:
 ; ***************************************************************************
 Free_pointer:
 	move.l	a0,-(sp)
-	bsr	Mem_eintrag
+	move.l	d1,-(sp)
+	moveq	#0,d1
+	move.b	d0,d1
+	add.w	d1,d1
+	add.w	d1,d1
+	lea	mem_zeiger,a0
+	move.l	(a0,d1.w),a0
+	move.l	(sp)+,d1
+	tst.l	MEM_ADR(a0)
 	beq.b	fp_out
 	tst.b	MEM_ZAHL(a0)
 	beq.b	fp_out
@@ -1062,7 +1128,24 @@ kam_weiter:
 	movem.l	(sp)+,d0/a0
 	rts
 
+	SECTION	Fast_DATA,data
+; mem_zeiger -- the entry of every handle byte (Mem_eintrag): 0 and the
+; bytes above MEM_MAX lead to mem_leer, 1 to MEM_MAX to their place in
+; memtab.
+mem_zeiger:
+	dc.l	mem_leer
+mz_n	set	0
+	rept	MEM_MAX
+	dc.l	memtab+mz_n*MEM_SZ
+mz_n	set	mz_n+1
+	endr
+	rept	255-MEM_MAX
+	dc.l	mem_leer
+	endr
+
 	SECTION	Fast_BSS,bss
+mem_leer:	ds.b	MEM_SZ		; an entry that is always empty (Mem_eintrag)
+	even
 Notweg:	ds.b	1			; gesetzt: Out_of_memory steht offen
 	even
 mem_hoch:	ds.w	1		; places of memtab given out so far

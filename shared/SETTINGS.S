@@ -9,6 +9,7 @@
 ; **The file**, plain text next to the game files (ATARI\AMBFILES\):
 ;
 ;	; Ambermoon settings
+;	VARIANT=OWN      ; ST: Falcon and TT start the ST's programs (loader)
 ;	MUSIC=DSP        ; OFF, DSP, CPU, YM
 ;	PLAIN_ST=NO      ; NO: as detected; YES: an STE runs like a plain ST
 ;	COARSE_WALLS=NO  ; YES: coarse 3D walls while the view moves (D10)
@@ -29,11 +30,15 @@
 ;   Settings_read  a0 = file name, with its path.  Fills the results.
 ;                  d0 = 0 read, -1 no file (then every result is SET_NONE).
 ;   Settings_text  a0 = buffer of SET_TEXT_LEN bytes.  Writes one line for
-;                  the screen, "AMBER.INF: MUSIC=DSP PLAIN_ST=NO", CR LF,
+;                  the screen, "AMBER.INF: VARIANT=OWN MUSIC=DSP ...", CR LF,
 ;                  null; "-" for a key the file does not name.
 ; Both keep every register except the stated d0.
 ;
 ; **Results** (bytes, SET_NONE = -1 when the file does not say):
+;   Settings_variant   SET_OWN, SET_ST, the game variant (the loader
+;                      AMBER.TOS, on Falcon and TT; the ST always starts
+;                      its own).  First in set_table and set_help: it
+;                      decides what the lines below mean (AMBERCFG.PRG).
 ;   Settings_music     SET_OFF, SET_DSP, SET_CPU, SET_YM (= MI_* in
 ;                      HULL/MUSIK_SUP.S)
 ;   Settings_plain_st  SET_NO, SET_YES
@@ -49,7 +54,7 @@ SET_MAX		equ	2048		; bytes of AMBER.INF that are read (512 cut the
 SET_TOKEN	equ	16		; a key or value, 15 characters and the null
 SET_TEXT_LEN	equ	128		; the buffer for Settings_text (every key
 					; with its longest value and an unknown
-					; key: 99 bytes)
+					; key: 112 bytes)
 
 SET_NONE	equ	-1
 SET_OFF		equ	0		; MUSIC
@@ -60,6 +65,8 @@ SET_NO		equ	0		; PLAIN_ST, COARSE_WALLS
 SET_YES		equ	1
 SET_OPEN	equ	0		; LOWER_BORDER
 SET_CLOSED	equ	1
+SET_OWN		equ	0		; VARIANT
+SET_ST		equ	1
 
 ; ---------------------------------------------------------------------------
 ; Settings_read -- a0 = file name.  d0 = 0 read, -1 no file.
@@ -316,6 +323,9 @@ set_find:
 ; The keys: offset of the result byte, the key, its values, an extra null.
 	even
 set_table:
+	dc.w	Settings_variant-Settings
+	dc.b	"VARIANT",0,"OWN",0,"ST",0,0
+	even
 	dc.w	Settings_music-Settings
 	dc.b	"MUSIC",0,"OFF",0,"DSP",0,"CPU",0,"YM",0,0
 	even
@@ -334,9 +344,9 @@ set_table:
 ; ---------------------------------------------------------------------------
 ; set_help -- for AMBERCFG.PRG: one entry per key, in the order of set_table:
 ;   dc.b  the number of the default value on the Falcon, the same on the
-;         ST (what a program does without the line), the machines
-;         (SET_FOR_*), the title, then one text per value in the order of
-;         set_table, an extra null; then even.
+;         ST (what a program does without the line; the TT takes the
+;         ST's), the machines (SET_FOR_*), the title, then one text per
+;         value in the order of set_table, an extra null; then even.
 ; The texts hold for both machines and do not say which value is the
 ; default: the tool marks it from the two numbers.  Every text is at most
 ; 34 characters: AMBERCFG.PRG cuts it there (EXP_W), the value's button
@@ -344,12 +354,23 @@ set_table:
 ; set_table gets its entry here; tools/amber.inf says the same in its
 ; comments.  SET_FOR_NONE: a developer switch; the
 ; tool does not show it and keeps its value when it saves.
+;
+; **The machines** (SET_FOR_*): BOTH is every machine, the TT too.  FALCON
+; is the Falcon alone, ST the ST family alone (ST, STE, Mega STE), FALCON_TT
+; the Falcon and the TT, not the ST.  The TT is a machine of its own
+; (_MCH high word 2), not an ST and not a Falcon.
 SET_FOR_BOTH	equ	0
 SET_FOR_FALCON	equ	1
 SET_FOR_ST	equ	2
 SET_FOR_NONE	equ	3
+SET_FOR_FALCON_TT equ	4
 
 set_help:
+	dc.b	SET_OWN,SET_OWN,SET_FOR_FALCON_TT
+	dc.b	"Game variant",0
+	dc.b	"the machine's own, 256 colours",0
+	dc.b	"as an STE: 16 colours, YM music",0,0
+	even
 	dc.b	SET_DSP,SET_YM,SET_FOR_BOTH	; the ST plays YM unless OFF
 	dc.b	"Music",0
 	dc.b	"no sound",0
@@ -381,6 +402,7 @@ set_t_empty:	dc.b	"=",0
 
 ; The results.  In the code section of the includer, written at run time.
 Settings:
+Settings_variant:	dc.b	SET_NONE
 Settings_music:		dc.b	SET_NONE
 Settings_plain_st:	dc.b	SET_NONE
 Settings_coarse_walls:	dc.b	SET_NONE

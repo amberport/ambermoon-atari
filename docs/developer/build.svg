@@ -43,28 +43,39 @@
   <path d="M240,283 L254,283" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
   <path d="M472,283 L486,283" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
   <path d="M704,283 L718,283" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
-  <path d="M240,320 L240,346" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
-  <path d="M712,320 L712,346" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
-  <rect x="24" y="348" width="440" height="170" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <path d="M170,320 L170,346" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M480,320 L480,346" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M790,320 L790,346" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="348" width="293" height="170" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
   <text x="36" y="368" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Falcon · build_falcon.sh</text>
-  <text x="36" y="386" font-size="12" fill="#333" xml:space="preserve">build_engine.sh: the DSP mixer (a56 or musik_dsp.dsp),</text>
-  <text x="36" y="403" font-size="12" fill="#333" xml:space="preserve">einheiten_verbinden.py (export lists),</text>
-  <text x="36" y="420" font-size="12" fill="#333" xml:space="preserve">vasm -m68030 -esc -align engine.s and spiel.s,</text>
-  <text x="36" y="437" font-size="12" fill="#333" xml:space="preserve">vlink -b ataritos → ENGINE.TOS;</text>
-  <text x="36" y="454" font-size="12" fill="#333" xml:space="preserve">68000 cross-check; fantasy intro, intro, extro</text>
-  <text x="36" y="471" font-size="12" fill="#333" xml:space="preserve">(amiga_programm.py: K1, K2, K3), loader,</text>
-  <text x="36" y="488" font-size="12" fill="#333" xml:space="preserve">source checks, appendices → build/doku/</text>
-  <rect x="496" y="348" width="440" height="170" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
-  <text x="508" y="368" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">ST · build_st.sh</text>
-  <text x="508" y="386" font-size="12" fill="#333" xml:space="preserve">the same sources, VASM_CPU=68000, -DZIEL_ST=1,</text>
-  <text x="508" y="403" font-size="12" fill="#333" xml:space="preserve">no DSP mixer → ENGINEST.TOS;</text>
-  <text x="508" y="420" font-size="12" fill="#333" xml:space="preserve">st_palettes.py build → STPAL.DAT (D1),</text>
-  <text x="508" y="437" font-size="12" fill="#333" xml:space="preserve">the palette editor's page;</text>
-  <text x="508" y="454" font-size="12" fill="#333" xml:space="preserve">FANTSYST.TOS, INTROST.TOS, EXTROST.TOS,</text>
-  <text x="508" y="471" font-size="12" fill="#333" xml:space="preserve">the loader</text>
-  <path d="M244,518 L244,544" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
-  <path d="M716,518 L716,544" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="36" y="386" font-size="12" fill="#333" xml:space="preserve">build_engine.sh: the DSP mixer</text>
+  <text x="36" y="403" font-size="12" fill="#333" xml:space="preserve">(a56 or musik_dsp.dsp), export lists,</text>
+  <text x="36" y="420" font-size="12" fill="#333" xml:space="preserve">vasm -m68030 -esc -align engine.s and</text>
+  <text x="36" y="437" font-size="12" fill="#333" xml:space="preserve">spiel.s, vlink -b ataritos → ENGINE.TOS;</text>
+  <text x="36" y="454" font-size="12" fill="#333" xml:space="preserve">68000 cross-check; fantasy intro, intro,</text>
+  <text x="36" y="471" font-size="12" fill="#333" xml:space="preserve">extro (amiga_programm.py: K1, K2, K3),</text>
+  <text x="36" y="488" font-size="12" fill="#333" xml:space="preserve">loader, source checks, appendices</text>
+  <rect x="334" y="348" width="292" height="170" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="346" y="368" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">ST · build_st.sh</text>
+  <text x="346" y="386" font-size="12" fill="#333" xml:space="preserve">the same sources, VASM_CPU=68000,</text>
+  <text x="346" y="403" font-size="12" fill="#333" xml:space="preserve">-DZIEL_ST=1, no DSP mixer</text>
+  <text x="346" y="420" font-size="12" fill="#333" xml:space="preserve">→ ENGINEST.TOS;</text>
+  <text x="346" y="437" font-size="12" fill="#333" xml:space="preserve">st_palettes.py build → STPAL.DAT (D1),</text>
+  <text x="346" y="454" font-size="12" fill="#333" xml:space="preserve">the palette editor's page;</text>
+  <text x="346" y="471" font-size="12" fill="#333" xml:space="preserve">FANTSYST.TOS, INTROST.TOS,</text>
+  <text x="346" y="488" font-size="12" fill="#333" xml:space="preserve">EXTROST.TOS, the loader</text>
+  <rect x="643" y="348" width="293" height="170" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="655" y="368" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">TT · build_tt.sh</text>
+  <text x="655" y="386" font-size="12" fill="#333" xml:space="preserve">the Falcon's sources, -DZIEL_TT=1,</text>
+  <text x="655" y="403" font-size="12" fill="#333" xml:space="preserve">68030: FALCON_LIB.S, and TT.S</text>
+  <text x="655" y="420" font-size="12" fill="#333" xml:space="preserve">instead of FALCON.S; no DSP mixer</text>
+  <text x="655" y="437" font-size="12" fill="#333" xml:space="preserve">→ ENGINETT.TOS; the Falcon's intros</text>
+  <text x="655" y="454" font-size="12" fill="#333" xml:space="preserve">(tt_intros.sh) → FANTSYTT.TOS,</text>
+  <text x="655" y="471" font-size="12" fill="#333" xml:space="preserve">INTROTT.TOS, EXTROTT.TOS, the loader</text>
+  <path d="M170,518 L170,544" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M480,518 L480,544" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M790,518 L790,544" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
   <rect x="24" y="546" width="912" height="52" rx="6" fill="#ececec" stroke="#666666"/>
-  <text x="36" y="566" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">ATARI/ · AMBER.TOS and CREDITS.TXT on top, AMBFILES/ with both machines' programs, game files (8.3), SAVE.00–SAVE.10, BUILD.TXT</text>
-  <text x="36" y="582" font-size="12" fill="#333" xml:space="preserve">*.INF and the other machine's last delivery stay; everything else is replaced</text>
+  <text x="36" y="566" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">ATARI/ · AMBER.TOS and CREDITS.TXT on top, AMBFILES/ with the programs of all three machines, game files (8.3), SAVE.00–SAVE.10, BUILD.TXT</text>
+  <text x="36" y="582" font-size="12" fill="#333" xml:space="preserve">*.INF and the other machines' last deliveries stay; everything else is replaced</text>
 </svg>

@@ -69,7 +69,8 @@ The consequences:
   cache, the ST's colour tables and copies, the 3D renderer's wall forms
   on the ST), as long as it stays in our layer and Thalion's code and
   data remain untouched. All caches follow one rule: they grow
-  while the largest free block keeps `MEM_RESERVE`, and what speeds up
+  while the largest free block of ST-RAM keeps `MEM_RESERVE`
+  (`Mem_make_room`), and what speeds up
   the running game goes last; revisit items (file blocks kept after
   `Free_memory`, the ST's parks) go first, oldest first, by one clock.
 
@@ -82,7 +83,7 @@ The consequences:
 | **Name boundary** | some 400 names: appendix B | |
 | Our library | `engine/src/`: drawing, double buffer, mouse, memory, files, colours | us |
 | Pieces of `AM2_CPU` | `build/am2cpu_daten.i`, `build/am2cpu_code.i`: Thalion's 3D pieces (the heads our renderer calls, the whole routines as `<name>_thalion`, chapter 7), `Fade_colour`, the music player, palettes, icons, pointers | Thalion's, extracted at build time (appendix C) |
-| Hardware | `FALCON.S` or `ST.S`, `FALCON_LIB.S` or `ST_LIB.S`, the hardware parts of `RASTER.S`, `MUSIK_SUP.S`, the mouse and keyboard parts of `LIBRARY.S` and `VARIOUS_SUP.S` | us |
+| Hardware | `FALCON.S`, `TT.S` or `ST.S`, `FALCON_LIB.S` (Falcon and TT) or `ST_LIB.S`, the hardware parts of `RASTER.S`, `MUSIK_SUP.S`, the mouse and keyboard parts of `LIBRARY.S` and `VARIOUS_SUP.S` | us |
 | TOS | only through the macros `Gemdos`, `Bios`, `Xbios` | |
 
 Thalion's `HULL/` files belong to the library unit but are released
@@ -124,7 +125,7 @@ file.
    MUSIK_SUP.S / MUSIK_YM.S ──────► musik/MISCHER.S (+ MUSIK_DSP.A56)
    │
    ▼
- hardware                          FALCON.S | ST.S + ST_LIB.S, RASTER.S (Timer B on the ST)
+ hardware                          FALCON.S | TT.S | ST.S + ST_LIB.S, RASTER.S (Timer B on the ST)
    │
    ▼
  TOS                               only Gemdos / Bios / Xbios (FALCON_OFF.S)
@@ -160,7 +161,9 @@ Main_loop (MAIN.S)
                                       in gradient lines: bank + colour 25 -> slot
  └ Thalion's Handle_input
  └ Switch_screens (LIBRARY.S)
-    Schirmwechsel                    Thalion's Draw_HDOBs, pointer into the back
+    Schirmwechsel                    in a combat round no sooner than 1/25 s after
+                                     the frame before (Combat_pace, D15);
+                                     Thalion's Draw_HDOBs, pointer into the back
                                      screen, swap, Anzeige_setzen (wait for VBL),
                                      pointer out, Thalion's Erase_HDOBs
     Thalion's ScrQ_handler
@@ -214,8 +217,9 @@ an address. Chapter 8 has the details.
 `Raster_vbl` (`RASTER.S`, in the TOS VBL queue) → `Bibliothek_vbl`
 (`LIBRARY.S`): `VBL_counter`, picture base, `Maus_vbl` (button state and
 one mouse event for Thalion's `Read_Mev`), the pointer follows the mouse
-in the shown screen, Thalion's `VblQ_handler`, `Musik_vbl`. Chapter 3
-has the order and the reasons.
+in the shown screen, Thalion's `VblQ_handler` once per 1/50 s (at 60 Hz
+not in every VBL: Thalion's 50 Hz clock, `Tick50_due`), `Musik_vbl`.
+Chapter 3 has the order and the reasons.
 
 ### Input
 
@@ -228,28 +232,42 @@ character (`Keymap` file) → the module's `.Kev` list. A module without
 these lists takes no input: a module descriptor left as a zero
 placeholder in `*_STUBS.S` locks every key.
 
-## Two targets
+## Three targets
 
-One source tree builds both. `build_all.sh` builds both, so a change for
-the Falcon that breaks the ST shows at once; `build_falcon.sh` and
-`build_st.sh` build one each. Both deliver into the shared `ATARI/`.
+One source tree builds the Falcon030, the ST family and the TT.
+`build_all.sh` builds all three, so a change for one machine that breaks
+another shows at once; `build_falcon.sh`, `build_st.sh` and
+`build_tt.sh` build one each. All deliver into the shared `ATARI/`.
 
-| | Falcon030 | ST/STE |
-|---|---|---|
-| Program | `AMBER.TOS` (one loader for both, cookie `_MCH`), `AMBFILES/ENGINE.TOS`, 68030 | `AMBER.TOS`, `AMBFILES/ENGINEST.TOS`, 68000, `-DZIEL_ST=1` (`tools/build_st.sh`) |
-| Screen | 320×200, 8 planes, 256 colours | 320×200, 4 planes, 16 registers |
-| Hardware file | `FALCON.S` | `ST.S`, same names (`Open_screen`, `Close_screen` …) |
-| Colour when drawing | bank of the line + colour number | table per screen area: colour number → register (`ST_LIB.S`) |
-| Palettes per screen area | colour banks, no interrupt | Timer B reloads the 16 registers at each border |
-| Gradients (`R_range`) | one slot per line in banks 3–7 | the sky of 3D cities in 8 Timer B steps; other gradients flat |
-| 3D walls and objects | our loops on Thalion's blocks | our loops on the ST's colour copies; walls from the renderer's forms once they are made (chapter 7) |
-| 3D floors and ceilings | yes (Thalion's 68020 code, chosen by `_CPU`; its texel loop ours, D9) | no |
-| Music | Paula emulated, mixed on the DSP or the CPU; or YM | YM (Big Alec's arrangement) |
-| Machine detection | cookies `_CPU`, `_SND` | cookies `_MCH`, `_VDO`; STE colours and fine scrolling when present |
+| | Falcon030 | ST/STE | TT |
+|---|---|---|---|
+| Program | `AMBER.TOS` (one loader for all, cookie `_MCH`), `AMBFILES/ENGINE.TOS`, 68030 | `AMBER.TOS`, `AMBFILES/ENGINEST.TOS`, 68000, `-DZIEL_ST=1` (`tools/build_st.sh`) | `AMBER.TOS`, `AMBFILES/ENGINETT.TOS`, 68030, `-DZIEL_TT=1` (`tools/build_tt.sh`) |
+| Screen | 320×200, 8 planes, 256 colours | 320×200, 4 planes, 16 registers | TT low, 320×480, 8 planes, 256 colours; our 200 lines shown line-doubled (chapter 6) |
+| Hardware file | `FALCON.S` | `ST.S`, same names (`Open_screen`, `Close_screen` …) | `TT.S`, same names |
+| Drawing library | `FALCON_LIB.S` | `ST_LIB.S` | `FALCON_LIB.S`, the Falcon's |
+| Colour when drawing | bank of the line + colour number | table per screen area: colour number → register (`ST_LIB.S`) | as the Falcon |
+| Palettes per screen area | colour banks, no interrupt | Timer B reloads the 16 registers at each border | colour banks; 256 Amiga words `$0RGB`, written in the border |
+| Gradients (`R_range`) | one slot per line in banks 3–7 | the sky of 3D cities in 8 Timer B steps; other gradients flat | as the Falcon |
+| 3D walls and objects | our loops on Thalion's blocks | our loops on the ST's colour copies; walls from the renderer's forms once they are made (chapter 7) | as the Falcon |
+| 3D floors and ceilings | yes (Thalion's 68020 code, chosen by `_CPU`; its texel loop ours, D9) | no | yes, as the Falcon |
+| Music | Paula emulated, mixed on the DSP or the CPU; or YM | YM (Big Alec's arrangement) | YM, as the ST |
+| Intros and extro | `FANTASY.TOS`, `INTRO.TOS`, `EXTRO.TOS` | `FANTSYST.TOS`, `INTROST.TOS`, `EXTROST.TOS` | none; the loader starts the engine with its own start menu |
+| Machine detection | cookies `_CPU`, `_SND` | cookies `_MCH`, `_VDO`; STE colours and fine scrolling when present | cookie `_CPU` |
+
+**The TT shares the drawing with the Falcon and the music with the
+ST.** TT low has the Falcon's screen format (320 pixels, eight
+interleaved planes, 256 colours), so `FALCON_LIB.S` draws it unchanged,
+with its colour banks; the 68030 takes the Falcon's 3D path, floors
+included. What is the TT's own is the edge to the hardware: `TT.S` in
+place of `FALCON.S` (the screen mode, the 480 lines, the palette), and
+`FALCON_LIB.S` hands its colours to `TT.S` (`Colours_write`,
+`Colours_vbl`) instead of writing the Videl's registers. The YM player
+is the ST's (`MACHINE_YM_ONLY` in `vorspann.i`). The engine has been run
+in Hatari as a TT, not yet on a real TT.
 
 Where the machines differ inside a shared routine, `LIBRARY.S` calls the
 machine part under a neutral name that `FALCON_LIB.S` and `ST_LIB.S` both
-define, for example `Zeilenfarbe` (the bank on the Falcon, the table on
-the ST) or `Quelle_aufweiten`; everything else is shared (library split,
+define, for example `Zeilenfarbe` (the bank on the Falcon and the TT,
+the table on the ST) or `Quelle_aufweiten`; everything else is shared (library split,
 chapter 5). Every build also assembles a 68000 cross-check
 of the Falcon library, so no 68020 instruction slips into shared code.

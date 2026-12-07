@@ -10,7 +10,11 @@ Exec_zeiger:
 Vier_nach_acht:
 	dc.b	$00,$11,$22,$33,$44,$55,$66,$77,$88,$99,$AA,$BB,$CC,$DD,$EE,$FF
 Text_kein_falcon:
+	IFD	ZIEL_TT
+	dc.b	"Needs a TT with a colour monitor.",13,10
+	ELSE
 	dc.b	"Braucht einen Falcon an RGB oder VGA.",13,10
+	ENDC
 	dc.b	"Taste druecken.",13,10,0
 Text_cursor_aus:
 	dc.b	27,'f',0

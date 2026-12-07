@@ -49,6 +49,15 @@ MFP_TBCR	equ	$1B		; Timer B Control
 MFP_TBDR	equ	$21		; Timer B Data
 VEC_TIMERB	equ	$120		; MFP-Interrupt 8
 VIDEL_PAL	equ	$FFFF9800
+; The TT has no VIDEL palette.  Raster_schritt writes it, but only for a
+; raster list set by Raster_liste_setzen, and MAIN.S sets one only in the
+; check build RASTERPRUEF; without it ras_anzahl stays 0, Raster_start
+; returns at once and never arms Timer B (so Raster_int never runs).
+	IFD	ZIEL_TT
+	IFD	RASTERPRUEF
+	FAIL	"RASTERPRUEF writes the VIDEL palette (Raster_schritt), the TT has none"
+	ENDC
+	ENDC
 
 ; Schritte je Liste.  **64 war zu knapp:** Inv_RL und Dialogue_RL zerlegen sich
 ; in 72 Schritte (zwei Portraitverlaeufe zu je 35 Zeilen plus zwei Paletten).
@@ -363,10 +372,14 @@ Raster_vbl:
 	beq.s	rv_plain
 	jsr	fc_in
 	dc.w	21
+	IFD	ZIEL_TT
+	bsr.s	rv_raster		; empty on the TT; 28 is its doubling copy there
+	ELSE
 	jsr	fc_in
 	dc.w	28
 	bsr.s	rv_raster
 	jsr	fc_out
+	ENDC
 	jsr	Bibliothek_vbl
 	jsr	fc_out
 	rts

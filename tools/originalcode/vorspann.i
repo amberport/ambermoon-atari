@@ -351,8 +351,9 @@ Screen_width	equ	320
 ;                   to TOS.  d0.l = 0 if nothing was given back (then the
 ;                   request fails), else Speicher_holen tries again.  It must
 ;                   not call the memory list itself.  The ST gives back the
-;                   last 64K piece of its central cache, then a wall form
-;                   (St_speicher_abgeben, ST_LIB.S, E43; it calls the
+;                   last 64K piece of its central cache, then a wall form,
+;                   and last the colour copies of the running 3D map
+;                   (St_speicher_abgeben, ST_LIB.S, E43, T177; it calls the
 ;                   renderer's D3_tex_give itself); its parks go earlier, by
 ;                   age (MEM_OLD_GO_HOOK, E44).  The Falcon the renderer's
 ;                   forms (D3_tex_give).
@@ -376,7 +377,53 @@ Screen_width	equ	320
 ; entry (HULL/MEMORY.S, as AM2_CPU keeps them) while the largest free block
 ; of ST-RAM stays at least this large; below it the oldest revisit item goes,
 ; kept block or the machine's own (Mem_alt_weg).  The ST's parks and central
-; cache take their reserve from it (ST_LIB.S).
+; cache take their reserve from it (ST_LIB.S).  It protects ST-RAM, which
+; the screens, Allocate_CHIP and TOS need; a TT's or a CT60's TT-RAM is far
+; larger than what the game loads, so a cache there only has to find its
+; own block beside the reserve.  One routine makes the room for everyone
+; (Mem_make_room, MEMORY.S).
+;
+; **The TT** (-DZIEL_TT=1, tools/build_tt.sh; user 2026-12-02: 256 colours,
+; music through the YM): TT low has 320x480 at 256 colours and eight
+; interleaved planes, so the library draws as on the Falcon (FALCON_LIB.S,
+; colour banks).  TT low has no line doubling, so the drawing screens keep
+; their 200 lines (in TT-RAM where there is some) and the machine part
+; (HULL/TT.S) shows a line-doubled copy of the shown screen: 400 lines in
+; the middle of the 480.  These hooks are empty on the Falcon and the ST:
+;   SCREEN_RAM      the Mxalloc mode of the two drawing screens
+;                   (Bildpuffer_anlegen, MAIN.S): 0 ST-RAM, 3 TT-RAM first.
+;   SHOWN_ROWS      lines on the monitor per screen line (Basis_setzen: the
+;                   screen shake moves the video base by that many).
+;   SHOWN_BASE      d0.l = the address the video base points at for line 0,
+;                   flags set by the move (Basis_setzen).
+;   SHOW_NEW_FRONT  Schirm_vorn is new (Anzeige_setzen, before the base is
+;                   written): bring it into the picture.  All registers stay.
+;   SHOWN_SPOT x,y  the pointer spot at the corner x, y (word operands)
+;                   changed in Schirm_vorn (Zeiger_nachfuehren).  Changes
+;                   d0-d1 (x, y), all other registers stay.
+;   SHOWN_DRAWN     the library draws into Schirm_vorn (Zeichenliste).  Only
+;                   flags may change.
+;   MACHINE_VBL     first thing in Bibliothek_vbl.  All registers stay.
+; SCREEN_SAME_HIGH (all machines; Bildpuffer_anlegen, MAIN.S): 1 places the
+; two screens so that every video base they can have (each screen
+; +/- SCHIRM_RAND lines for the shake) shares the high byte; then
+; Base_on_swap writes only the middle and the low byte and never asks
+; BASE_WRITE_OK.  Costs up to one span of ST-RAM in front of the screens.
+; The ST only: its two screens span 37120 bytes; the Falcon's do not fit
+; into 64 KB, and the TT shows a copy.
+; BASE_WRITE_OK (all machines; LIBRARY.S Base_on_swap, torn video base,
+; docs/05 "Open: functions"): d0.l = the new video base, whose high byte
+; differs from the one written now; outside the VBL, supervisor.  Z clear:
+; write it now, the hardware's next reload of the base is far enough away
+; that the high and the middle byte land before it, even with an interrupt
+; in between; Z set: not now, the VBL writes it, and the machine's
+; Swap_check must then wait for the new screen.  All registers stay
+; except the flags.  The ST asks its video counter (St_base_write_ok,
+; ST_LIB.S), the Falcon its Videl (Falcon_base_write_ok, FALCON_LIB.S);
+; the TT always says "now".  Until a round brings those parts to main,
+; main's macros say "now"; the round branch points them at the parts.
+; COLOUR0_REG is the hardware register of colour 0 (Farbe0_flackern in
+; DIAGNOSE_SUP.S); COLOUR0_LONG says it is a Videl long, else an ST/TT word.
 ;---------------------------------------------------------------------------
 	IFD	ZIEL_ST
 Schirm_ebenen	equ	4
@@ -386,6 +433,8 @@ MACHINE_NAME	macro
 	endm
 MACHINE_PLAIN_ST equ	1
 MACHINE_YM_ONLY	equ	1
+COLOUR0_REG	equ	$FFFF8240	; ST/STE palette, word
+COLOUR0_LONG	equ	0
 MEM_ADDRESS	macro
 	jsr	St_abschrift_zeiger
 	endm
@@ -414,14 +463,82 @@ MEM_OLD_GO_HOOK	macro
 	endm
 MEM_RESERVE	equ	576*1024	; the ST's TEX_RESERVE of 2026-11-19
 POINTER_PER_LINE equ	1
+SCREEN_RAM	equ	0
+SHOWN_ROWS	equ	1
+SHOWN_BASE	macro
+	move.l	Schirm_vorn,d0
+	endm
+SHOW_NEW_FRONT	macro
+	endm
+SHOWN_SPOT	macro
+	endm
+SHOWN_DRAWN	macro
+	endm
+MACHINE_VBL	macro
+	endm
+BASE_WRITE_OK	macro
+	jsr	St_base_write_ok	; the video counter decides (ST_LIB.S)
+	endm
+SCREEN_SAME_HIGH equ	1
 	ELSE
 Schirm_ebenen	equ	8
 SCHIRM_RAND	equ	4
+	IFD	ZIEL_TT
+MACHINE_NAME	macro
+	dc.b	"TT"
+	endm
+MACHINE_YM_ONLY	equ	1
+COLOUR0_REG	equ	$FFFF8400	; TT palette, word
+COLOUR0_LONG	equ	0
+SCREEN_RAM	equ	3
+SHOWN_ROWS	equ	2
+SHOWN_BASE	macro
+	move.l	Tt_shown,d0
+	endm
+SHOW_NEW_FRONT	macro
+	jsr	Tt_new_front
+	endm
+SHOWN_SPOT	macro
+	move.w	\1,d0
+	move.w	\2,d1
+	jsr	Tt_spot
+	endm
+SHOWN_DRAWN	macro
+	st	Tt_front_drawn
+	endm
+MACHINE_VBL	macro
+	jsr	Tt_vbl
+	endm
+BASE_WRITE_OK	macro
+	andi.b	#$FB,ccr		; Z clear: now (the TT: always now)
+	endm
+SCREEN_SAME_HIGH equ	0
+	ELSE
 MACHINE_NAME	macro
 	dc.b	"Falcon"
 	endm
-MACHINE_PLAIN_ST equ	0
 MACHINE_YM_ONLY	equ	0
+COLOUR0_REG	equ	$FFFF9800	; Videl palette, long
+COLOUR0_LONG	equ	1
+SCREEN_RAM	equ	0
+SHOWN_ROWS	equ	1
+SHOWN_BASE	macro
+	move.l	Schirm_vorn,d0
+	endm
+SHOW_NEW_FRONT	macro
+	endm
+SHOWN_SPOT	macro
+	endm
+SHOWN_DRAWN	macro
+	endm
+MACHINE_VBL	macro
+	endm
+BASE_WRITE_OK	macro
+	jsr	Falcon_base_write_ok	; the Videl's line counter decides (FALCON_LIB.S)
+	endm
+SCREEN_SAME_HIGH equ	0
+	ENDC
+MACHINE_PLAIN_ST equ	0
 MEM_ADDRESS	macro
 	move.l	MEM_ADR(a0),d0
 	endm

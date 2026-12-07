@@ -157,6 +157,11 @@ data, not on our screen; an entry of the tile cache holds only for the
 same source content, and a bank span only for one drawing call.
 Reference: [chapter 6](06-graphics-and-colour.md).
 
+**On the TT** the screen in TT low has the Falcon's format, eight
+interleaved planes and 256 colours, so everything here holds as it is;
+only the TT shows 480 lines, and the library's 200 are shown doubled
+(chapter 6, "The TT").
+
 **On the ST** the screen has four planes, not eight, and the problem
 turns round: 32 colours must fit into 16 (chapter 6, "The ST: 32 colours
 on 16 registers").

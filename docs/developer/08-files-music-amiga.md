@@ -41,8 +41,8 @@ because `Free_memory` keeps a valid file block instead of giving it back
 (its handle lets go, its memory stays as a *kept* entry). The disk pointer
 shows only when the disk is read. Kept blocks are the first
 revisit items to go when memory runs short, oldest first, and they leave
-`MEM_RESERVE` free (one clock `mem_uhr` for the kept blocks and the
-ST's parks: `Mem_alt_weg`). Writing a file (`Save_subfile`,
+`MEM_RESERVE` of ST-RAM free (`Mem_make_room`; one clock `mem_uhr` for
+the kept blocks and the ST's parks: `Mem_alt_weg`). Writing a file (`Save_subfile`,
 `Datei_sichern`) drops what is kept of it (`Mem_geschrieben`), so a later
 load reads what was written. On TOS 1.00 to 1.04, which have no
 `Mxalloc`, every request goes to `Malloc` (`Mxalloc_or_Malloc`).
@@ -104,7 +104,8 @@ sound registers saved at start, so the desktop clicks again afterwards.
 
 `MUSIC=` in `AMBFILES\AMBER.INF` (`shared/SETTINGS.S`, read once by
 `MAIN.S`) chooses at start: `OFF`, `DSP` (default), `CPU`, `YM`. The ST
-always plays YM; there only `OFF` counts. The YM block (player and
+and the TT always play YM (`MACHINE_YM_ONLY`, the mixers are left out of
+their builds); there only `OFF` counts. The YM block (player and
 pieces) comes at build time from the SNDH archive's
 `big_alec/ambermon.snd` (`tools/ym_extract.py --sndh`, `AMBER_YMSNDH`).
 The SNDH version drives the player with MFP Timer A and B, but Timer B
@@ -113,7 +114,9 @@ the Music Demo, checking each against its expected value. The result must
 match by SHA-256 the first 241 630 bytes of the demo block that was
 tested on the hardware; only piece 18, which `MUSIK_YM.INF` does not
 play, ends earlier. Without the file the YM stays silent. 14 of Thalion's 32 songs
-have a YM version.
+have a YM version. At start `ym_install` loads `MUSIK_YM.BIN` into a
+block that asks for TT-RAM first (`Mxalloc_or_Malloc` mode 3): the
+processor plays it, nothing reads it by DMA.
 
 `MUSIK_YM.INF` (`ym_inf_lesen` in `MUSIK_YM.S`, once at start): one
 line per piece, Thalion's number (1-32), then the YM subtune of

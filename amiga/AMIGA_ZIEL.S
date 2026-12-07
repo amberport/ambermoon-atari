@@ -339,6 +339,15 @@ Zeilen_ungueltig:
 	movem.l	d0-d1/a0,-(sp)
 	bsr	Zeilen_schneiden
 	ble.b	.aus
+	IFD	ZIEL_TT			; the target lines are written: the TT's
+	movem.l	d0-d1,-(sp)		; picture takes them (AMIGA_TT.S)
+	mulu.w	#ZIEL_ZEILE,d0
+	mulu.w	#ZIEL_ZEILE,d1
+	add.l	SCH_ZIEL(a5),d0
+	add.l	d0,d1
+	bsr	Tt_merken
+	movem.l	(sp)+,d0-d1
+	ENDC
 	move.l	SCH_GUELTIG(a5),a0
 	add.w	d0,a0
 	subq.w	#1,d1

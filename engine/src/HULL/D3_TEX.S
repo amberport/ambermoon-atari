@@ -67,12 +67,13 @@
 ; in tex_all.  MEM_FULL_HOOK calls it, on the ST through
 ; St_speicher_abgeben, once the revisit items are gone (E44).  The forms are
 ; a working cache: to make one, the oldest revisit items go first
-; (Tex_new_block, Mem_alt_weg).
+; (Tex_new_block, Mem_make_room).
 ;
 ; **The entries** (each keeps every register except the stated d0):
 ;   D3_tex_frame   a0 = the frame's colours (16 bytes, colour -> value),
-;                  0: the colour itself; d1.l = the memory TOS must keep
-;                  free.  Colours, then the list check (above).
+;                  0: the colour itself.  Colours, then the list check
+;                  (above).  (d1 is no longer read: the reserve is
+;                  MEM_RESERVE, kept by Mem_make_room.)
 ;   D3_tex_end     the frame end (D3_frame_end): the making (above).
 ;   D3_tex_owns    d0.b = handle: d0.l <> 0 if the renderer draws this
 ;                  block from its own form (for E12).  0 in a build where
@@ -126,10 +127,9 @@ tex_s_full:	ds.l	1		; makings stopped: no memory
 tex_s_given:	ds.l	1		; given back to TOS (MEM_FULL_HOOK)
 tex_s_drop:	ds.l	1		; all dropped (MEM_KILL_HOOK)
 tex_s_peak:	ds.l	1		; the most forms at one time
-tex_s_evict:	ds.l	1		; revisit items pushed out (Mem_alt_weg, E44)
+tex_s_evict:	ds.l	1		; revisit items pushed out for a full tex_all
 	ENDC
 tex_made:	ds.l	1		; Tex_wall_take's answer
-tex_reserve:	ds.l	1		; memory TOS must keep free
 tex_count:	ds.w	1		; entries in tex_all
 tex_done:	ds.b	1		; $FF: inside a frame with forms
 tex_stop:	ds.b	1		; $FF: no making until the lists change
@@ -158,7 +158,6 @@ tex_points2:	ds.b	16*64
 D3_tex_frame:
 	movem.l	d0/a0-a1,-(sp)
 	st	tex_done
-	move.l	d1,tex_reserve
 	jsr	Tex_colours		; a0 = the colours, 0: the colour itself
 	move.w	Nr_of_walls,d0
 	cmp.w	tex_nw,d0
@@ -506,14 +505,16 @@ Tex_make_object:
 	rts
 
 ; ---------------------------------------------------------------------------
-; Tex_new_block -- a form's block: from TOS while it keeps tex_reserve free
+; Tex_new_block -- a form's block: from TOS while it keeps MEM_RESERVE free
 ;   and tex_all has room.  a0 = the block (in tex_all), Z set and a0 = 0
 ;   if there is none.  All other registers stay.
 ;   The forms are a working cache (E44, user 2026-11-19): without room the
-;   oldest revisit items go first, kept file blocks and the ST's parks
-;   (Mem_alt_weg, MEMORY.S), as the ST's central cache does (cc_wachsen);
-;   a revisit item never pushes out a form.  A full tex_all makes room
-;   the same way: a kept block takes its form with it (D3_tex_free).
+;   oldest revisit items go first, kept file blocks and the ST's parks,
+;   through main's Mem_make_room (MEMORY.S), the one make-room loop of
+;   every cache (ST's wish, 2026-12-05); with TT-RAM it keeps the ST-RAM
+;   reserve too.  A revisit item never pushes out a form.  A full tex_all
+;   makes room through Mem_alt_weg: a kept block takes its form with it
+;   (D3_tex_free).
 ;   Called at a frame's end (D3_tex_end), outside interrupts; a kept block
 ;   or a park is no block of the frame in use, so its form is none the
 ;   frame reads.
@@ -524,22 +525,18 @@ Tex_new_block:
 	move.l	a1,-(sp)
 tnb_room:
 	cmp.w	#TEX_FORMS,tex_count
-	bge.s	tnb_evict		; tex_all full: kept forms go first
-	moveq	#-1,d0			; the largest free block
-	moveq	#3,d1
-	jsr	Mxalloc_or_Malloc
-	sub.l	tex_reserve,d0
-	cmp.l	#TF_SIZE,d0
-	bge.s	tnb_take
-tnb_evict:
-	jsr	Mem_alt_weg		; the oldest revisit item; Z: none left
+	blt.s	tnb_memory
+	jsr	Mem_alt_weg		; tex_all full: kept forms go first; Z: none
 	beq.s	tnb_none
 	IFD	FRAME_CLOCK
 	addq.l	#1,tex_s_evict
 	ENDC
 	bra.s	tnb_room
-tnb_take:
-	move.l	#TF_SIZE,d0
+tnb_memory:
+	move.l	#TF_SIZE,d0		; the form beyond the reserve
+	moveq	#3,d1			; TT-RAM first, as Tex_alloc asks
+	jsr	Mem_make_room		; Z: no room left; all registers stay
+	beq.s	tnb_none
 	jsr	Tex_alloc
 	tst.l	d0
 	beq.s	tnb_none

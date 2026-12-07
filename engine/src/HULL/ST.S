@@ -121,16 +121,18 @@ os_kein_blitter:
 	sf	Feinbasis
 	sf	St_blitter
 os_maschine_da:
-	; ---- Zeilen, die Timer B je Bildzeile zaehlt (ST_LIB.S, S2) ----
-	; Am Falcon an VGA verdoppelt der Videl ST niedrig auf 400 Zeilen;
-	; dass Timer B dann jede doppelt zaehlt, ist angenommen, nicht gemessen.
+	; ---- Lines Timer B counts per picture line (ST_LIB.S, S2) ----
+	; The Falcon shows ST low at VGA with doubled lines, but Timer B
+	; counts each pair once: 200 events a frame, one per ST line, as at
+	; RGB (measured, T180, 2026-12-06).  So 1 on the Falcon at both.
+	; The TT (_MCH 2) always doubles, its monitors run at 31 kHz; that
+	; its Timer B counts each line twice is assumed, not measured (wish
+	; of main, user 2026-12-02).
 	move.w	#1,St_zfaktor
-	tst.b	St_falcon
-	beq.b	os_faktor
-	move.w	#VgetMonitor,-(sp)
-	Xbios
-	addq.l	#2,sp
-	cmp.w	#2,d0
+	move.l	#'_MCH',d0
+	bsr	St_cookie
+	swap	d0
+	cmp.w	#2,d0			; TT
 	bne.b	os_faktor
 	move.w	#2,St_zfaktor
 os_faktor:
@@ -246,6 +248,9 @@ os_50hz:
 	jsr	Palette_anfang		; far since ST_LIB.S grew (vasm 2047)
 	; ---- TOS's Timer C and ACIA let Timer B in (E45, ST_LIB.S) ----
 	jsr	St_tos_vor_an
+	IFD	TIMERB_PROBE
+	jsr	St_timerb_probe		; T180: what Timer B counts (ST_LIB.S)
+	ENDC
 	st	Schirme_an
 	st	Schirm_offen
 	rts
@@ -359,6 +364,6 @@ St_old_sync:	ds.b	1		; $FF820A before Open_screen (50/60 Hz)
 	even
 Schirm_offen:	ds.b	1		; gesetzt: Open_screen lief, Close_screen noch nicht
 	even
-St_zfaktor:	ds.w	1		; Timer-B-Zeilen je Bildzeile (1, VGA 2)
+St_zfaktor:	ds.w	1		; Timer B lines per picture line (1; the TT 2)
 	SECTION	Program,code
 

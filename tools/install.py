@@ -66,9 +66,46 @@ import game_names                                  # noqa: E402
 from build_name import game_files_version          # noqa: E402
 
 
-class Error(SystemExit):
-    def __init__(self, text):
-        super().__init__("ERROR: " + text)
+class Error(Exception):
+    """A check failed; main() reports it as FAIL, nothing has changed then."""
+
+
+# The report: one line per step, a status word in a fixed column.  Colour
+# only for the word, and only on a terminal without NO_COLOR; the word stays,
+# so the colour never carries the meaning alone.
+COLOURS = {"ok": "32", "missing": "33", "kept": "33", "backup": "33", "FAIL": "31"}
+
+
+def use_colour():
+    if not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
+        return False
+    if os.name != "nt":
+        return True
+    try:                            # Windows: switch the console to VT mode
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.GetStdHandle(-11)
+        mode = ctypes.c_uint32()
+        return bool(k.GetConsoleMode(h, ctypes.byref(mode))
+                    and k.SetConsoleMode(h, mode.value | 4))
+    except (AttributeError, OSError):
+        return False
+
+
+class Report:
+    def __init__(self):
+        self.colour = use_colour()
+        self.step = "Start"
+
+    def line(self, status, what, text=""):
+        word = "%-8s" % status
+        if self.colour and status in COLOURS:
+            word = "\033[%sm%s\033[0m%s" % (COLOURS[status], status, word[len(status):])
+        lines = text.split("\n")
+        print("  %s %-12s %s" % (word, what, lines[0]))
+        for more in lines[1:]:
+            print("  %-8s %-12s %s" % ("", "", more) if more else "")
+        sys.stdout.flush()
 
 
 def find_amberfiles(path, temp):
@@ -176,17 +213,15 @@ def old_saves(path, copies, target, force):
     text = ("the save games in %s are from\n  %s\nbut these programs are for\n  %s"
             % (old, was or "an unknown version", now))
     if was != now and not force and not ask(text[0].upper() + text[1:] + "\nTake them anyway?"):
-        raise Error("nothing changed: %s\nTo take them anyway, add --force." % text)
+        raise Error("%s\nTo take them anyway, add --force." % text)
     names = [n for n in kept_names() if os.path.isfile(os.path.join(old, n))]
     replaced = {os.path.join(target, n) for n in names}
     copies = [(q, z) for q, z in copies if z not in replaced]
     copies += [(os.path.join(old, n), os.path.join(target, n)) for n in names]
     inf = os.path.join(old, "MUSIK_YM.INF")
-    if os.path.isfile(inf) and not filecmp.cmp(inf, os.path.join(target, "MUSIK_YM.INF"),
-                                               shallow=False):
-        print("Note: the old MUSIK_YM.INF differs from the new one; the new one stays.\n"
-              "If you changed the old one yourself, copy it over by hand.")
-    return copies
+    inf_differs = os.path.isfile(inf) and not filecmp.cmp(
+        inf, os.path.join(target, "MUSIK_YM.INF"), shallow=False)
+    return copies, old, names, inf_differs
 
 
 def replaced_kept(copies, target):
@@ -251,6 +286,48 @@ def extract_ym(sndh, temp):
     return os.path.join(out, "AMBERYM.BIN")
 
 
+ENGINES = (("Falcon", "ENGINE.TOS"), ("TT", "ENGINETT.TOS"), ("ST", "ENGINEST.TOS"))
+
+
+def settings(target):
+    """VARIANT and MUSIC of AMBER.INF, upper case; missing keys absent."""
+    found = {}
+    try:
+        with open(os.path.join(target, "AMBER.INF"), encoding="latin1") as f:
+            for line in f:
+                key, _, value = line.split(";")[0].partition("=")
+                if value.strip():
+                    found[key.strip().upper()] = value.strip().upper()
+    except OSError:
+        pass
+    return found
+
+
+def machines(target, ym):
+    """What each machine plays now, for the closing summary."""
+    inf = settings(target)
+    music = inf.get("MUSIC", "DSP")
+    ym_text = "YM music" if ym else "YM music: missing"
+    off = "music off (MUSIC=OFF in AMBER.INF)"
+    rows = []
+    for name, engine in ENGINES:
+        if not os.path.isfile(os.path.join(target, engine)):
+            continue
+        if name != "ST" and inf.get("VARIANT") == "ST":
+            text = "the ST's game and intros (VARIANT=ST), " + (off if music == "OFF" else ym_text)
+        elif name == "Falcon":
+            text = "game and intros, " + {
+                "OFF": off, "CPU": "Thalion's music (CPU)",
+                "YM": "YM music (MUSIC=YM)" if ym else "MUSIC=YM, but YM music: missing",
+            }.get(music, "Thalion's music (DSP)")
+        elif name == "TT":
+            text = "game, %s; intros silent for now" % (off if music == "OFF" else ym_text)
+        else:
+            text = "game and intros, " + (off if music == "OFF" else ym_text)
+        rows.append((name, text))
+    return rows
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("game_files", nargs="?", help="Amberfiles folder, zip or disk images")
@@ -260,57 +337,132 @@ def main():
     p.add_argument("--force", action="store_true",
                    help="replace save games without asking (they are copied first)")
     a = p.parse_args()
-
     if not a.game_files and not a.ym and not a.saves:
         p.error("name your game files, the YM music, the old save games, or some of them")
-    if not os.path.isfile(os.path.join(a.target, "BUILD.TXT")):
-        raise Error("no programs in %s: run this from the unpacked package" % a.target)
-    if not a.game_files and a.saves and not os.path.isfile(os.path.join(a.target, "SAVES")):
-        raise Error("no game files in %s yet: name them too" % a.target)
+    r = Report()
+    try:
+        install(a, r)
+    except Error as e:
+        r.line("FAIL", r.step, str(e))
+        print("Nothing changed.")
+        sys.exit(1)
+
+
+def install(a, r):
+    target = a.target
+    r.step = "Programs"
+    build = os.path.join(target, "BUILD.TXT")
+    if not os.path.isfile(build):
+        raise Error("no programs in %s: run this from the unpacked package" % target)
+    with open(build, encoding="latin1") as f:
+        package = f.readline().strip()
+    print("%s: installing into %s" % (package, target))
+    print("  for the game files %s" % built_for(target))
+    present = [n for n, e in ENGINES if os.path.isfile(os.path.join(target, e))]
+    r.line("ok", "Programs", ", ".join(present))
+    first = not os.path.isfile(os.path.join(target, "SAVES"))
+    had_ym = os.path.exists(os.path.join(target, "MUSIK_YM.BIN"))
+    if not a.game_files and a.saves and first:
+        r.step = "Game files"
+        raise Error("no game files in %s yet: name them too" % target)
     with tempfile.TemporaryDirectory() as temp:
-        sndh, packed, searched = a.ym, [], []
-        if not sndh and not os.path.exists(os.path.join(a.target, "MUSIK_YM.BIN")):
-            sndh, packed, searched = find_ym(a.game_files)
-        ym = extract_ym(sndh, temp) if sndh else None
         copies = []
         if a.game_files:
+            r.step = "Game files"
             source = prepare_old(find_amberfiles(a.game_files, temp), temp)
-            version = check_version(source, a.target)
-            copies = plan(source, a.target)
+            copies = plan(source, target)
+            r.line("ok", "Game files", os.path.basename(os.path.normpath(a.game_files)))
+            r.step = "Version"
+            version = check_version(source, target)
+            r.line("ok", "Version", "matches the programs")
+        else:
+            r.line("kept", "Game files", "already installed")
         games = len(copies)
+
+        r.step = "YM music"
+        sndh, packed, searched = a.ym, [], []
+        if not sndh and not had_ym:
+            sndh, packed, searched = find_ym(a.game_files)
+        ym = extract_ym(sndh, temp) if sndh else None
+
+        taken = []
+        inf_differs = False
         if a.saves:
-            copies = old_saves(a.saves, copies, a.target, a.force)
+            r.step = "Save games"
+            copies, old, taken, inf_differs = old_saves(a.saves, copies, target, a.force)
         if ym:
-            copies.append((ym, os.path.join(a.target, "MUSIK_YM.BIN")))
-        changed = replaced_kept(copies, a.target)
+            copies.append((ym, os.path.join(target, "MUSIK_YM.BIN")))
+        r.step = "Old saves"
+        changed = replaced_kept(copies, target)
+        folder = None
         if changed:
             files = "%d file%s" % (len(changed), "s" * (len(changed) > 1))
             question = ("%s holds save games or settings that would be replaced "
                         "(%s).\nThey are copied beside the folder ATARI first.\n"
-                        "Replace them?" % (a.target, files))
+                        "Replace them?" % (target, files))
             if not a.force and not ask(question):
-                raise Error("nothing changed: %s of save games or settings in %s would be "
-                            "replaced.\nTo replace them without the question, add --force "
-                            "(they are copied first)." % (files, a.target))
-            folder = back_up(changed, a.target)
+                raise Error("%s of save games or settings would be replaced.\n"
+                            "To replace them without the question, add --force "
+                            "(they are copied first)." % files)
+            folder = back_up(changed, target)
+        r.step = "Copy"
         for q, z in copies:
             os.makedirs(os.path.dirname(z), exist_ok=True)
             shutil.copyfile(q, z)
-    if games:
-        print("%d files copied for %s." % (games, version))
-    if a.saves:
-        print("Save games and settings taken from %s." % a.saves)
-    if changed:
-        print("The ones replaced are in %s." % folder)
+
+    # the report of what was done, in the order of the summary
     if ym:
-        print("YM music from %s." % sndh)
-    elif not os.path.exists(os.path.join(a.target, "MUSIK_YM.BIN")):
+        r.line("ok", "YM music", "from %s" % sndh)
+        have_ym = True
+    elif "MUSIK_YM.BIN" in taken:
+        r.line("taken", "YM music", "MUSIK_YM.BIN from %s" % old)
+        have_ym = True
+    elif had_ym:
+        r.line("kept", "YM music", "MUSIK_YM.BIN from an earlier run")
+        have_ym = True
+    else:
+        text = "no ambermon.snd found in:\n" + "\n".join("  " + d for d in searched)
         for f in packed:
-            print("%s is packed (ICE); this tool does not read packed files." % f)
-        print("No YM music, so the ST stays silent.  No ambermon.snd found in\n  %s\n"
-              "README.TXT says where to get it; put it beside install.py and run "
-              "this again." % "\n  ".join(searched))
-    print("Now copy the folder ATARI to the Atari and start AMBER.TOS.")
+            text += "\n%s is packed (ICE); this tool does not read packed files." % f
+        text += ("\nREADME.TXT says where to get it; put it beside install.py\n"
+                 "and run install.py again.  The game runs without it.")
+        r.line("missing", "YM music", text)
+        have_ym = False
+    saves_taken = "SAVES" in taken
+    if saves_taken:
+        r.line("taken", "Save games", "from %s" % a.saves)
+        saves = "taken from %s" % a.saves
+    elif games and (first or changed):
+        r.line("new", "Save games", "Thalion's start: the game begins in the character editor")
+        saves = "Thalion's start (character editor)"
+    elif games:
+        r.line("kept", "Save games", "yours, unchanged")
+        saves = "yours, unchanged"
+    else:
+        r.line("kept", "Save games", "left as they were")
+        saves = "yours, unchanged"
+    if inf_differs:
+        r.line("kept", "MUSIK_YM.INF", "the new one; the old one differs.\n"
+               "If you changed the old one yourself, copy it over by hand.")
+    if folder:
+        r.line("backup", "Old saves", "%d file%s to %s"
+               % (len(changed), "s" * (len(changed) > 1), folder))
+    if "AMBER.INF" in taken:
+        settings_text = "AMBER.INF taken from %s" % a.saves
+    elif first:
+        settings_text = "AMBER.INF new (defaults)"
+    else:
+        settings_text = "AMBER.INF kept"
+    if games:
+        r.line("ok", "Copy", "%d files" % games)
+
+    print()
+    print("What you have now")
+    for name, text in machines(target, have_ym):
+        print("  %-11s %s" % (name, text))
+    print("  %-11s %s" % ("Save games", saves))
+    print("  %-11s %s" % ("Settings", settings_text))
+    print("Next: copy the folder ATARI to the Atari and start AMBER.TOS.")
 
 
 if __name__ == "__main__":
