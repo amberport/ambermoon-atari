@@ -40,6 +40,11 @@
 ; fallback converts what the copper list shows into ST format (E30: not
 ; expected any more).  The lower border is open (Tb_border).
 ;
+; **ZIEL_MONO: INTROMO.TOS**, the SM124 in ST high (user, 2026-12-21; docs/12a
+; 11.4).  The same frame; everything drawn and shown is in SCENES_MO.S and
+; ZOOM_MO.S, black and white dots in place of planes; Thalion's 50 Hz paced
+; on the screen's 71 (Vbl).
+;
 ; Music: no YM version of the intro music is known; Thalion's player is a
 ; table of rts (Music_silent).
 ; ***************************************************************************
@@ -83,7 +88,6 @@ start:
 	bsr	Machine_check
 	bne.b	.wrong
 	bsr	Border_setting		; AMBER.INF: LOWER_BORDER
-	bsr	Clouds_prepare		; our clouds (CLOUDS_ST.S)
 	bsr	Intro_setup
 	; Thalion's program, as the Amiga loader calls it: a0 = handover
 	; record, the menu choice back in d0 (docs/11, 4.2)
@@ -153,11 +157,12 @@ Ld_hex:		dc.b	"00000000",13,10,"Key starts the intro.",13,10,0
 ; Machine_check -- Z set on an ST, STE, Mega STE, TT or Falcon with a colour
 ; monitor.  Sets Is_ste (STE palette, four bits a channel, low byte of the
 ; video base) and Is_mste.  As in the fairy (FANTASY_ST.S Machine_check):
-; the TT and the Falcon pass as an STE (PROGRAMS=ST, T57), their 68030 sets
+; the TT and the Falcon pass as an STE (VARIANT=ST, T57), their 68030 sets
 ; Cpu_cache, so the border stays shut (it needs the ST GLUE).
-; From _CPU (an accelerator, Hatari's STE with a 68030; user 2026-11-23):
-; Cpu_ab_68010 for Exec_supervisor's frame, Cpu_cache for Icache_clear.
-; No _CPU: a 68000.
+; From the processor (an accelerator, Hatari's STE with a 68030; user
+; 2026-11-23): Cpu_ab_68010 for Exec_supervisor's frame, Cpu_cache for
+; Icache_clear.  The cookie _CPU says it; without it Cpu_value tries it
+; out (CPU_ST.S).
 ; ***************************************************************************
 Machine_check:
 	sf	Is_ste
@@ -165,24 +170,22 @@ Machine_check:
 	sf	Is_mste
 	sf	Cpu_ab_68010
 	sf	Cpu_cache
-	move.l	COOKIES.w,d0
+	bsr	Cpu_value		; _CPU, or tried out (CPU_ST.S)
+	cmp.l	#10,d0
+	scc	Cpu_ab_68010		; exception frames with a format word
+	cmp.l	#20,d0
+	bcs.b	.jar
+	move.b	#1,Cpu_cache		; 68020/030: an instruction cache
+	cmp.l	#40,d0
+	bcs.b	.jar
+	move.b	#2,Cpu_cache		; 68040/060
+.jar:	move.l	COOKIES.w,d0
 	beq.b	.monitor
 	move.l	d0,a0
 .find:	move.l	(a0)+,d0
 	beq.b	.monitor
 	move.l	(a0)+,d1
-	cmp.l	#'_CPU',d0
-	bne.b	.mch
-	cmp.l	#10,d1
-	scc	Cpu_ab_68010		; exception frames with a format word
-	cmp.l	#20,d1
-	bcs.b	.find
-	move.b	#1,Cpu_cache		; 68020/030: an instruction cache
-	cmp.l	#40,d1
-	bcs.b	.find
-	move.b	#2,Cpu_cache		; 68040/060
-	bra.b	.find
-.mch:	cmp.l	#'_MCH',d0
+	cmp.l	#'_MCH',d0
 	bne.b	.find
 	cmp.l	#MCH_MSTE,d1
 	seq	Is_mste
@@ -191,7 +194,6 @@ Machine_check:
 	seq	Is_falcon		; Desktop_save, Desktop_back
 	cmp.w	#MCH_STE,d1		; 0 ST; 1 STE, 2 TT, 3 Falcon: as an STE
 	scc	Is_ste
-	bra.b	.find			; _CPU may come later
 .monitor:
 	tst.b	Is_falcon
 	bne.b	.videl
@@ -200,6 +202,26 @@ Machine_check:
 	addq.l	#2,sp
 	cmp.w	#2,d0			; monochrome monitor
 	beq.b	.no
+	ifd	ZIEL_MONO
+.colour:
+	moveq	#1,d0			; a colour monitor: no
+	rts
+; The Falcon with the SM124 (user, 2026-12-22): VgetMonitor 0, and the
+; desktop's mode has one plane, the ST high layout.
+.videl:	move.w	#VgetMonitor,-(sp)
+	trap	#14
+	addq.l	#2,sp
+	tst.w	d0
+	bne.b	.colour
+	move.w	#-1,-(sp)
+	move.w	#VsetMode,-(sp)
+	trap	#14
+	addq.l	#4,sp
+	and.w	#7,d0
+	bne.b	.colour
+.no:	moveq	#0,d0			; ST high
+	rts
+	else
 	moveq	#0,d0			; Z: yes
 	rts
 ; The Falcon: Getrez gives 2 in some of its colour modes too (640x200 on
@@ -214,6 +236,7 @@ Machine_check:
 	rts
 .no:	moveq	#1,d0
 	rts
+	endc
 
 ; ***************************************************************************
 ; Desktop_save -- the Falcon (Is_falcon): the desktop's Videl mode
@@ -247,6 +270,28 @@ Desktop_save:
 	trap	#14
 	lea	10(sp),sp
 .out:	rts
+
+	ifd	ZIEL_MONO
+; ***************************************************************************
+; Mono_colours -- a clear bit black, a set bit white.  ST: bit 0 of register
+; 0.  The Falcon shows two colours, of the ST's registers or the Videl's:
+; both sets, black and white (Desktop_back puts the desktop's back).
+;   Changes d0-d2/a0-a2 (XBIOS).
+; ***************************************************************************
+Mono_colours:
+	clr.w	ST_PAL.w
+	tst.b	Is_falcon
+	beq.b	.st
+	move.w	#$0FFF,ST_PAL+2.w
+	pea	.videl(pc)
+	move.w	#2,-(sp)
+	clr.w	-(sp)
+	move.w	#VsetRGB,-(sp)
+	trap	#14
+	lea	10(sp),sp
+.st:	rts
+.videl:	dc.l	0,$00FFFFFF
+	endc
 
 ; ***************************************************************************
 ; Desktop_back -- the desktop's mode, screens and colours back.  ST, STE,
@@ -342,6 +387,20 @@ Intro_setup:
 	trap	#1
 	addq.l	#6,sp
 
+	ifd	ZIEL_MONO
+	st	Ab_modus		; from here the teardown restores
+	bsr	Mono_setup		; SCENES_MO.S: the screens, black
+	move.w	#-1,-(sp)		; ST high stays
+	move.l	Fade_screen,-(sp)
+	move.l	Fade_screen,-(sp)
+	move.w	#Setscreen,-(sp)
+	trap	#14
+	lea	12(sp),sp
+	move.w	#XB_Vsync,-(sp)
+	trap	#14
+	addq.l	#2,sp
+	bsr	Mono_colours		; a set bit is white
+	else
 	; screens on 256 bytes: the ST has no low base byte, and the border
 	; switch reads the line position from the counter's low byte
 	move.l	#St_memory+255,d0
@@ -370,6 +429,7 @@ Intro_setup:
 	bsr	Colour_table_setup
 	bsr	Star_offsets_setup	; TARGET_ST.S
 	bsr	Display_setup		; SHOW_ST.S
+	endc				; ZIEL_MONO
 	; Amiga side at rest: no button down
 	move.b	#$FF,Amiga_cia_a
 	move.w	#$FF00,Amiga_register+AR_POTGOR
@@ -410,6 +470,7 @@ Intro_setup:
 Bare_rte:
 	rte
 
+	ifnd	ZIEL_MONO
 ; ***************************************************************************
 ; Colour_table_setup -- Colour_table: Amiga $0RGB -> ST register value, 4096
 ; words, for this machine (ST three bits a channel, STE four with the low
@@ -440,6 +501,7 @@ Colour_table_setup:
 	cmp.w	#$1000,d0
 	bne.b	.c
 	rts
+	endc				; ZIEL_MONO
 
 ; ***************************************************************************
 ; Intro_teardown -- everything back as before the start.
@@ -633,7 +695,11 @@ K2_trap:
 	ifd	ABSTURZTEST
 	bsr	Absturz_pruefen		; Thalion's flow calls K2 all the time
 	endc
+	ifd	ZIEL_MONO
+	addq.w	#1,K2_unknown		; every writer is ours: none expected
+	else
 	bsr	Amiga_blit
+	endc
 	movem.l	(sp)+,d0-d7/a0-a6
 	rte
 .unknown:
@@ -721,6 +787,48 @@ Mouse_vector:
 ; Base_set writes later in the frame (finding 245).
 ; ***************************************************************************
 Vbl:
+	ifd	ZIEL_MONO
+; The SM124 shows 71.47 frames a second, Thalion counts 50: Thalion's VBL
+; comes in 50 of 71.47 of them.
+	addq.l	#1,FRCLOCK.w
+	addq.l	#1,Vbl_count
+	ifd	ABSTURZTEST
+	addq.l	#1,Absturz_zaehler
+	endc
+	movem.l	d0-d1,-(sp)
+	bsr	Window_step
+	movem.l	(sp)+,d0-d1
+	add.w	#45849,Vbl_share	; 65536 * 50 / 71.47
+	bcs.b	.thalion
+	rte
+.thalion:
+	move.l	VEK_LEVEL3.w,-(sp)
+	rts
+
+; Window_step -- the window glides (Window_glide): the new base shows from
+; the next frame.  Changes d0-d1.
+Window_step:
+	move.w	Window_goal,d0
+	cmp.w	Window_top,d0
+	bls.b	.glided			; it only glides down
+	moveq	#1,d0			; STE: a line each frame
+	tst.b	Is_ste
+	bne.b	.glide
+	moveq	#7,d0			; plain ST: 8 lines every 8th frame
+	and.l	Vbl_count,d0
+	bne.b	.glided
+	moveq	#8,d0
+.glide:	add.w	Window_top,d0
+	cmp.w	Window_goal,d0
+	bls.b	.apply
+	move.w	Window_goal,d0
+.apply:	bsr	Window_apply
+.glided:
+	rts
+
+	include	"SCENES_MO.S"
+
+	else
 	movem.l	d0-d7/a0-a1,-(sp)
 	lea	VID_CNT.w,a0
 	movep.l	-2(a0),d0		; base mid, then counter hi, mid, lo
@@ -892,8 +1000,10 @@ Meteor_begin:
 
 ; Clouds_begin -- K3 at $D00, where every way to the clouds and the menu
 ; passes (also the click): hold the picture, then the clouds' screens 6:$C0
-; and +40960, 320 x 256 x 4 ($D10), into the table.  Covered: move.w
-; #256,d0; moveq #4,d1.
+; and +40960, 320 x 256 x 4 ($D10), into the table.  Thalion's flag at
+; 5:$12178 says whether the clouds play: 0 after the whole intro ($C86),
+; -1 after a click or with a save game ($CF8, the menu at once, $D6C).
+; Covered: move.w #256,d0; moveq #4,d1.
 Clouds_begin:
 	SCENE	5
 	sf	Menu_st_ready		; Thalion unpacks the menu picture anew
@@ -1589,12 +1699,12 @@ Clouds_fill:
 ; Clouds_column -- K3 at $1270, the whole routine: Thalion reveals the menu
 ; picture column by column, d2 words from word d0 on, all 256 rows and 4
 ; planes (one blit of 1024 rows, $F0), from the unpacked picture (5:$12206,
-; Thalion's format) into the drawing screen.  In the table: whole groups
-; from our copy of the picture in ST format (Menu_st, CLOUDS_ST.S) into the
-; target, once the Shifter no longer shows it (Target_free); Thalion's rows
-; below it from Thalion's picture into the buffer.  All registers are
-; preserved, a6 = Amiga_register as Thalion leaves it.  The four clouds
-; after it: Clouds_draw (CLOUDS_ST.S).
+; Thalion's format) into the drawing screen.  In the table Clouds_draw
+; (CLOUDS_ST.S) takes what it shows of the picture itself, from our copy in
+; ST format (Menu_st), made here; Thalion's rows below the target, never
+; shown, come from Thalion's picture into the buffer, all at once in each
+; screen's first frame.  All registers are preserved, a6 = Amiga_register
+; as Thalion leaves it.
 ; Covered: movea.l Intro_h5_12206,a0.
 Clouds_column:
 	movem.l	d0-d7/a0-a5,-(sp)
@@ -1603,54 +1713,22 @@ Clouds_column:
 	beq	.thalion
 	cmp.w	#4,SC_PLANES(a5)
 	bne	.thalion
-	bsr	Target_free
+	cmp.w	#CL_START-1,Intro_h5_12140
+	blt.b	.done			; not a screen's first frame
 	tst.b	Menu_st_ready
 	bne.b	.ready
 	bsr	Menu_st_convert
-.ready:	movem.l	(sp),d0-d2
-	subq.w	#1,d2			; words - 1
-	bmi	.done
-	add.w	d0,d0			; byte of the word in a plane row
-	move.w	d0,d3
-	lsl.w	#2,d0			; group * 8
-	lea	Menu_st,a0
-	add.w	d0,a0
-	move.l	SC_TARGET(a5),a1
-	add.w	d0,a1
-	moveq	#0,d0			; invalid first (CHECK_TARGET's VBL)
-	move.w	SC_ROWS(a5),d1
-	bsr	Rows_invalid
-	move.w	SC_ROWS(a5),d7
-	subq.w	#1,d7
-.row:	move.l	a0,a2
-	move.l	a1,a3
-	move.w	d2,d6
-.w:	move.l	(a2)+,(a3)+
-	move.l	(a2)+,(a3)+
-	dbf	d6,.w
-	lea	ST_LINE(a0),a0
-	lea	ST_LINE(a1),a1
-	dbf	d7,.row
-	move.w	SC_ALL(a5),d7		; plane rows below the target
+.ready:	move.w	SC_ALL(a5),d7		; the rows below the target
 	sub.w	SC_ROWS(a5),d7
-	lsl.w	#2,d7
-	subq.w	#1,d7
-	bmi.b	.done
+	mulu	#AMIGA_LINE/4,d7
 	move.l	Intro_h5_12206,a0
 	move.w	SC_ROWS(a5),d0
 	mulu	#AMIGA_LINE,d0
 	add.l	d0,a0
-	add.w	d3,a0
 	move.l	SC_END(a5),a1
-	add.w	d3,a1
-.tail:	move.l	a0,a2
-	move.l	a1,a3
-	move.w	d2,d6
-.t:	move.w	(a2)+,(a3)+
-	dbf	d6,.t
-	lea	AMIGA_ROW(a0),a0
-	lea	AMIGA_ROW(a1),a1
-	dbf	d7,.tail
+	bra.b	.n
+.tail:	move.l	(a0)+,(a1)+
+.n:	dbf	d7,.tail
 .done:	movem.l	(sp)+,d0-d7/a0-a5
 	lea	Amiga_register,a6
 	rts
@@ -1803,17 +1881,23 @@ Tb_split:
 	movem.l	(sp)+,d0-d1/a0-a1
 	rte
 
+	endc				; ZIEL_MONO
+
 ; ***************************************************************************
 ; Border_setting -- AMBER.INF (shared/SETTINGS.S, E17): LOWER_BORDER=CLOSED
 ; sets Border_closed (LCD screens, the STacy); OPEN or no line: the border
 ; is opened as before.  The file in AMBFILES\ (started from AMBER.TOS) or
 ; beside the program (started directly).  A 68020 and up (Cpu_cache) is
 ; always CLOSED: Tb_border's nops are 68000 cycles, the switch to 60 Hz
-; misses the line (user, 2026-11-29).
+; misses the line (user, 2026-11-29).  The SM124 has no border to open:
+; always CLOSED (user, 2026-12-21).
 ;   All registers are preserved.
 ; ***************************************************************************
 Border_setting:
 	movem.l	d0/a0,-(sp)
+	ifd	ZIEL_MONO
+	st	Border_closed
+	else
 	lea	Inf_file,a0
 	bsr	Settings_read
 	tst.l	d0
@@ -1825,6 +1909,7 @@ Border_setting:
 	tst.b	Cpu_cache		; DEVIATION (goal 1) D14
 	beq.b	.done
 	st	Border_closed
+	endc
 .done:	clr.w	Window_top
 	clr.w	Window_goal
 	move.w	#-1,Window_pending
@@ -1906,14 +1991,19 @@ Window_apply:
 .same:	move.l	(sp)+,d0
 	rts
 
+	ifnd	ZIEL_MONO
 	include	"shared/SETTINGS.S"	; AMBER.INF (E17), from main
 
 	include	"SHOW_ST.S"
 	include	"TARGET_ST.S"
 	include	"BLIT_ST.S"
+	endc
 	include	"ZOOM_ST.S"
+	ifnd	ZIEL_MONO
 	include	"DUMP_ST.S"
+	endc
 	include	"CLOUDS_ST.S"
+	include	"CPU_ST.S"		; Cpu_value (Machine_check)
 
 ; ***************************************************************************
 ; Data
@@ -2033,6 +2123,7 @@ Music_silent:
 	rept	16
 	rts
 	endr
+	ifnd	ZIEL_MONO
 ; Amiga level 0-15 -> ST level: three bits; STE: four, the lowest on top
 Levels_st:
 	dc.b	0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7
@@ -2067,9 +2158,14 @@ Screens_menu:
 	SCREEN	Intro_h6_C0,256,5,MODE_TEXT
 	SCREEN	Intro_h6_C8C0,256,5,MODE_TEXT
 	dc.l	0
+	endc				; ZIEL_MONO
 Text_no_st:
-	dc.b	"Das Intro (INTROST.TOS) braucht einen ST oder STE",13,10
-	dc.b	"mit Farbmonitor.  Taste druecken.",13,10,0
+	ifd	ZIEL_MONO
+	dc.b	"INTROMO.TOS needs an ST or a Falcon with a monochrome monitor.",13,10
+	else
+	dc.b	"INTROST.TOS needs a colour monitor.",13,10
+	endc
+	dc.b	"Press a key.",13,10,0
 Inf_file:
 	dc.b	"AMBFILES\AMBER.INF",0	; Border_setting (built without -esc)
 Text_cursor_off:
@@ -2080,7 +2176,9 @@ Text_cursor_on:
 
 	SECTION	Intro_bss,bss
 Old_ssp:		ds.l	1
+	ifnd	ZIEL_MONO
 Target_stars:		ds.w	1+2*STARS_MAX	; count, per star offset and word
+	endc
 Alter_vbl:		ds.l	1	; AMIGA_NOTAUS.S reads this name
 Old_level3:		ds.l	1
 Old_trap0:		ds.l	1
@@ -2115,7 +2213,11 @@ Window_top:		ds.w	1	; first ST line shown; 0 with the border open
 Window_goal:		ds.w	1	; Window_top glides there (Window_glide)
 Window_pending:		ds.w	1	; -1, or the top from the next picture on
 Pointer_line:		ds.w	1	; ST line of the pointer's top (Pointer_draw)
+	ifd	ZIEL_MONO
+Vbl_share:		ds.w	1	; 50 of 71.47: carries when Thalion's is due
+	else
 Colour_table:		ds.w	$1000	; Amiga $0RGB -> ST register value
+	endc
 Amiga_register:		ds.b	AR_SIZE
 Amiga_cia_a:		ds.b	2
 Old_sync:		ds.b	1
@@ -2139,10 +2241,13 @@ Exec_base:		ds.b	$140	; AttnFlags at $129: 0
 			ds.b	GFX_ENTRIES*6
 Gfx_base:		ds.b	$40	; ActiView $22, copinit $26: 0
 	cnop	0,4
+	ifnd	ZIEL_MONO
 St_memory:		ds.b	2*ST_SCREEN+256
+	endc
 Logo_scratch:		ds.b	200*AMIGA_LINE	; Logo_stages
-Clouds_left:		ds.b	CL_CLOUD	; CLOUDS_ST.S: the left cloud, shifted
-Clouds_right:		ds.b	CL_CLOUD	; the right one
+	cnop	0,4
+	ifnd	ZIEL_MONO
 Menu_st:		ds.b	ST_SCREEN	; the menu picture in ST format
+	endc
 Stack:			ds.b	4096
 Stack_end:

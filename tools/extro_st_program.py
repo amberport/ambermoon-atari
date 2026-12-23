@@ -56,11 +56,25 @@ HOOKS = {
     # Replaced are bsr $F54 and the first word of tst.w $3E.
     0x043A: ("61000b184a79", "Step_wait"),
 }
+# `extro_st_program.py mono` (EXTROMO.TOS, docs/12a section 11) writes to
+# build/mo_extro/ and takes Thalion's whole fade as well: $5B2, from bra.s
+# over the wait to the first step; a4 = the colours to go to, back to the
+# caller (extro_st/TEXT_MO.S).
+HOOKS_MONO = {
+    0x05B2: ("600c6100099e", "Fade_mono"),
+}
 
 
 def main():
+    global OUT
     p = dict(ap.PROGRAMME["extro"])
-    p["k3"] = HOOKS
+    p["k3"] = dict(HOOKS)
+    if sys.argv[1:] == ["mono"]:
+        OUT = os.path.join(ap.BUILD, "mo_extro")
+        p["k3"].update(HOOKS_MONO)
+    elif sys.argv[1:]:
+        sys.exit("extro_st_program.py [mono]")
+    out_name = os.path.relpath(OUT, os.path.dirname(ap.BUILD))
     prefix = p["marke"]
     kind = {n: a for n, (a, _) in p["hunks"].items()}
     code_n = next(n for n, a in kind.items() if a == "CODE")
@@ -81,7 +95,7 @@ def main():
             with open(os.path.join(OUT, f"extro_h{n}.bin"), "wb") as f:
                 f.write(hunks[n]["daten"])
     with open(os.path.join(OUT, "extro_hunks.i"), "w") as f:
-        f.write("; build/st_extro/extro_hunks.i -- written by "
+        f.write(f"; {out_name}/extro_hunks.i -- written by "
                 "tools/extro_st_program.py from\n"
                 f"; {p['datei']}.  Thalion's program; do not edit, "
                 "not for the repository.\n\n")
@@ -109,7 +123,7 @@ def main():
         except amiga_places.PlacesError as e:
             sys.exit(f"extro_st_program: {e}")
     print(f"  {p['datei']}: {count} relocations, K1 at {len(k1)} places, "
-          f"K2 at {len(p['k2'])}, K3 at {len(HOOKS)} -> build/st_extro/extro_hunks.i")
+          f"K2 at {len(p['k2'])}, K3 at {len(p['k3'])} -> {out_name}/extro_hunks.i")
 
 
 if __name__ == "__main__":

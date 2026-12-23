@@ -1,0 +1,607 @@
+# st_palettes.txt -- hand corrections for the ST palettes
+#
+# The build (tools/st_palettes.py build, called by tools/build_st.sh)
+# reduces every palette of the game to 16 registers like St_bauen does at
+# run time and writes the result to ATARI/AMBFILES/STPAL.DAT; the ST loads
+# that file once at start (docs/17-deviations.md, D1).  This file holds only
+# what differs from the computed result.  Look first, then correct:
+#
+#   python3 tools/palette_editor/palette_sheet.py -> build/palette_editor/index.html
+#   build/st_palettes/listing.txt                 every palette in numbers
+#
+# Both contain Thalion's colours and graphics and stay in build/.
+#
+# One correction per line:
+#
+#   <palette> colour <c> <r>     Thalion colour c (1..31) into register r (1..15);
+#                                the register values are recomputed as the
+#                                mean of their colours
+#   <palette> ste <r> <RGB>      register r on the STE (and Falcon): three hex
+#                                digits 0..F, e.g. A84
+#   <palette> st <r> <RGB>       register r on the plain ST: three digits 0..7;
+#                                without this line the ST shows the upper
+#                                three bits of the STE value
+#   <palette> method <m>         how the palette is grouped: "unweighted"
+#                                (St_bauen as at run time; the default
+#                                without this line) or "weighted N" (by how
+#                                many points of each colour the game shows,
+#                                every colour at least N %, 1 without N);
+#                                choose with the buttons of the palette
+#                                editor's page; either may end in "oklab":
+#                                colour distances in OKLab, hue counting
+#                                double, instead of RGB (e.g. "weighted 1
+#                                oklab"; build time only, St_bauen stays RGB)
+#   <palette> own <c> [<c> ...]  these colours (1..25) form a register of
+#                                their own, no other colour joins it; a
+#                                colour of the same value goes with them;
+#                                one line per register.  The palettes of 3D
+#                                cities (5, 13, 14) get "own 9" by themselves:
+#                                the sky colour, which the ST steps with
+#                                Timer B (T157)
+#   <palette> ramp <n>           Thalion's UI ramp 26..31 takes at most n
+#                                registers (1..5, default 5); the rest go to
+#                                the map colours
+#
+# The palette editor's page sets method, own and ramp lines by click and
+# shows the result at once.
+#
+# <palette> is one of
+#   pal N        Palettes.amb N (maps, event pictures)
+#   combat N     Palettes.amb N with colours 26..31 from Tactic_pal (combat picture)
+#   main         Main_pal (top of the screen, inventory)
+#   tactic       Tactic_pal (combat, tactic field)
+#   automap      Automap_pal
+#
+# A hand value holds for the full palette.  While Thalion fades or dims (3D
+# light levels), the ST scales it per channel with the faded colours of its
+# group (st_regs_bauen), so the fade still ends in black.
+#
+# Example (not active):
+#   pal 2 colour 17 9
+#   tactic ste 3 666
+#   tactic st 3 333
+
+# Methods (default unweighted, user 2026-10-29; 3D and combat palettes
+# weighted, user 2026-11-06): the worlds stay weighted,
+# their large areas need it (Lyramion: sea blue instead of grey, the greens
+# apart); unweighted elsewhere keeps the rare accents.  Pal 7 (= 8, 9,
+# Grandfather's house) was unweighted for the kitchen fire (user,
+# 2026-11-06); since 2026-11-15 it is weighted, and own registers keep the
+# accents instead.  Own registers (user, 2026-11-15, set in the palette
+# editor): pal 1, 2, 3, 4, 6, 7, 12, 14, 15, 16, 17.
+# Main_pal (user, 2026-11-22, set in the palette editor): neutral greys,
+# the blue bottles in registers of their own.
+main method unweighted oklab
+main ramp 4
+main own 7
+main own 6
+main st 1 111
+main st 2 555
+main st 3 333
+main st 4 222
+pal 1 method weighted 1 oklab # Lyramion, maps 1-256
+pal 1 ramp 4
+pal 1 own 21
+pal 1 own 5 6
+pal 1 own 9 10 11
+pal 2 method weighted 1      # forest moon, maps 300-335
+pal 2 ramp 3 # world colours priority
+pal 2 own 21
+pal 2 own 22
+pal 2 own 19 20
+pal 3 method weighted 1      # Morag, maps 513-528
+pal 3 own 22 23
+pal 3 own 10 11
+pal 3 own 7
+pal 4 method weighted 1
+pal 4 own 7 8
+pal 6 method weighted 1
+pal 6 own 14 15
+pal 6 own 12 13
+pal 7 method weighted 1
+pal 7 own 23 24
+pal 7 own 6 7
+pal 7 own 15
+pal 10 method weighted 3
+pal 11 method weighted 1
+pal 12 method weighted 1
+pal 12 own 12 13
+pal 12 own 2 3
+pal 13 method weighted 1
+pal 14 method weighted 1
+pal 14 own 14 15
+pal 15 method weighted 1
+pal 15 own 12 13
+pal 16 method weighted 1
+pal 16 own 12 13 23 24
+pal 17 method weighted 1
+pal 17 own 12 13
+pal 18 method weighted 1
+pal 19 method weighted 1
+pal 20 method weighted 1
+pal 21 method weighted 1
+pal 22 method weighted 1
+pal 23 method weighted 1
+pal 24 method weighted 1
+pal 25 method weighted 1
+pal 26 method weighted 1
+pal 27 method weighted 1
+pal 33 method weighted 3
+pal 34 method weighted 1
+pal 35 method weighted 1
+pal 37 method weighted 3
+pal 40 method weighted 1
+combat 28 method weighted 1
+combat 29 method weighted 1
+combat 30 method weighted 1
+combat 31 method weighted 1
+combat 36 method weighted 1
+combat 39 method weighted 3
+combat 41 method weighted 1
+combat 42 method weighted 3
+combat 43 method weighted 1
+combat 44 method weighted 1
+combat 45 method weighted 1
+combat 46 method weighted 1
+combat 47 method weighted 1
+combat 48 method weighted 1
+combat 49 method weighted 3
+
+pal 4 ramp 4 # world colours priority
+
+pal 7 ramp 4 # world colours priority
+
+# --- Perceptual / accent tuning with reduced UI ramp on three world palettes ---
+
+# main - tuned registers
+main colour 3 10
+main colour 17 9
+main colour 18 13
+main colour 22 9
+main ste 9 DA2
+main st 9 652
+main ste 10 EDC
+main st 10 666
+main ste 11 731
+main ste 12 673
+main ste 13 B73
+main st 14 345
+main ste 15 EB8
+
+# tactic - tuned registers
+tactic st 1 210
+tactic ste 8 EED
+tactic ste 9 B53
+tactic ste 11 B70
+tactic st 12 410
+tactic ste 14 EA7
+tactic ste 15 B94
+
+# pal 1 - tuned registers
+pal 1 st 6 342
+pal 1 st 7 021
+pal 1 ste 11 C61
+pal 1 st 11 631
+pal 1 st 13 452
+pal 1 st 14 131
+pal 1 ste 15 762
+pal 1 st 15 431
+
+# pal 2 - tuned registers
+pal 2 colour 24 12
+pal 2 ste 1 333
+pal 2 st 4 111
+pal 2 st 8 232
+pal 2 ste 10 A85
+pal 2 st 11 666
+pal 2 ste 12 324
+
+# pal 3 - tuned registers
+pal 3 st 5 222
+pal 3 ste 6 E62
+pal 3 st 6 631
+pal 3 st 7 122
+pal 3 ste 9 EB0
+pal 3 ste 10 B92
+pal 3 st 11 332
+pal 3 st 13 652
+
+# pal 4 - tuned registers
+pal 4 ste 3 778
+pal 4 st 3 344
+pal 4 ste 7 0DF
+pal 4 ste 9 9A8
+
+# pal 5 - tuned registers
+pal 5 colour 14 14
+pal 5 ste 7 0DF
+pal 5 ste 9 D94
+pal 5 ste 14 952
+pal 5 ste 15 776
+
+# pal 6 - tuned registers
+pal 6 ste 9 0DF
+pal 6 ste 10 C1B
+pal 6 st 11 210
+pal 6 st 13 321
+
+# pal 7 - tuned registers
+pal 7 ste 1 322
+pal 7 ste 6 452
+pal 7 st 6 220
+pal 7 st 8 666
+pal 7 ste 9 972
+pal 7 st 9 430
+pal 7 ste 12 DB5
+pal 7 ste 13 542
+pal 7 st 14 455
+pal 7 ste 15 575
+
+# pal 10 - tuned registers
+pal 10 colour 15 9
+pal 10 st 1 210
+pal 10 st 2 654
+pal 10 st 3 432
+pal 10 st 4 321
+pal 10 st 5 543
+pal 10 ste 6 C82
+pal 10 ste 8 B31
+pal 10 ste 9 EB5
+pal 10 st 9 652
+pal 10 st 10 765
+pal 10 ste 11 69A
+pal 10 st 11 344
+pal 10 ste 12 A85
+pal 10 ste 13 952
+pal 10 st 13 420
+pal 10 st 15 210
+
+# pal 11 - tuned registers
+pal 11 st 2 655
+pal 11 ste 7 0DF
+pal 11 st 8 310
+pal 11 st 12 642
+
+# pal 12 - tuned registers
+pal 12 st 2 554
+pal 12 st 6 442
+pal 12 ste 7 A97
+pal 12 ste 10 0DF
+pal 12 ste 11 C1B
+pal 12 ste 15 C85
+
+# pal 14 - tuned registers
+pal 14 colour 18 8
+pal 14 st 2 565
+pal 14 st 3 332
+pal 14 ste 6 D50
+pal 14 ste 8 451
+pal 14 ste 9 0DF
+pal 14 ste 10 C1B
+pal 14 ste 11 A82
+pal 14 ste 12 752
+pal 14 st 12 320
+
+# pal 15 - tuned registers
+pal 15 st 2 766
+pal 15 ste 6 573
+pal 15 ste 7 0DF
+pal 15 ste 10 C1B
+pal 15 st 12 631
+pal 15 st 13 111
+
+# pal 16 - tuned registers
+pal 16 colour 22 9
+pal 16 colour 25 13
+pal 16 st 2 644
+pal 16 ste 9 DA2
+pal 16 ste 14 830
+pal 16 st 14 421
+pal 16 ste 15 B60
+
+# pal 17 - tuned registers
+pal 17 colour 7 14
+pal 17 colour 14 9
+pal 17 st 3 333
+pal 17 st 4 222
+pal 17 st 5 443
+pal 17 ste 6 683
+pal 17 st 6 242
+pal 17 st 9 731
+pal 17 ste 12 AA9
+pal 17 st 12 455
+pal 17 st 14 531
+pal 17 st 15 642
+
+# pal 18 - tuned registers
+pal 18 colour 13 9
+pal 18 colour 20 6
+pal 18 colour 24 10
+pal 18 st 1 110
+pal 18 st 4 332
+pal 18 ste 8 110
+pal 18 st 8 100
+
+# pal 19 - tuned registers
+pal 19 colour 12 13
+pal 19 colour 13 11
+pal 19 colour 25 11
+pal 19 st 2 655
+pal 19 st 7 100
+pal 19 st 9 310
+pal 19 st 10 420
+pal 19 ste 13 777
+
+# pal 20 - tuned registers
+pal 20 colour 16 15
+pal 20 colour 17 10
+pal 20 st 2 554
+pal 20 st 5 443
+pal 20 st 6 010
+pal 20 ste 8 E95
+pal 20 st 8 642
+pal 20 st 9 321
+pal 20 st 10 123
+pal 20 st 12 432
+pal 20 st 15 100
+
+# pal 21 - tuned registers
+pal 21 colour 17 6
+pal 21 st 2 555
+pal 21 st 6 011
+pal 21 ste 10 C82
+pal 21 ste 14 742
+
+# pal 22 - tuned registers
+pal 22 st 2 555
+pal 22 st 5 443
+pal 22 st 7 100
+pal 22 ste 9 A52
+pal 22 st 9 520
+
+# pal 23 - tuned registers
+pal 23 st 1 111
+pal 23 st 3 443
+pal 23 st 4 332
+pal 23 st 5 554
+pal 23 ste 10 471
+
+# pal 24 - tuned registers
+pal 24 colour 13 14
+pal 24 st 5 443
+pal 24 st 9 100
+pal 24 ste 11 841
+pal 24 ste 12 D91
+pal 24 ste 14 664
+pal 24 st 15 011
+
+# pal 25 - tuned registers
+pal 25 colour 12 14
+pal 25 colour 13 11
+pal 25 colour 16 12
+pal 25 colour 20 14
+pal 25 st 2 554
+pal 25 st 5 443
+pal 25 st 7 100
+pal 25 ste 8 432
+pal 25 ste 10 C82
+pal 25 st 11 321
+pal 25 ste 12 221
+pal 25 st 12 111
+pal 25 ste 14 776
+pal 25 st 14 332
+
+# pal 26 - tuned registers
+pal 26 colour 8 14
+pal 26 colour 9 14
+pal 26 colour 25 9
+pal 26 st 2 655
+pal 26 ste 6 110
+pal 26 st 6 100
+
+# pal 27 - tuned registers
+pal 27 st 1 111
+pal 27 st 2 545
+pal 27 ste 8 7AE
+pal 27 st 8 346
+pal 27 st 9 667
+pal 27 ste 11 661
+pal 27 st 11 331
+pal 27 ste 15 AA3
+pal 27 st 15 552
+
+# pal 32 - tuned registers
+pal 32 colour 5 14
+pal 32 colour 22 15
+pal 32 st 1 111
+pal 32 st 2 544
+pal 32 st 5 212
+pal 32 st 6 650
+pal 32 ste 7 841
+pal 32 st 7 421
+pal 32 ste 8 458
+pal 32 st 8 234
+pal 32 st 10 200
+pal 32 ste 11 C81
+pal 32 st 11 641
+pal 32 st 12 223
+pal 32 ste 13 A61
+pal 32 st 13 531
+pal 32 ste 14 520
+pal 32 st 14 310
+
+# pal 34 - tuned registers
+pal 34 colour 13 10
+pal 34 colour 17 8
+pal 34 st 2 554
+pal 34 ste 6 110
+pal 34 st 6 010
+pal 34 ste 9 D82
+pal 34 ste 11 037
+
+# pal 35 - tuned registers
+pal 35 colour 17 14
+pal 35 colour 21 13
+pal 35 colour 22 6
+pal 35 st 1 210
+pal 35 st 14 235
+
+# pal 37 - tuned registers
+pal 37 st 1 110
+pal 37 st 3 433
+pal 37 st 5 544
+pal 37 ste 8 110
+pal 37 st 8 100
+pal 37 st 13 231
+
+# pal 40 - tuned registers
+pal 40 colour 19 9
+pal 40 st 5 443
+pal 40 st 6 010
+pal 40 ste 8 E60
+pal 40 st 8 631
+pal 40 ste 11 964
+pal 40 st 11 421
+pal 40 st 12 642
+pal 40 st 13 100
+pal 40 ste 15 787
+
+# combat 28 - tuned registers
+combat 28 colour 7 10
+combat 28 st 1 211
+combat 28 ste 10 932
+combat 28 st 10 410
+
+# combat 29 - tuned registers
+combat 29 colour 9 14
+combat 29 colour 19 6
+combat 29 colour 20 6
+combat 29 colour 24 15
+combat 29 st 1 210
+combat 29 st 7 212
+combat 29 ste 15 202
+
+# combat 30 - tuned registers
+combat 30 colour 7 8
+combat 30 st 1 211
+combat 30 st 3 443
+combat 30 st 4 332
+combat 30 ste 6 468
+combat 30 ste 7 B64
+combat 30 st 8 421
+combat 30 st 9 433
+combat 30 ste 10 633
+combat 30 ste 13 765
+
+# combat 31 - tuned registers
+combat 31 colour 4 10
+combat 31 colour 6 11
+combat 31 colour 9 12
+combat 31 colour 12 15
+combat 31 colour 17 13
+combat 31 colour 20 9
+combat 31 colour 22 15
+combat 31 st 1 210
+combat 31 ste 7 112
+combat 31 st 7 101
+combat 31 ste 12 311
+combat 31 st 14 112
+
+# combat 36 - tuned registers
+combat 36 colour 14 7
+combat 36 colour 22 15
+combat 36 st 1 210
+combat 36 st 7 532
+combat 36 ste 12 D84
+combat 36 ste 14 742
+
+# combat 39 - tuned registers
+combat 39 colour 2 10
+combat 39 colour 17 8
+combat 39 st 1 210
+combat 39 ste 9 562
+combat 39 ste 12 740
+combat 39 ste 13 A85
+
+# combat 41 - tuned registers
+combat 41 st 2 555
+combat 41 st 6 120
+combat 41 ste 9 574
+combat 41 ste 10 D94
+combat 41 st 12 132
+combat 41 ste 13 964
+
+# combat 42 - tuned registers
+combat 42 colour 3 15
+combat 42 colour 14 7
+combat 42 colour 15 14
+combat 42 colour 24 8
+combat 42 ste 7 830
+combat 42 ste 8 D74
+combat 42 ste 14 B51
+
+# combat 43 - tuned registers
+combat 43 colour 2 9
+combat 43 colour 4 7
+combat 43 colour 9 6
+combat 43 colour 15 10
+combat 43 colour 21 10
+combat 43 st 1 210
+combat 43 ste 9 878
+combat 43 st 9 433
+combat 43 st 15 111
+
+# combat 44 - tuned registers
+combat 44 colour 4 13
+combat 44 st 7 133
+combat 44 ste 9 B72
+combat 44 st 12 134
+combat 44 st 13 122
+combat 44 ste 15 743
+combat 44 st 15 311
+
+# combat 45 - tuned registers
+combat 45 st 1 210
+combat 45 st 8 023
+combat 45 ste 11 423
+
+# combat 46 - tuned registers
+combat 46 colour 14 7
+combat 46 colour 15 12
+combat 46 colour 21 12
+combat 46 ste 7 831
+combat 46 ste 9 C73
+combat 46 ste 12 A52
+combat 46 st 12 520
+
+# combat 47 - tuned registers
+combat 47 colour 5 12
+combat 47 colour 12 14
+combat 47 colour 19 7
+combat 47 colour 20 14
+combat 47 colour 21 13
+combat 47 st 1 210
+combat 47 ste 7 413
+combat 47 st 9 434
+combat 47 ste 12 213
+combat 47 ste 14 755
+
+# combat 48 - tuned registers
+combat 48 colour 21 13
+combat 48 ste 7 012
+combat 48 st 9 422
+combat 48 ste 10 A74
+combat 48 st 10 431
+combat 48 ste 11 447
+combat 48 ste 13 232
+combat 48 st 13 011
+combat 48 ste 15 210
+
+# combat 49 - tuned registers
+combat 49 colour 8 15
+combat 49 colour 10 14
+combat 49 colour 12 14
+combat 49 ste 6 013
+combat 49 ste 11 224
+combat 49 ste 14 443
+combat 49 st 14 222

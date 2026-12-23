@@ -1,5 +1,54 @@
 # Release notes
 
+## 0.9.8
+
+### Monochrome: the SM124 (new, experimental)
+
+- **Ambermoon on the SM124**, in ST high (640x400), on an ST, STE or Mega STE with 4 MB. The same `AMBER.TOS` starts it when the desktop runs in monochrome. [Screenshots](SCREENSHOTS.md).
+- **A version of its own, not a converted colour picture:** each colour gets a pattern of 2x2 dots by its brightness. The user interface looks the same everywhere, outlines stay black, floor, ceiling and sky in 3D are gradients.
+- **With fantasy intro, intro and extro.** With the Czech and Polish game files the English intro and extro play.
+- **Big Alec's YM music**, as on the colour ST. In the game, fades are cuts.
+- **On a Falcon with the SM124** the same version starts, whatever `VARIANT` says. Tried in the Hatari emulator only.
+
+### ST/STE: faster
+
+- **Windows, menus, the load and save dialog** open and close sooner. Without a blitter boxes fill faster too.
+- **Text** draws about twice as fast, and **the automap** scrolls about twice as fast.
+- **Combat:** only what has changed is drawn again, and zooming monsters and spell effects need less work. Where the machine still cannot keep up, single pictures of a movement are left out instead of slowing it down.
+- **The intro:** the clouds before the menu move at Thalion's pace, and the black pause before the stars is shorter.
+
+### ST/STE: more stable, better colours
+
+- **New palettes:** reworked in the palette editor. At night in the 3D cities light and dark keep apart, combat windows keep their colours across the border to the tactic field, and a plain ST gets the nearest of its 512 colours as the eye sees them. The fantasy intro and the intro's menu have better matching colours too.
+- **The sky in the 3D cities** no longer bleeds into the picture at the edges of its colour steps.
+- **No more endless key click** after quitting.
+- **68020/68030 cards under TOS 1.00 to 1.04** (no `_CPU` cookie): the programs find out the processor themselves. They used to stop at the start. Tried in the Hatari emulator only.
+
+### Atari TT
+
+- **Thalion's original music** through the TT's DMA sound, in the game, the intro and the extro; Big Alec's YM version by choice (`MUSIC=YM`).
+- Still tested in the Hatari emulator only.
+
+### All machines
+
+- **A few known bugs of the original game corrected,** most of them after Pyrdacor's work on the Amiga version: leaving a conversation without taking the offered items, the giant eagle, the airship's automap, gold above 32767, the spell "remove curse" and some smaller ones. **Parade works the right way round:** a high skill now deflects more often, not less, so fights are harder for characters who parade badly. Save games still go back and forth with the Amiga. The list: [docs/developer/13-deviations.md](docs/developer/13-deviations.md), D16.
+- **3D walls:** a plain wall no longer shows windows or pillars that belong to another wall with the same graphic.
+- **Every program starts sooner.**
+- **English messages throughout.** A start error names its reason, and a program on the wrong machine says which one it needs.
+- **`AMBERCFG.PRG`** has Thalion's logo and a page with system information; music on Falcon and TT is chosen as OFF, AMIGA or YM. It also knows what time of year it is.
+
+### Packages: one per version, more languages
+
+- **Three packages:** Thalion's 1.01 (German), Thalion's 1.07 (English) and Pyrdacor's 1.22 with German, English, French, Czech and Polish.
+- 1.20 and 1.21 get no package any more; 1.22 is available from Pyrdacor.
+- **`install.py`** finds the game files beside itself and starts with a double click.
+
+### Documentation and tools
+
+- The [developer docs](docs/developer/) have grown a lot: how Thalion's game works (modules, maps and events, combat), the errors of the original and where they are corrected, walkthroughs from the game file to the screen, how-to recipes, and new pages on music without a Paula, thirty-two colours on sixteen registers, the 2D screen, the caches and the SM124.
+- New [screenshots](SCREENSHOTS.md), now with the SM124.
+- The palette editor shows what the build makes of each palette.
+
 ## 0.9.7
 
 ### The Atari TT (new, third machine)

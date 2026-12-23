@@ -2,7 +2,7 @@
 ; FRAME_CLOCK.S -- a clock for the frame, 3D and 2D, on the real machines (measuring
 ; build, switch FRAME_CLOCK; both engines, 68000 and 68030).  Falcon Tempo's file (E31, 2026-11-16).
 ;
-; Wish of the cloud session, docs/handover-st-2026-11-12.md part 2, (a) and
+; Wish of the cloud session, docs/archiv/handover-st-2026-11-12.md part 2, (a) and
 ; (b) together (user, 2026-11-12).  Hatari's 68030 does not show the bus,
 ; and the hardware had only the bar of ZEIGERTAKT, in whole VBL.
 ;
@@ -246,7 +246,9 @@ fc_table:
 	dc.l	Display_2D_map
 	dc.w	22,10,$48E7,4,$41F9	; movem.l; lea abs.l,a0
 	dc.l	Put_unmasked_icon
-	dc.w	23,$4000,$6000,0,0	; bra.w Unmasked_icon
+	dc.w	23,$4000,$6000,0,0	; bra.w Unmasked_icon (vasm's choice in reach)
+	dc.l	Put_unmasked_icon
+	dc.w	23,6,$4EF9,0,0		; jmp Unmasked_icon (LIBRARY.S since main 5669d75)
 	dc.l	Put_masked_icon
 	dc.w	24,$4000,$6000,0,0	; bra.w Masked_icon
 	dc.l	Put_masked_block2

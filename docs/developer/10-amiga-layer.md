@@ -24,6 +24,7 @@ This chapter describes that layer.
 | Music | none (Thalion's has none) | `INTROMUS.DAT` | `EXTROMUS.DAT` |
 | On the ST | `FANTSYST.TOS`, `fantasy_st/` | `INTROST.TOS`, `intro_st/` | `EXTROST.TOS`, `extro_st/` |
 | On the TT | `FANTSYTT.TOS`, the same sources | `INTROTT.TOS`, the same sources | `EXTROTT.TOS`, the same sources |
+| On the SM124 | `FANTSYMO.TOS`, the ST's folder with `-DZIEL_MONO=1` | `INTROMO.TOS`, the same way | `EXTROMO.TOS`, the same way |
 
 The loader `AMBER.TOS` (`lader/lader.s`, plain 68000) starts them in
 Thalion's order and passes a single character on the command line; chapter 3
@@ -151,9 +152,12 @@ whose targets the map moves alike.
   (`fantasy_auszug.py`).
 
 French 1.21's extro is not imploded: six plain hunks, the code of Thalion's
-1.01 extro with French texts. `read_program` reads both forms. Polish and
-Czech 1.21 have another intro program (10 hunks); it is no case for the map,
-and the build stops there.
+1.01 extro with French texts. `read_program` reads both forms. Czech and
+Polish 1.22 bring an intro and an extro of their own (other code, more
+hunks); they are no case for the map. `amiga_programm.py --thalions
+intro|extro` compares the hunks, in number and kind, with Thalion's
+program and exits with 3 and the reason if they differ; the builds then
+make no intro or extro for that language (chapter 9).
 
 The three kinds of rebinding:
 
@@ -554,7 +558,8 @@ part), `+16` (stop) and from its VBL at `+24` (the beat).
    `Intro_h5_12148`, extro `Extro_h5_38`). The mixer calls the beat
    once per 1/50 s of sound, so `+24` in our table is empty.
 4. `MUSIC=` in `AMBER.INF` (`shared/SETTINGS.S`, `AMBFILES\` first):
-   `OFF` silent, `CPU` the processor mixes, everything else the DSP.
+   `OFF` silent, `CPU` the processor mixes, everything else the DSP. The
+   TT has no DSP: there `DSP` means `CPU`.
 
 ## Leaving, also after a crash (`AMIGA_NOTAUS.S`)
 
@@ -602,7 +607,11 @@ its own tools, on the Falcon's model and independent of `fantasy/`,
 `intro/`, `extro/` and `amiga/`; only the emergency exit
 `amiga/AMIGA_NOTAUS.S` is shared, unchanged. The Falcon programs check
 for a Falcon (`Falcon_pruefen`, cookie `_MCH`) and stop otherwise; the
-loader starts the ST's names on an ST (chapter 3).
+loader starts the ST's names on an ST (chapter 3). The SM124's three
+programs come from the same folders with `-DZIEL_MONO=1`: 640×400, 2×2 dots
+for each of Thalion's points, 200 lines, the pictures prepared in black and
+white at build time (`tools/fantasy_mo_build.sh`, `intro_mo_build.sh`,
+`extro_mo_build.sh`; the methods: [C9](concepts-9-mono.md)).
 
 | | Fantasy intro | Intro | Extro |
 |---|---|---|---|
@@ -678,7 +687,10 @@ fairy, `FEE_SUP.S`.
   are marked (`Tt_merken`: `Zeilen_ungueltig`, `Blit_starten`, the
   pointer, the fairy's `Fee_tt_merken`), and the VBL copies the marked
   lines in two VBLs, since `Zeilen_ungueltig` marks before the write.
-  Every VBL `TT_ROLL` (16) more lines are copied round the picture, for
+  A writer in the VBL whose words are spread over every line, the logo's
+  150 stars (`Logo_stars`), puts each word into the shown TT picture
+  itself (`Tt_wort`, both its lines) instead of marking lines, which would
+  copy the whole picture every VBL. Every VBL `TT_ROLL` (16) more lines are copied round the picture, for
   a writer that does not mark. `Basis_wartet` is never set on the TT.
 - **Colours.** 256 words at `$FFFF8400` in plain `$0RGB`, like the
   Amiga: Thalion's colours go in unchanged. Desktop mode and colours are
@@ -688,8 +700,10 @@ fairy, `FEE_SUP.S`.
   a block in the BSS (`BL_BASIS` = `Tt_blitter`), and a CPU
   `Blit_starten` carries them out (HOP 2 with OP 3, OP 0 or OP 15;
   anything else is counted in `Tt_blit_fremd`).
-- **No sound yet.** `Musik_mischen` leaves the mixer off; the TT's DMA
-  sound is to come.
+- **Sound.** `Musik_mischen` starts the same mixer as on the Falcon, here
+  with the processor on the STE/TT DMA sound (chapter 8). Every value but
+  `OFF` plays Thalion's music through it, as on the Falcon (the intros
+  have no YM version); `OFF` is silent; `_SND` bit 1 is required.
 - **Machine and time.** `Falcon_pruefen` takes `_MCH` 2 in the TT build
   and refuses TT high (a monochrome monitor). TT low runs at about
   60 Hz; Thalion counts VBLs, so the programs run as on the Falcon at

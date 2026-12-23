@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="500" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">The same player, another Paula</text>
+  <text x="24" y="74" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Amiga: the Paula reads her registers and plays by DMA</text>
+  <rect x="24" y="84" width="210" height="80" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="36" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Thalion's player</text>
+  <text x="36" y="121" font-size="12" fill="#333" xml:space="preserve">Sonic Arranger, in</text>
+  <text x="36" y="138" font-size="12" fill="#333" xml:space="preserve">AM2_CPU; the VBL</text>
+  <text x="36" y="155" font-size="12" fill="#333" xml:space="preserve">calls its tick</text>
+  <rect x="258" y="84" width="210" height="80" rx="6" fill="#ececec" stroke="#666666"/>
+  <text x="270" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Paula's registers</text>
+  <text x="270" y="121" font-size="12" fill="#333" xml:space="preserve">$DFF0A0…: AUDxLC, LEN,</text>
+  <text x="270" y="138" font-size="12" fill="#333" xml:space="preserve">PER, VOL; DMACON</text>
+  <rect x="492" y="84" width="210" height="80" rx="6" fill="#ececec" stroke="#666666"/>
+  <text x="504" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">The Paula</text>
+  <text x="504" y="121" font-size="12" fill="#333" xml:space="preserve">reads the samples from</text>
+  <text x="504" y="138" font-size="12" fill="#333" xml:space="preserve">chip RAM by DMA,</text>
+  <text x="504" y="155" font-size="12" fill="#333" xml:space="preserve">four channels</text>
+  <rect x="726" y="84" width="210" height="80" rx="6" fill="#ececec" stroke="#666666"/>
+  <text x="738" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Speaker</text>
+  <text x="738" y="121" font-size="12" fill="#333" xml:space="preserve">channels 0 and 3 left,</text>
+  <text x="738" y="138" font-size="12" fill="#333" xml:space="preserve">1 and 2 right</text>
+  <path d="M234,124 L256,124" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M468,124 L490,124" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M702,124 L724,124" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="24" y="194" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Falcon: the registers are memory, a mixer does the Paula's work</text>
+  <rect x="24" y="204" width="210" height="100" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="36" y="224" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">The same player</text>
+  <text x="36" y="241" font-size="12" fill="#333" xml:space="preserve">taken from AM2_CPU at</text>
+  <text x="36" y="258" font-size="12" fill="#333" xml:space="preserve">build time, unchanged;</text>
+  <text x="36" y="275" font-size="12" fill="#333" xml:space="preserve">the mixer calls its tick</text>
+  <text x="36" y="292" font-size="12" fill="#333" xml:space="preserve">once per 1/50 s of sound</text>
+  <rect x="258" y="204" width="210" height="100" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="270" y="224" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Paula_schatten</text>
+  <text x="270" y="241" font-size="12" fill="#333" xml:space="preserve">$200 bytes in memory with</text>
+  <text x="270" y="258" font-size="12" fill="#333" xml:space="preserve">the registers' layout; the</text>
+  <text x="270" y="275" font-size="12" fill="#333" xml:space="preserve">build bends the player's</text>
+  <text x="270" y="292" font-size="12" fill="#333" xml:space="preserve">operands onto it</text>
+  <rect x="492" y="204" width="210" height="100" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="504" y="224" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">The mixer</text>
+  <text x="504" y="241" font-size="12" fill="#333" xml:space="preserve">musik/MISCHER.S reads</text>
+  <text x="504" y="258" font-size="12" fill="#333" xml:space="preserve">the shadow after every</text>
+  <text x="504" y="275" font-size="12" fill="#333" xml:space="preserve">tick, on the DSP (samples</text>
+  <text x="504" y="292" font-size="12" fill="#333" xml:space="preserve">inside) or on the CPU</text>
+  <rect x="726" y="204" width="210" height="100" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="738" y="224" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">DAC</text>
+  <text x="738" y="241" font-size="12" fill="#333" xml:space="preserve">16 bit stereo, 12 292 Hz:</text>
+  <text x="738" y="258" font-size="12" fill="#333" xml:space="preserve">the DSP's SSI through</text>
+  <text x="738" y="275" font-size="12" fill="#333" xml:space="preserve">the matrix, or DMA sound</text>
+  <path d="M234,254 L256,254" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M468,254 L490,254" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M702,254 L724,254" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="24" y="334" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">ST, STE, TT: Big Alec's arrangement for the YM</text>
+  <rect x="24" y="344" width="210" height="100" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="364" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Thalion's Set_music</text>
+  <text x="36" y="381" font-size="12" fill="#333" xml:space="preserve">a song number 1–32,</text>
+  <text x="36" y="398" font-size="12" fill="#333" xml:space="preserve">as on every machine</text>
+  <rect x="258" y="344" width="210" height="100" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="270" y="364" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Music_routine</text>
+  <text x="270" y="381" font-size="12" fill="#333" xml:space="preserve">our switch in front of</text>
+  <text x="270" y="398" font-size="12" fill="#333" xml:space="preserve">Thalion's player: with</text>
+  <text x="270" y="415" font-size="12" fill="#333" xml:space="preserve">YM it looks the song up</text>
+  <text x="270" y="432" font-size="12" fill="#333" xml:space="preserve">in MUSIK_YM.INF</text>
+  <rect x="492" y="344" width="210" height="100" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="504" y="364" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Big Alec's player</text>
+  <text x="504" y="381" font-size="12" fill="#333" xml:space="preserve">MUSIK_YM.BIN, from the</text>
+  <text x="504" y="398" font-size="12" fill="#333" xml:space="preserve">SNDH file at build</text>
+  <text x="504" y="415" font-size="12" fill="#333" xml:space="preserve">time; 14 of 32 songs</text>
+  <rect x="726" y="344" width="210" height="100" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="738" y="364" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">YM2149</text>
+  <text x="738" y="381" font-size="12" fill="#333" xml:space="preserve">MFP Timer A and D;</text>
+  <text x="738" y="398" font-size="12" fill="#333" xml:space="preserve">Timer B stays the</text>
+  <text x="738" y="415" font-size="12" fill="#333" xml:space="preserve">ST's raster</text>
+  <path d="M234,394 L256,394" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M468,394 L490,394" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M702,394 L724,394" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="468" width="16" height="16" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="48" y="481" font-size="12" fill="#333" xml:space="preserve">Thalion's code</text>
+  <rect x="164.39999999999998" y="468" width="16" height="16" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="188.39999999999998" y="481" font-size="12" fill="#333" xml:space="preserve">from AM2_CPU at build time</text>
+  <rect x="384.0" y="468" width="16" height="16" rx="3" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="408.0" y="481" font-size="12" fill="#333" xml:space="preserve">ours</text>
+  <rect x="458.4" y="468" width="16" height="16" rx="3" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="482.4" y="481" font-size="12" fill="#333" xml:space="preserve">outside the repository</text>
+  <rect x="651.5999999999999" y="468" width="16" height="16" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="675.5999999999999" y="481" font-size="12" fill="#333" xml:space="preserve">Atari hardware</text>
+  <rect x="791.9999999999999" y="468" width="16" height="16" rx="3" fill="#ececec" stroke="#666666"/>
+  <text x="815.9999999999999" y="481" font-size="12" fill="#333" xml:space="preserve">Amiga hardware</text>
+</svg>

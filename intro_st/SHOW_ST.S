@@ -93,12 +93,7 @@ Display_setup:
 	clr.l	Shown_entry
 	move.w	#1,Overlay_register
 	sf	Overlay_menu
-	lea	Ptr_base,a0		; Pointer_colours: search every v once
-	moveq	#16-1,d0
-.pb:	move.w	#-1,(a0)+
-	dbf	d0,.pb
-	clr.l	Ptr_key_spr0
-	clr.b	Ptr_map
+	clr.l	Ptr_key_spr0		; Pointer_colours: build once
 	move.l	St_shown,Base_now
 	sf	Display_busy
 	sf	Pointer_on_screen
@@ -790,19 +785,16 @@ Menu_overlay:
 ; ***************************************************************************
 ; Colours_prepare -- St_palette for the next VBL from the colours Thalion's
 ; VBL wrote (Amiga_register), the overlay colour for five planes, and the
-; colour change of the copper list for Tb_border.  Shown_amiga: the Amiga
-; colour each of the 16 registers shows (Pointer_colours).
+; colour change of the copper list for Tb_border.
 ;   Changes d0-d7/a0-a3.
 ; ***************************************************************************
 Colours_prepare:
 	lea	Amiga_register+AR_COLOR00,a0
 	lea	Colour_table,a1
 	lea	Colour_work,a2
-	lea	Shown_amiga,a3
 	moveq	#16-1,d7
 .c:	move.w	(a0)+,d0
 	and.w	#$0FFF,d0
-	move.w	d0,(a3)+
 	add.w	d0,d0
 	move.w	0(a1,d0.w),(a2)+
 	dbf	d7,.c
@@ -837,21 +829,16 @@ Colours_prepare:
 .over:	and.w	#$0FFF,d0
 	move.w	Overlay_register,d1
 	add.w	d1,d1
-	lea	Shown_amiga,a2
-	move.w	d0,0(a2,d1.w)
 	add.w	d0,d0
 	lea	Colour_work,a2
 	move.w	0(a1,d0.w),0(a2,d1.w)
-	; the menu: colour 30 (the highlight) in MENU_HIGH_REG; for the pointer
-	; it shows MENU_HIGH_AS's colour, so Nearest_register (the first of
-	; equals) never takes the cycling register
+	; the menu: colour 30 (the highlight) in MENU_HIGH_REG
 	tst.b	Overlay_menu
 	beq.b	.copy
 	move.w	Amiga_register+AR_COLOR00+30*2,d0
 	and.w	#$0FFF,d0
 	add.w	d0,d0
 	move.w	0(a1,d0.w),MENU_HIGH_REG*2(a2)
-	move.w	Shown_amiga+MENU_HIGH_AS*2,Shown_amiga+MENU_HIGH_REG*2
 .copy:	movem.l	Colour_work,d0-d7
 	movem.l	d0-d7,St_palette
 	; the copper list's colour change: only at ST line 200, in Tb_border
@@ -880,8 +867,8 @@ Colours_prepare:
 ; and 1 attached: pixel value v (1-15) shows Amiga colour 16+v (the menu's
 ; sword, colours 18-23 from 1:$1E0); not attached, sprite 0 alone.  The ST
 ; has no register left for them (the menu's background takes 15, the text
-; the 16th), so each v is drawn in the register whose shown colour is
-; nearest to 16+v (Pointer_colours): the sword's shades, a little off.
+; the 16th), so each v is drawn in a register of the menu's picture
+; (Sword_register).
 ; Drawn into the picture shown (Base_now: also a target, the menu), the
 ; background saved for Pointer_remove.  Not into a target while the main
 ; flow writes one (Shown_busy).
@@ -993,17 +980,13 @@ Pointer_draw:
 
 ; ***************************************************************************
 ; Pointer_colours -- Pointer_shape for the sprites at a0 (sprite 0) and a2
-; (sprite 1), d4 lines, d5.b attached: per line planes 0-3 and the mask.
-; Rebuilt only when the sprites change or the register of a pixel value
-; the shape uses does (Ptr_map: per v the register nearest to Amiga colour
-; 16+v among the 16 shown, Shown_amiga; recomputed per v only when that
-; colour or the shown ones change, so the menu's cycling colour 30 costs
-; one search).
-;   Changes d0-d7/a0-a6.
+; (sprite 1), d4 lines, d5.b attached: per line planes 0-3 and the mask,
+; each pixel value v in the register Sword_register names.  Built only when
+; the sprites change.
+;   Changes d0-d7/a0-a5.
 ; ***************************************************************************
 Pointer_colours:
 	; the sprites as before?
-	sf	d7			; rebuild
 	cmp.l	Ptr_key_spr0,a0
 	bne.b	.key
 	cmp.l	Ptr_key_spr1,a2
@@ -1011,54 +994,12 @@ Pointer_colours:
 	cmp.w	Ptr_key_lines,d4
 	bne.b	.key
 	cmp.b	Ptr_key_att,d5
-	beq.b	.base
+	beq	.out
 .key:	move.l	a0,Ptr_key_spr0
 	move.l	a2,Ptr_key_spr1
 	move.w	d4,Ptr_key_lines
 	move.b	d5,Ptr_key_att
-	st	d7
-	; the shown colours as before?  Else every v is searched again.
-.base:	lea	Shown_amiga,a3
-	lea	Ptr_base,a4
-	moveq	#0,d6
-	moveq	#16-1,d0
-.b:	move.w	(a3)+,d1
-	cmp.w	(a4),d1
-	beq.b	.bs
-	move.w	d1,(a4)
-	moveq	#-1,d6
-.bs:	addq.l	#2,a4
-	dbf	d0,.b
-	; the register per v whose colour 16+v changed
-	lea	Amiga_register+AR_COLOR00+16*2,a3
-	lea	Ptr_src,a4
-	lea	Ptr_map,a5
-	moveq	#1,d0			; v
-.v:	move.w	d0,d1
-	add.w	d1,d1
-	move.w	0(a3,d1.w),d2
-	and.w	#$0FFF,d2
-	tst.w	d6
-	bne.b	.search
-	cmp.w	0(a4,d1.w),d2
-	beq.b	.nextv
-.search:
-	move.w	d2,0(a4,d1.w)
-	bsr	Nearest_register
-	or.b	#$10,d3			; bit 4: the mask
-	cmp.b	0(a5,d0.w),d3
-	beq.b	.nextv
-	move.b	d3,0(a5,d0.w)
-	move.w	Ptr_used,d1
-	btst	d0,d1
-	beq.b	.nextv
-	st	d7
-.nextv:	addq.w	#1,d0
-	cmp.w	#16,d0
-	blo.b	.v
-	tst.b	d7
-	beq	.out
-	; build: per pixel v -> Ptr_map -> one bit in planes 0-3 and the mask
+	; build: per pixel v -> Sword_register -> one bit in planes 0-3 and the mask
 	addq.l	#4,a0			; the sprite lines
 	addq.l	#4,a2
 	move.w	#4,a4			; sprite 1's step, 0 alone (Zero_long)
@@ -1067,7 +1008,7 @@ Pointer_colours:
 	lea	Zero_long,a2
 	sub.w	a4,a4
 .att:	lea	Pointer_shape,a3
-	moveq	#0,d6			; the values used
+	lea	Sword_register,a5
 	subq.w	#1,d4
 .line:	clr.l	(a3)
 	clr.l	4(a3)
@@ -1087,7 +1028,6 @@ Pointer_colours:
 	addx.w	d5,d5
 	add.w	d0,d0
 	addx.w	d5,d5			; v
-	bset	d5,d6
 	move.b	0(a5,d5.w),d5		; register | $10; 0 for v = 0
 	lsr.b	#1,d5
 	roxl.w	(a3)
@@ -1102,53 +1042,36 @@ Pointer_colours:
 	dbf	d7,.px
 	lea	PS_LINE(a3),a3
 	dbf	d4,.line
-	move.w	d6,Ptr_used
 .out:	rts
 
-; Nearest_register -- d3: the register whose shown colour (Ptr_base) is
-; nearest to d2 ($0RGB), by the sum of the squared channel differences.
-;   Changes d1/d3/a1.
-Nearest_register:
-	movem.l	d0/d4-d7/a0,-(sp)
-	lea	Ptr_base,a0
-	lea	Square+15*2,a1
-	move.w	#$7FFF,d7		; the best distance
-.r:	move.w	(a0)+,d1
-	move.w	d2,d4
-	moveq	#15,d5			; blue
-	and.w	d1,d5
-	moveq	#15,d6
-	and.w	d4,d6
-	sub.w	d6,d5
-	add.w	d5,d5
-	move.w	0(a1,d5.w),d0
-	lsr.w	#4,d1			; green
-	lsr.w	#4,d4
-	moveq	#15,d5
-	and.w	d1,d5
-	moveq	#15,d6
-	and.w	d4,d6
-	sub.w	d6,d5
-	add.w	d5,d5
-	add.w	0(a1,d5.w),d0
-	lsr.w	#4,d1			; red: what is left of $0RGB
-	lsr.w	#4,d4
-	sub.w	d4,d1
-	add.w	d1,d1
-	add.w	0(a1,d1.w),d0
-	cmp.w	d7,d0
-	bhs.b	.next
-	move.w	d0,d7
-	move.l	a0,d3
-.next:	cmp.l	#Ptr_base+16*2,a0
-	blo.b	.r
-	sub.l	#Ptr_base+2,d3
-	lsr.w	#1,d3
-	movem.l	(sp)+,d0/d4-d7/a0
-	rts
-
-Square:	dc.w	225,196,169,144,121,100,81,64,49,36,25,16,9,4,1
-	dc.w	0,1,4,9,16,25,36,49,64,81,100,121,144,169,196,225
+; Sword_register -- per pixel value v of the pointer the menu's register that
+; shows it, $10 = drawn (the mask).  The registers show the picture's colours
+; (1:$180), so the sword fades with the picture.  Its shades 2-7 take the
+; picture's grey and steel registers, dark to light, not the nearest ones by
+; RGB: those made the light grey blade beige (`$AA9`, `$CCB` as `$DB9`; user,
+; 2026-12-22).  The other values are not in Thalion's sword; they have the
+; nearest register.  Never MENU_HIGH_REG, its colour cycles.
+SR	macro
+	dc.b	$10|\1
+	endm
+Sword_register:
+	dc.b	0			; 0: nothing
+	SR	8			; 1  $034 -> $344
+	SR	0			; 2  $222 -> $221
+	SR	8			; 3  $443 -> $344
+	SR	8			; 4  $665 -> $344
+	SR	14			; 5  $887 -> $566
+	SR	13			; 6  $AA9 -> $789
+	SR	1			; 7  $CCB -> $EED
+	SR	3			; 8
+	SR	11			; 9
+	SR	4			; 10
+	SR	2			; 11
+	SR	3			; 12
+	SR	1			; 13
+	SR	3			; 14
+	SR	15			; 15
+	even
 Zero_long:
 	dc.l	0
 ; Pointer_remove -- the background under the pointer back.
@@ -1186,15 +1109,10 @@ New_split:		ds.w	2*4
 Pointer_count:		ds.w	1
 Colour_work:		ds.w	16
 Pointer_saved:		ds.l	4*POINTER_LINES
-Shown_amiga:		ds.w	16	; the Amiga colour of each register
-Ptr_base:		ds.w	16	; Shown_amiga of the last search
-Ptr_src:		ds.w	16	; colour 16+v of the last search per v
-Ptr_used:		ds.w	1	; bit v: the shape has pixel value v
 Ptr_key_spr0:		ds.l	1	; Pointer_shape was built from these
 Ptr_key_spr1:		ds.l	1
 Ptr_key_lines:		ds.w	1
 Pointer_shape:		ds.w	5*POINTER_LINES
-Ptr_map:		ds.b	16	; v -> register | $10 (0 for v = 0)
 Ptr_key_att:		ds.b	1
 Display_busy:		ds.b	1
 Overlay_logo:		ds.b	1

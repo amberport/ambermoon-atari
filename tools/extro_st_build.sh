@@ -21,6 +21,9 @@ python3 tools/extro_st_data.py
 
 vasmm68k_mot -m68000 -Fvobj -quiet -Iextro_st -Iamiga -I$OUT \
 	$VASM_EXTRA -o $OUT/EXTROST.o extro_st/extro_st_main.s
-vlink -b ataritos -s -N Extro_code .text -N Extro_data .data -N Extro_bss .bss \
+# -tos-flags 1, fastload: at Pexec TOS clears only the BSS, not all free
+# memory (1.2 s a start on a 4 MB STE).  Nothing here counts on zeroed
+# Malloc memory (checked 2026-12-12).
+vlink -b ataritos -s -tos-flags 1 -N Extro_code .text -N Extro_data .data -N Extro_bss .bss \
 	-M -o $OUT/EXTROST.TOS $OUT/EXTROST.o > $OUT/EXTROST.map
 ls -l $OUT/EXTROST.TOS

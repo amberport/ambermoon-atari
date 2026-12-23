@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 502" width="960" height="502" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="502" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">The module stack: an item window in the inventory, opened from a chest</text>
+  <text x="24" y="70" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">The stack; Module_Sp points to the top</text>
+  <rect x="56" y="84" width="330" height="58" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="68" y="104" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">ItemView1_Mod</text>
+  <text x="68" y="122" font-size="12" fill="#333" xml:space="preserve">raster list: none, so slot 3's applies</text>
+  <text x="34" y="118" font-size="14" font-weight="bold" text-anchor="middle" fill="#333" xml:space="preserve">4</text>
+  <text x="374" y="104" font-size="12" text-anchor="end" fill="#333" xml:space="preserve">local</text>
+  <rect x="56" y="152" width="330" height="58" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="68" y="172" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Inv2_Mod</text>
+  <text x="68" y="190" font-size="12" fill="#333" xml:space="preserve">Inv_RL: the palettes on the screen now</text>
+  <text x="34" y="186" font-size="14" font-weight="bold" text-anchor="middle" fill="#333" xml:space="preserve">3</text>
+  <text x="374" y="172" font-size="12" text-anchor="end" fill="#333" xml:space="preserve">global, made local</text>
+  <rect x="56" y="220" width="330" height="58" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="68" y="240" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">OpenedChest_Mod</text>
+  <text x="68" y="258" font-size="12" fill="#333" xml:space="preserve">Main_RL</text>
+  <text x="34" y="254" font-size="14" font-weight="bold" text-anchor="middle" fill="#333" xml:space="preserve">2</text>
+  <text x="374" y="240" font-size="12" text-anchor="end" fill="#333" xml:space="preserve">local</text>
+  <rect x="56" y="288" width="330" height="58" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="68" y="308" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">D3Map_Mod</text>
+  <text x="68" y="326" font-size="12" fill="#333" xml:space="preserve">Map_RL</text>
+  <text x="34" y="322" font-size="14" font-weight="bold" text-anchor="middle" fill="#333" xml:space="preserve">1</text>
+  <text x="374" y="308" font-size="12" text-anchor="end" fill="#333" xml:space="preserve">global</text>
+  <rect x="56" y="356" width="330" height="58" rx="6" fill="#f6f6f6" stroke="#888888"/>
+  <text x="68" y="376" font-size="14" font-weight="bold" fill="#222" xml:space="preserve">Default_module</text>
+  <text x="68" y="394" font-size="12" fill="#333" xml:space="preserve">Main_RL</text>
+  <text x="34" y="390" font-size="14" font-weight="bold" text-anchor="middle" fill="#333" xml:space="preserve">0</text>
+  <text x="374" y="376" font-size="12" text-anchor="end" fill="#333" xml:space="preserve">never popped</text>
+  <text x="460" y="70" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">The calls</text>
+  <rect x="460" y="84" width="476" height="330" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="472" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Main_loop (ours, MAIN.S)</text>
+  <text x="472" y="121" font-size="11" fill="#333" xml:space="preserve">draws and asks the top module, for ever; the map's Push_Module has returned</text>
+  <rect x="476" y="136" width="448" height="266" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="488" y="156" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Push_Module(OpenedChest_Mod): loop 1</text>
+  <text x="488" y="173" font-size="11" fill="#333" xml:space="preserve">called by the chest event; the event chain waits here</text>
+  <rect x="492" y="188" width="420" height="202" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="504" y="208" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Push_Module(Inv2_Mod): loop 2</text>
+  <text x="504" y="225" font-size="11" fill="#333" xml:space="preserve">called by Member_right, a click on a portrait or a key</text>
+  <rect x="508" y="240" width="392" height="138" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="520" y="260" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Push_Module(ItemView1_Mod): loop 3</text>
+  <text x="520" y="277" font-size="11" fill="#333" xml:space="preserve">called by View_item</text>
+  <rect x="524" y="292" width="360" height="74" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="536" y="312" font-size="12" fill="#333" xml:space="preserve">running now, for slot 4 only:</text>
+  <text x="536" y="329" font-size="12" fill="#333" xml:space="preserve">Update_display, Handle_input, Switch_screens;</text>
+  <text x="536" y="346" font-size="12" fill="#333" xml:space="preserve">its VblQ every 1/50 s, its ScrQ after every frame</text>
+  <path d="M524,329 L424,329 L424,113 L388,113" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="24" y="446" font-size="12" fill="#333" xml:space="preserve">A local module is a call: Push_Module comes back when the module has been popped. A global one is a change of screen: Push_Module comes</text>
+  <text x="24" y="463" font-size="12" fill="#333" xml:space="preserve">back at once. Above a local module every module is local, whatever its descriptor says, so the loops below keep their order.</text>
+  <rect x="24" y="476" width="16" height="16" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="48" y="489" font-size="12" fill="#333" xml:space="preserve">global; Thalion's code</text>
+  <rect x="217.2" y="476" width="16" height="16" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="241.2" y="489" font-size="12" fill="#333" xml:space="preserve">local: a slot with a loop of its own</text>
+  <rect x="502.8" y="476" width="16" height="16" rx="3" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="526.8" y="489" font-size="12" fill="#333" xml:space="preserve">ours</text>
+  <rect x="577.2" y="476" width="16" height="16" rx="3" fill="#f6f6f6" stroke="#888888"/>
+  <text x="601.2" y="489" font-size="12" fill="#333" xml:space="preserve">the bottom</text>
+</svg>

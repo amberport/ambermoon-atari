@@ -6,10 +6,11 @@
 
 | Script | Builds | Needs |
 |---|---|---|
-| `tools/build_all.sh` | all three, one after the other (Falcon, ST, TT): the one build | everything below |
+| `tools/build_all.sh` | all, one after the other (Falcon, ST, TT, mono): the one build | everything below |
 | `tools/build_falcon.sh` | the Falcon programs | `a56` only if the mixer changed: without it the build takes the assembled `musik/musik_dsp.dsp` |
 | `tools/build_st.sh` | the ST programs, on its own | no `a56`: under `ZIEL_ST` the mixer drops out |
-| `tools/build_tt.sh` | `ENGINETT.TOS`, on its own: the Falcon's sources with `-DZIEL_TT=1`, 68030 | no `a56`: the TT plays YM, the mixer drops out |
+| `tools/build_tt.sh` | `ENGINETT.TOS`, on its own: the Falcon's sources with `-DZIEL_TT=1`, 68030 | no `a56`: the TT has no DSP, its mixer runs on the processor |
+| `tools/build_mono.sh` | the SM124's programs, on its own: the ST's sources with `-DZIEL_ST=1 -DZIEL_MONO=1`, 68000 | as the ST |
 
 Each takes the game files on the command line (`sh tools/build_all.sh
 FILE`), which wins over `AMBER_DATEN`. `TESTBUILDS=1` adds the test builds
@@ -21,17 +22,17 @@ the Amiga: the loaders on top, everything else in
 machine, so one folder plays on each, and a save game from one continues
 on another. The program names are unique per machine:
 
-| | Falcon | ST | TT |
-|---|---|---|---|
-| loader (top) | `AMBER.TOS`, one for all (cookie `_MCH`) | the same | the same |
-| engine | `ENGINE.TOS` | `ENGINEST.TOS` | `ENGINETT.TOS` |
-| fantasy intro | `FANTASY.TOS` | `FANTSYST.TOS` | none |
-| intro, extro | `INTRO.TOS`, `EXTRO.TOS` | `INTROST.TOS`, `EXTROST.TOS` | none |
+| | Falcon | ST | TT | SM124 (ST high) |
+|---|---|---|---|---|
+| loader (top) | `AMBER.TOS`, one for all (cookie `_MCH`) | the same | the same | the same (`Getrez` 2) |
+| engine | `ENGINE.TOS` | `ENGINEST.TOS` | `ENGINETT.TOS` | `ENGINEMO.TOS` |
+| fantasy intro | `FANTASY.TOS` | `FANTSYST.TOS` | `FANTSYTT.TOS` | `FANTSYMO.TOS` |
+| intro, extro | `INTRO.TOS`, `EXTRO.TOS` | `INTROST.TOS`, `EXTROST.TOS` | `INTROTT.TOS`, `EXTROTT.TOS` | `INTROMO.TOS`, `EXTROMO.TOS` |
 
 Beside the loader lies `CREDITS.TXT`, copied from `tools/credits.txt`
 (40 columns, for low resolution); every build delivers it.
 
-`AMBER.TOS` skips a missing program silently. Only the ST build delivers
+`AMBER.TOS` skips a missing program silently. Only the ST and mono builds deliver
 `STPAL.DAT`, the precomputed ST palettes (`tools/st_palettes.py build`; deviation D1 in
 [chapter 13](13-deviations.md)).
 
@@ -39,8 +40,8 @@ Beside the loader lies `CREDITS.TXT`, copied from `tools/credits.txt`
 `ATARI/` and `ATARI/AMBFILES/` except `*.INF` (desktop and music settings
 belong to the player) and the files the other builds delivered last time
 (`build/delivered_falcon.txt`, `build/delivered_st.txt`,
-`build/delivered_tt.txt`). A Falcon build alone thus leaves the ST and TT
-programs of their last builds in place and says so at the end.
+`build/delivered_tt.txt`, `build/delivered_mono.txt`). A Falcon build alone
+thus leaves the other machines' programs of their last builds in place and says so at the end.
 
 **Output: one line per step.** `build_common.sh` gives
 the scripts `step NAME` (closes the step before with a tick and its
@@ -81,9 +82,10 @@ is sourced**, before the first step, it settles what the steps read:
    warns; without the YM SNDH there is a hint. `build_name.py` writes the
    build's name.
 2. **Library data from `AM2_CPU`:** `am2cpu_extract.py` →
-   `build/am2cpu_daten.i`; `text_labels.py` → `build/textmarken.i`;
-   `am2cpu_code.py` → `build/am2cpu_code.i` (needs an m68k `objdump`);
-   `intro_auszug.py` → `build/intro_daten.i`.
+   `build/am2cpu_daten.i`; `text_labels.py` checks `Text.amb` and writes
+   the slots of the text names → `build/textmarken.i` (chapter 8,
+   "Text.amb"); `am2cpu_code.py` → `build/am2cpu_code.i` (needs an m68k
+   `objdump`).
 3. **Constants against Thalion's source** (`ambchest.py`).
 4. **YM music from the SNDH**, only with the YM SNDH file: `ym_extract.py
    --sndh` → `build/MUSIK_YM.BIN`.
@@ -96,10 +98,16 @@ Under `build_all.sh` steps 1–4 and the source checks run once.
 
 ## Which version of the game
 
-`AMBER_DATEN` may hold 1.01 German, 1.07 English, 1.20 German or 1.21
-German, English or French; the build needs no switch. Polish and Czech
-1.21 build the engine and the fantasy intro and stop at the intro, because
-their `Ambermoon_intro` is a different program. All places in our tables
+`AMBER_DATEN` may hold 1.01 German, 1.07 English, 1.20 German, 1.21
+German, English or French, or 1.22 German, English, French, Czech or
+Polish; the build needs no switch. An engine fits every language of the
+version it was built for (chapter 8, "Text.amb"). Czech and Polish 1.22
+bring an intro and an extro that are not Thalion's program: before
+rebinding either, the Falcon, ST and TT builds ask `thalions_program` in
+`build_common.sh` (`amiga_programm.py --thalions`, exit 3 with the reason),
+and for such a language they make no intro or extro and go on; the loader
+starts the engine without them, and a release package gives these
+languages the English ones. All places in our tables
 and sources are those of **German 1.20**. Three layers carry them to the
 other versions, each proved against the file it reads; a version the
 tables do not know stops the build, with a message naming the tool that
@@ -139,17 +147,21 @@ lines of `Text.amb`:
 Ambermoon Atari 0.8 (65202f9) for Ambermoon v1.07 26-3-1994 / English
 ```
 
-It appears in the build's overview and last line, in
-`ATARI/AMBFILES/BUILD.TXT`, and on the start page of `ENGINE.TOS`,
-`ENGINEST.TOS` and `ENGINETT.TOS` as its first line (chapter 3).
+It appears in the build's overview and last line and in
+`ATARI/AMBFILES/BUILD.TXT`. The start page of `ENGINE.TOS`,
+`ENGINEST.TOS` and `ENGINETT.TOS` shows it as its first line without the
+language (`… 26-3-1994`), because the engine fits every language of the
+version (chapter 3).
 
 **The check at the start.** `Check_game_files` (`MAIN.S`, after
 `D3_einrichten`, before the screen opens) compares Thalion's
 `Version_string1/2` in the loaded `Text.amb` with those the build was made
-for (`build/build_name.i`). If they differ, or `Lade_texte` took nothing,
+for (`build/build_name.i`): version and date, without control bytes and
+without the language. If they differ, or `Lade_texte` took nothing,
 the engine says on the text screen what it was built for and what it found
-(`Find_version` in `WORDS_SUP.S` reads that from any `Text.amb`), waits for
-a key and goes back to the desktop.
+(`Find_version` in `WORDS_SUP.S` reads that from any `Text.amb`), asks for
+`install.py` with the game files of this version or a build from these,
+waits for a key and goes back to the desktop.
 
 ## Inside a build
 
@@ -167,7 +179,13 @@ nothing else. To read a contract in `AM2_CPU` before that:
 `am2cpu_read.py dis <Name>`, or a place as hunk:offset (`dis 0:C4A2 -n
 8`, `data 4:76A8 -l 40`, `who 4:76BA`).
 
-**The engine** (`tools/build_engine.sh`, called by all three builds):
+**The engine** (`tools/build_engine.sh`, called by every build):
+step 0, `tools/thalion_fixes.py` (D16, chapter 13), writes the corrected
+copies of up to 13 of Thalion's game files into `build/thalion_fixed/`, which
+both `vasmm68k_mot` calls and `einheiten_verbinden.py` search before
+`AMBER_URCODE`; it reads the game version from the game files and for 1.01 and 1.07 leaves out the nine fixes that change what a saved value means (F6 to F14, chapter 13; the build line says "9 left out"); it stops if a line it expects is not there, and with
+`THALION_FIXES=NO` in the environment it leaves the folder empty, so
+Thalion's files are assembled unchanged;
 `tools/musik_dsp.sh` assembles the DSP mixer with `a56` and requires the
 result to equal `musik/musik_dsp.dsp`, or without `a56` takes that file
 (Falcon only; a changed mixer means `cp build/musik_dsp.dsp
@@ -178,8 +196,16 @@ a second time without `opt t-` to check the one expected message (`-esc`
 turns C escapes in strings on, so a path in a string is written
 `"AMBFILES\\"`); `vlink
 -b ataritos` links and writes the relocation table, without which
-Thalion's `dc.l <label>` would not run. The ST build sets `VASM_CPU=68000`
-and `-DZIEL_ST=1`, the TT build `-DZIEL_TT=1` (68030, like the Falcon).
+Thalion's `dc.l <label>` would not run. Then the places of the text
+names (chapter 8, "Text.amb"): `engine.s` once more with
+`-DTEXT_SCHRITT=168` and a second link, `text_places.py` compares the two
+programs and writes the list `build/textstellen.i` (empty for the first
+link; its room is fixed, so nothing else moves), `engine.s` a third time
+with the list, the final link, and `text_places.py --check` reads the list
+back from the program. Only `engine.s` changes in these steps; its
+messages go to a log, they are those of the first pass. The ST build sets
+`VASM_CPU=68000` and `-DZIEL_ST=1`, the TT build `-DZIEL_TT=1` (68030,
+like the Falcon), the mono build the ST's switches and `-DZIEL_MONO=1`.
 
 **The Falcon build** then adds a 68000 cross-check of both units, the
 fantasy intro, intro and extro, the loader, the checks (below) and the
@@ -189,14 +215,16 @@ with `TESTBUILDS=1`:** `FEEMESS`, `FEECHECK`, `INTROMES`, `INTROPRF`,
 only they need; a player has no use for them. **The ST build** adds the ST palettes
 (`STPAL.DAT`, and always the palette editor's page
 `build/palette_editor/index.html`; without `node` its check of
-`st_group.js` against `st_palettes.py` is left out with one warning, the
+`st_group.js` and `contrast.js` against `st_palettes.py` is left out with one warning, the
 game files the same), the ST fantasy intro (`FANTSYST.TOS`), the ST intro
 (`INTROST.TOS`), the ST extro (`EXTROST.TOS`), its loader and, when it runs alone, the
 source checks. **The TT build** delivers `ENGINETT.TOS` (built in
 `build/tt/`), the TT's fantasy intro, intro and extro (`FANTSYTT.TOS`,
 `INTROTT.TOS`, `EXTROTT.TOS`: the Falcon's sources with `-DZIEL_TT=1`,
 through `tools/tt_intros.sh`; chapter 10), the loader and, when it runs
-alone, the source checks.
+alone, the source checks. **The mono build** delivers `ENGINEMO.TOS` (built
+in `build/mono/`), `STPAL.DAT` and the three programs of
+`tools/fantasy_mo_build.sh`, `intro_mo_build.sh` and `extro_mo_build.sh`.
 
 **Expected warnings, in every engine build:** vasm 22 in Thalion's
 `HULL/NUMERIC.S` line 339 (`dc.l 10000000000`), vasm 58 four times in
@@ -249,74 +277,205 @@ one byte off. A new warning 58 in our code means a missing
 | `COARSE_ALWAYS` | every frame coarse, for measuring |
 | `PACE_THALION` | the way back for the pace: no 50 Hz clock (`Tick50_due`; the VblQ runs in every VBL, `My_vsync` waits one VBL, so at 60 Hz the game runs a fifth too fast) and no combat pace (`Combat_pace`, chapter 13, D15) |
 | `FRAME_CLOCK`, `FC_LIGHT` | a clock for the frame, every engine (`HULL/FRAME_CLOCK.S`): at the start it binds the routines of its sections (3D items, 2D map build and block routines, the VBL in its parts: raster, pointer, Thalion's VblQ, music; on the TT also the copy of a new screen into the shown picture, `Tt_new_front`, as work), then counts each section's own time and the work per frame in Timer C steps, per window of 10 s, with a histogram of the frame times; a window ends early at another map (in 3D also another field) and keeps place, direction and how many frames turned or moved; at the exit it is written as text to a file named after the program (`T89SL.TOS` writes `T89SL.TXT`). The clock never goes back: a time read below the last one is the Timer C tick that is due but not yet counted, and the file's head says how often that happened. `FC_LIGHT` stamps only frame, waiting and VBL, so its frame times are those of play (the full build's wrappers put words on the stack, which turns off the ST's tile pairs). `tools/frameclock_build.sh NAME...` builds the measuring programs |
+| `NO_CPU_COOKIE` | every engine (`D3_SUP.S`): `Cpu_kennung` acts as if there were no cookie `_CPU` and tries the processor out (0, 10 or 20), as it must on TOS 1.00–1.04; it never gives -1. For testing that path on a machine that has the cookie (the Falcon and the TT always do) |
 | `MEMZAEHLER` | counts what the memory list does into `Mem_zaehler` (`MEMORY.S`), for the debugger |
-| `NO_TILEPAIRS` | ST: the 2D map without the tile pairs (`st_paar`, `ST_LIB.S`), the way back |
+| `NO_TILEPAIRS` | ST: the 2D map without the tile pairs (`st_paar`, `ST_BLITTER.S`), the way back |
 | `NO_BLITFILL` | ST: `Box_fuellen` fills on the CPU again instead of through the blitter (`St_blit_box`), the way back |
+| `NO_MOVEMFILL` | ST: without a blitter (plain ST, `PLAIN_ST`, `NO_BLITFILL`) `Box_fuellen` fills in its old loop again instead of through `St_cpu_box` (the full blocks by `movem.l`), the way back |
+| `NO_PM2DIRECT` | ST: the way back for `Pm2_direct`: masked blocks of Thalion's data go through `Quelle_aufweiten` and `Maskiert_setzen` again |
 | `ST_BLIT`, `ST_BLIT_MIN=n` | ST, measuring: `st_maskiert_16` also through the blitter from n mixed rows on (default 10), the mask words in the blitter's halftone RAM |
 | `TOS_IPL6` | ST: keeps TOS's MFP vectors, so TOS's handlers do not let Timer B in (the way back of `St_tos_vor_an`) |
-| `PARKCHECK`, `CC_GIERIG` | ST, tests: the checksums of the parks' keys computed on every key; the central cache takes every piece TOS has (Hatari only) |
-| `COMBAT_ZOOM_OLD` | ST: the combat zoom without `zr_row`, only the old `zst_punkt` (`COMBAT_SUP.S`) |
-| `COMBAT_ZOOM_CHECK` | ST: every row of the combat zoom drawn both ways and compared; the screen keeps `zst_punkt`'s result (`zck_rows`, `zck_diff`). `tools/combat_zoom_build.sh` builds the three programs |
-| `COMBAT_SHAPES_OFF`, `COMBAT_SHAPES_CHECK` | ST: the combat without the cache of zoomed monsters, or with each replay compared against the point loop (`zkc_hits`, `zkc_diff`). `tools/shapes_build.sh` builds the programs |
+| `COMBAT_ZOOM_OLD` | ST: the combat zoom without `zr_row`, only the old `zst_punkt` (`COMBAT_ST.S`) |
+| `COMBAT_ZOOM_CHECK` | ST: every row of the combat zoom drawn both ways and compared; the screen keeps `zst_punkt`'s result (`zck_rows`, `zck_diff`). `tools/combat_check_build.sh` builds `ZOOMCHK.TOS` with it |
+| `NO_BLOCKCACHE` | ST: without the central cache (`ST_CACHE.S`), the way back: large blocks and the combat zoom are converted on every call |
+| `BLOCKCHECK` | ST: every hit of the central cache is converted as well and compared (`bchk_hits`, `bchk_diffs`: longwords that differ) |
+| `POOLCHECK` | ST: the central cache compares even where it would skip the comparison (sets unchanged, source found equal in this frame, a twin), and counts where skipping would have been wrong (`pchk_bd`, `pchk_cd`, `pchk_pd`, `pchk_td`) |
+| `CCMESS` | ST, measuring: hits, misses and fills of the central cache by caller, blocks pushed out, rounds, pieces taken and given back (`ccm_*` in `ST_VARS.S`) |
+| `SGBCHECK` | ST: `Get_block` for Thalion's format converts point by point as well and counts the blocks that differ (`sgb_chk`) |
+| `STE_DMA=1`, `=2` | ST, measuring: Thalion's music on the STE's DMA sound at 6 258 or 12 517 Hz instead of the YM (`MUSIK_STE.S`; chapter 8, "What DMA music would cost"). A normal ST build has none of it |
+| `COMBAT_SHAPES_OFF`, `COMBAT_SHAPES_CHECK` | every machine: the combat without the cache of zoomed monsters, or with each replay compared against the point loop (`zkc_hits`, `zkc_diff`). `tools/combat_check_build.sh` builds `SHAPECHK.TOS` with the second |
 
 `RASTER_VERFAHREN` is no
 switch: `FALCON_OFF.S` fixes it to `RASTER_RAUM`, the colour banks
 (chapter 6).
+
+`THALION_FIXES=NO` is no switch of this table: it is an environment
+variable, read by `tools/thalion_fixes.py` (`THALION_FIXES=NO sh
+tools/build_all.sh`), not part of `VASM_EXTRA`. It builds the engines
+without the bug fixes of D16 (chapter 13).
 
 A diagnostic build overwrites `ATARI/` like a normal one: set it aside,
 build normally, then copy it back under a name of its own.
 
 ## Release packages
 
+![From the release checkout to the player's ATARI/](packages.svg)
+
+A release package holds the programs of one game version and never the
+game files: the player brings those, and `install.py` puts them next to
+the programs on the player's PC. Two tools do it, one on our side, one
+on the player's.
+
+### `make_packages.py`: building the packages
+
 `python3 tools/make_packages.py GAME_FILES... [--repo DIR] [--ref REF]
-[--out DIR]` builds the packages for testers and players: the programs
-without the game. One zip per game version, named
-`ambermoon-atari-<VERSION>-for-<game version>-<de|en|fr>.zip`, by default
-in `ambermoon_gamedata/packages/`; a folder inside the repository is
-refused.
+[--out DIR]` writes one zip per game version, for every language of it,
+named `ambermoon-atari-<VERSION>-for-<game version>.zip`, by default in
+`ambermoon_gamedata/packages/`; a folder inside the repository is
+refused. One zip serves all languages because the engines fit every
+language of a version (chapter 8, "Text.amb"); only Thalion's intro and
+extro differ by language.
 
 - It clones the repository into a temporary folder and checks out one
   commit (default `HEAD`), so `BUILD.TXT` names that commit; changes not
   committed are not in the packages, and the tool says so.
-- It runs `build_all.sh` there with nothing of the caller's setup but
+- For every game file named it cleans the clone (`git clean -fdx`) and
+  runs `build_all.sh` there with nothing of the caller's setup but
   Thalion's source, `objdump` and the vasm/vlink folders of
   `ambermoon_gamedata/`: no `build.cfg`, no `TESTBUILDS`, no `VASM_EXTRA`,
-  no YM SNDH, and `AMBER_DOWNLOAD=NO`.
-- A zip holds `README.TXT` (from `tools/package_readme.txt`, with the
-  build's name and the game version filled in), `install.py`, the tools
-  `install.py` needs, and of `ATARI/` only the programs, `CREDITS.TXT`, `STPAL.DAT`,
-  `MUSIK_YM.INF`, `AMBER.INF` and `BUILD.TXT`. Game files and
-  `MUSIK_YM.BIN` stay out; the player brings them.
-- Then it unpacks each zip and runs its `install.py` with the same game
-  files, as a player would. It stops if the result is not the delivered
-  `ATARI/` byte for byte (a new file of the build must be named in
-  `PROGRAMS` or in `game_names.py`), if a program equals a game file, or
-  if `BUILD.TXT` carries a `+` (the build changed a tracked file).
+  no YM SNDH, and `AMBER_DOWNLOAD=NO`. A `+` behind the commit in
+  `BUILD.TXT` (the build changed a tracked file) stops it.
+- It groups the builds by version and date, read from "for the game files
+  …" in `BUILD.TXT`. Within a group every program other than the intros
+  and extros, and `AM2_CPU` itself, must be the same for each language;
+  else it stops, as one package could not hold both.
+- **Languages without Thalion's intro.** Some game versions bring an intro
+  and an extro that are not Thalion's program (other code, more hunks).
+  `amiga_programm.py --thalions intro|extro` tells (exit 3, the reason on
+  stdout); `thalions_program` in `build_common.sh` asks it, and the
+  Falcon, ST, TT and mono builds then make no intro or extro for that language
+  instead of stopping. The loader goes on without them. The package gives
+  such a language the English intro and extro, and its README says so; a
+  version with neither its own nor English ones stops the tool.
+- The zip holds one folder of that name:
 
-On the player's PC, `python3 install.py GAME_FILES [--ym FILE] [--saves
-OLD_ATARI] [--force]` puts the game files and the YM music next to the
-programs (chapter 11). The zips never go into this repository.
+  ```
+  README.TXT       tools/package_readme.txt, @BUILD@, @GAME@ and @LANGUAGES@ filled in, CR LF
+  PACKAGE.TXT      what install.py checks: the version and date, the SHA-256 of AM2_CPU,
+                   one line per language with the folder of its intro and extro
+  install.py       the player's tool
+  tools/           only the modules install.py needs (TOOLS in make_packages.py):
+                   game_files.py and the disk readers, thalion_prepare.py with the
+                   AM2_CPU readers it uses, build_name.py, game_names.py, ym_extract.py …
+  ATARI/           the files in PROGRAMS but the intros and extros: AMBER.TOS,
+                   AMBERCFG.PRG, CREDITS.TXT, the engines and fantasy intros of
+                   Falcon, ST, TT and SM124, STPAL.DAT, MUSIK_YM.INF, AMBER.INF, BUGREPRT.TOS,
+                   and BUILD.TXT naming the version without a language
+  languages/<code>/  INTRO*.TOS and EXTRO*.TOS of the same four, for each
+                   language that has its own (de, en, fr …)
+  ```
 
-**Published:** four packages, 1.01 de, 1.07 en,
-1.21 de, 1.21 en, as assets of a GitHub release in
-`amberport/ambermoon-atari-packages`; that repository holds only the
-players' README. For a release `--repo` is the release checkout, so
+  Every entry carries the date of the commit, so the same commit gives the
+  same zip.
+- **The self-test.** It unpacks each zip into a temporary folder and runs
+  its `install.py` once per language, with that language's game files,
+  from the package alone, as a player would. It stops if the installed
+  `ATARI/` is not, byte for byte, the folder that language's build
+  delivered (with the English intro and extro where the build made none;
+  a new file of the build must be named in `PROGRAMS` or in
+  `game_names.py`, or it would be missing for the player), or if a
+  program equals a game file (a game file in `PROGRAMS` by mistake).
+
+### `install.py`: on the player's PC
+
+`python3 install.py [GAME_FILES] [--ym FILE] [--saves OLD_ATARI]
+[--target DIR] [--force]`, run from the unpacked package, or by a double
+click on `install.py`: started without arguments from a terminal, it waits
+for Enter at the end, so the window stays open. It uses only
+Python's standard library and the modules in the package's `tools/`, so
+it runs on Windows, macOS and Linux. **It checks first and copies
+afterwards:** every step that can fail runs before the first file is
+written, so a `FAIL` leaves the folder as it was.
+
+1. **Programs.** `ATARI/AMBFILES/BUILD.TXT` must be there (else it was not
+   run from an unpacked package); which engines are there gives the
+   machines.
+2. **Game files.** With nothing named (no game files, no `--ym`, no
+   `--saves`) it looks beside `install.py` and in the current folder for a
+   folder `Amberfiles` holding `AM2_CPU` (there or one folder below), a zip
+   holding `AM2_CPU` or disk images (so a release package's zip is not
+   taken), or disk images lying in the folder itself. Exactly one find is
+   taken; none, or more than one, is a `FAIL` that names the folders
+   searched or the finds, and asks for the name. `game_files.py` turns what
+   the player names or the search finds into an
+   `Amberfiles` folder: the folder itself, a folder above it, a zip, or
+   disk images (ADF, DMS, IPF), unpacked into a temporary folder. For
+   Thalion's 1.01 and 1.07 `thalion_prepare.py` lays the files out as
+   1.2x, as the build does (D7).
+3. **Version.** `build_name.game_files_version` reads the two version
+   lines of that `Text.amb`: version and date, then the language. In a
+   package `PACKAGE.TXT` decides: version and date must be its own (the
+   comparison `ENGINE.TOS` makes at the start), the language one of its
+   languages, and `AM2_CPU` the one the programs were built from, by its
+   SHA-256. The language's intro and extro from `languages/<code>/` join
+   the copies, and `BUILD.TXT` gets the line with the language, as a build
+   for these game files would write it. Without `PACKAGE.TXT` (a build from
+   the repository) the whole line, language included, must equal "for the
+   game files" in `BUILD.TXT`. A package of another version stops here
+   with both versions named.
+4. **The copies.** The table in `game_names.py` gives each Amiga name its
+   8.3 name: the game files, the save game folders `Save.00`–`Save.10` as
+   `SAVE.00`–`SAVE.10`, and `Saves` with the files of `Save.00` beside it.
+   A missing source stops it.
+5. **YM music.** With `--ym`, that file; else it looks for a `*.snd` or
+   `*.sndh` beside `install.py`, in the current folder and beside the game
+   files whose SNDH header names Ambermoon (`SNDH` at offset 12,
+   `TITLAmbermoon` in the first 256 bytes). An ICE-packed file
+   (`ICE!`) is reported, not read. `ym_extract.py` takes Big Alec's player
+   and pieces out of it and checks every place by SHA-256, as in the
+   build, and the result becomes `MUSIK_YM.BIN`. If `MUSIK_YM.BIN` is
+   already there, nothing is searched.
+6. **The player's files.** Save games, `AMBER.INF` and `MUSIK_YM.BIN`
+   belong to the player, not to the package. With `--saves OLD_ATARI`
+   those of the old installation replace the package's in the copy list;
+   from another game version only after a yes (or `--force`). A
+   `MUSIK_YM.INF` of the old installation that differs is reported, not
+   taken. Before the first installation (no `SAVES` yet) nothing of the
+   player's is there; afterwards, any of the player's files the copies
+   would change is copied first to `saves-DATE-TIME` beside `ATARI/`,
+   after a yes, or with `--force`. Without a terminal there is no yes.
+7. **Copy**, then the report.
+
+**The report.** One line per step with a status word in a fixed column
+(`ok`, `missing`, `kept`, `new`, `taken`, `backup`, `FAIL`), coloured
+only on a terminal without `NO_COLOR` (on Windows after switching on the
+terminal's escape sequences; plain text if that fails). Then "What you
+have now", one line per machine read from the engines present,
+`MUSIK_YM.BIN` and the `VARIANT` and `MUSIC` lines of `AMBER.INF`, the
+save games and the settings. A `FAIL` names the step, says "Nothing
+changed." and exits with 1; `make_packages.py` relies on that exit code.
+
+The zips never go into this repository. **Published** as assets of a
+GitHub release in `amberport/ambermoon-atari-packages`, one package per
+game version; that repository holds only the players' README. For a release `--repo` is the release checkout, so
 `BUILD.TXT` names the public commit.
 
 ## Symbol map
 
 ```
-cd engine && vlink -b ataritos -s -tos-flags 6 -N Program .text \
+cd engine && vlink -b ataritos -s -tos-flags 7 -N Program .text \
   -N Fast_DATA .data -N Fast_BSS .bss -N Longword_BSS .bss -N Chip_BSS .bss \
   -M -o /tmp/x.TOS engine.o spiel.o > karte.map
 ```
 
-Exactly the call of `build_engine.sh`, the same for every engine (6 loads
-the program into TT-RAM and lets its `Malloc` give TT-RAM, on a TT or a
-CT60; a machine without TT-RAM ignores the flags);
-`/tmp/x.TOS` must equal `ATARI/AMBFILES/ENGINE.TOS`. After a crash: PC
+Exactly the call of `build_engine.sh`, the same for every engine. The
+program flags 7: bit 0 (fastload) makes TOS clear only the BSS at
+`Pexec`, not the whole free memory, so memory from `Malloc` or `Mxalloc`
+need not be zero when it is first used; bits 1 and 2 load the program into
+TT-RAM and let its `Malloc` give TT-RAM, on a TT or a CT60 (a machine
+without TT-RAM ignores them). `AMBER.TOS` and the fantasy intro, intro
+and extro of every machine are linked with flags 1, fastload alone
+(`build_loader` in `build_common.sh`, `fantasy_bauen.sh`,
+`amiga_bauen.sh`, `fantasy_st_build.sh`, `intro_st_build.sh`,
+`extro_st_build.sh`). So no program counts on zeroed memory from TOS: a
+block is written whole before it is read, or cleared, as the CPU mixer's
+DMA ring is (chapter 8).
+`/tmp/x.TOS` must equal `ATARI/AMBFILES/ENGINE.TOS`; with other flags it
+differs in the flags long of the header. After a crash: PC
 minus the address in "Program at $…" on the start page (or in
-`AMBFILES\START.TXT`) is the offset in this map (chapter 3).
+`AMBFILES\START.TXT`) is the offset in this map (chapter 3). The objects of
+the other machines lie in `build/st/`, `build/tt/` and `build/mono/`; the way
+from the bombs to the source line: [H2](howto-2-faults.md), "A crash".
 
 ## Emulator and hardware
 

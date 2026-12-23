@@ -50,6 +50,11 @@
 ;
 ; Lower_restore copies the lower band back from St_background every
 ; frame (Thalion's $BC0 blit), and that erases all of it.
+;
+; **ZIEL_MONO: FANTSYMO.TOS**, the SM124 in ST high (user, 2026-12-21; docs/12a
+; section 11).  The same flow and the same picture as with LOWER_BORDER=
+; CLOSED; the graphics in black and white from tools/fantasy_mo_data.py, the
+; drawing, the fades and the VBL (50 Hz on the screen's 71) in DRAW_MO.S.
 ; ***************************************************************************
 
 	SECTION	Fee_code,code
@@ -80,7 +85,9 @@ start:
 
 	bsr	Machine_check
 	bne.b	.wrong
+	ifnd	ZIEL_MONO
 	bsr	Border_setting		; AMBER.INF: LOWER_BORDER
+	endc
 	bsr	Fairy_setup
 	bsr	Fairy_flow
 	bsr	Fairy_teardown
@@ -111,27 +118,25 @@ start:
 ; Machine_check -- Z set on an ST, STE, Mega STE, TT or Falcon with a colour
 ; monitor.  Sets Is_ste (STE palette, four bits a channel, low byte of the
 ; video base) and Is_mste.  No cookie jar: a plain ST with TOS 1.0x.  The TT
-; and the Falcon pass as an STE (the loader's PROGRAMS=ST, T57); their 68030
-; sets Cpu_fast, so the border stays shut.  _CPU 20 and up (an
+; and the Falcon pass as an STE (the loader's VARIANT=ST, T57); their 68030
+; sets Cpu_fast, so the border stays shut.  A 68020 and up (an
 ; accelerator, Hatari's STE with a 68030) sets Cpu_fast: Border_setting.
+; The processor from _CPU, without it tried out (Cpu_value, CPU_ST.S).
 ; ***************************************************************************
 Machine_check:
 	sf	Is_ste
 	sf	Is_falcon
 	sf	Is_mste
-	sf	Cpu_fast
+	bsr	Cpu_value		; _CPU, or tried out (CPU_ST.S)
+	cmp.l	#20,d0
+	scc	Cpu_fast
 	move.l	COOKIES.w,d0
 	beq.b	.monitor
 	move.l	d0,a0
 .search:	move.l	(a0)+,d0
 	beq.b	.monitor
 	move.l	(a0)+,d1
-	cmp.l	#'_CPU',d0
-	bne.b	.mch
-	cmp.l	#20,d1
-	scc	Cpu_fast
-	bra.b	.search
-.mch:	cmp.l	#'_MCH',d0
+	cmp.l	#'_MCH',d0
 	bne.b	.search
 	cmp.l	#MCH_MSTE,d1
 	seq	Is_mste
@@ -140,7 +145,6 @@ Machine_check:
 	seq	Is_falcon		; Desktop_save, Desktop_back
 	cmp.w	#MCH_STE,d1		; 0 ST; 1 STE, 2 TT, 3 Falcon: as an STE
 	scc	Is_ste
-	bra.b	.search			; _CPU may come later
 .monitor:
 	tst.b	Is_falcon
 	bne.b	.videl
@@ -149,6 +153,26 @@ Machine_check:
 	addq.l	#2,sp
 	cmp.w	#2,d0			; monochrome monitor
 	beq.b	.no
+	ifd	ZIEL_MONO
+.colour:
+	moveq	#1,d0			; a colour monitor: no
+	rts
+; The Falcon with the SM124 (user, 2026-12-22): VgetMonitor 0, and the
+; desktop's mode has one plane, the ST high layout.
+.videl:	move.w	#VgetMonitor,-(sp)
+	trap	#14
+	addq.l	#2,sp
+	tst.w	d0
+	bne.b	.colour
+	move.w	#-1,-(sp)
+	move.w	#VsetMode,-(sp)
+	trap	#14
+	addq.l	#4,sp
+	and.w	#7,d0
+	bne.b	.colour
+.no:	moveq	#0,d0			; ST high
+	rts
+	else
 	moveq	#0,d0			; Z: yes
 	rts
 ; The Falcon: Getrez gives 2 in some of its colour modes too (640x200 on
@@ -163,6 +187,7 @@ Machine_check:
 	rts
 .no:	moveq	#1,d0
 	rts
+	endc				; ZIEL_MONO
 
 ; ***************************************************************************
 ; Desktop_save -- the Falcon (Is_falcon): the desktop's Videl mode
@@ -196,6 +221,28 @@ Desktop_save:
 	trap	#14
 	lea	10(sp),sp
 .out:	rts
+
+	ifd	ZIEL_MONO
+; ***************************************************************************
+; Mono_colours -- a clear bit black, a set bit white.  ST: bit 0 of register
+; 0.  The Falcon shows two colours, of the ST's registers or the Videl's:
+; both sets, black and white (Desktop_back puts the desktop's back).
+;   Changes d0-d2/a0-a2 (XBIOS).
+; ***************************************************************************
+Mono_colours:
+	clr.w	ST_PAL.w
+	tst.b	Is_falcon
+	beq.b	.st
+	move.w	#$0FFF,ST_PAL+2.w
+	pea	.videl(pc)
+	move.w	#2,-(sp)
+	clr.w	-(sp)
+	move.w	#VsetRGB,-(sp)
+	trap	#14
+	lea	10(sp),sp
+.st:	rts
+.videl:	dc.l	0,$00FFFFFF
+	endc
 
 ; ***************************************************************************
 ; Desktop_back -- the desktop's mode, screens and colours back.  ST, STE,
@@ -263,11 +310,13 @@ Fairy_setup:
 	; Timer B interrupt garbled the next bus cycle on the Mega STE (bus and
 	; address errors), the same switch from normal code (control panel)
 	; works.  The teardown switches back.
+	ifnd	ZIEL_MONO
 	tst.b	Is_mste
 	beq.b	.clock
 	move.b	MSTE_CLOCK.w,Old_mste_clock
 	clr.b	MSTE_CLOCK.w
 	st	Ab_clock
+	endc
 .clock:
 	move.w	#Getrez,-(sp)
 	trap	#14
@@ -300,7 +349,11 @@ Fairy_setup:
 	move.l	d0,St_screen_b
 
 	st	Ab_modus		; from here the teardown restores
+	ifd	ZIEL_MONO
+	move.w	#-1,-(sp)		; ST high stays
+	else
 	clr.w	-(sp)			; low resolution
+	endc
 	move.l	St_screen_a,-(sp)
 	move.l	St_screen_a,-(sp)
 	move.w	#Setscreen,-(sp)
@@ -309,6 +362,9 @@ Fairy_setup:
 	move.w	#XB_Vsync,-(sp)
 	trap	#14
 	addq.l	#2,sp
+	ifd	ZIEL_MONO
+	bsr	Mono_colours		; a set bit is white
+	else
 	lea	ST_PAL.w,a0		; black until Thalion fades in
 	moveq	#16/2-1,d7
 .black:	clr.l	(a0)+
@@ -317,6 +373,7 @@ Fairy_setup:
 
 	bsr	Colour_table_setup
 	bsr	Sources_build
+	endc
 
 	; the fairy's 16 preshifts; without the memory no fairy
 	move.l	#ST_FAIRY_BUFFER,-(sp)
@@ -336,6 +393,7 @@ Fairy_setup:
 	st	Ab_maus
 	rts
 
+	ifnd	ZIEL_MONO		; no colours
 ; ***************************************************************************
 ; Colour_table_setup -- Colour_table: Amiga $0RGB -> ST register value, 4096
 ; words, for this machine (ST three bits a channel, STE four with the low
@@ -403,6 +461,8 @@ Sources_build:
 	dbf	d7,.u
 	rts
 
+	endc				; ZIEL_MONO
+
 ; ***************************************************************************
 ; Fairy_teardown -- everything back as before the start.
 ;
@@ -414,6 +474,7 @@ Fairy_teardown:
 	beq.b	.mouse
 	move.w	sr,-(sp)
 	or.w	#$0700,sr
+	ifnd	ZIEL_MONO
 	clr.b	MFP_TBCR.w
 	bclr	#0,MFP_IERA.w
 	bclr	#0,MFP_IMRA.w
@@ -422,6 +483,7 @@ Fairy_teardown:
 	move.b	Old_imra,MFP_IMRA.w
 	move.l	Old_timerb,VEK_TIMERB.w
 	move.b	Old_tbcr,MFP_TBCR.w
+	endc
 	move.l	Alter_vbl,VEK_VBL.w
 	sf	Ab_vbl
 	move.w	(sp)+,sr
@@ -461,12 +523,18 @@ Fairy_flow:
 	bsr	Hardware_setup	; ($D22)
 	bsr	Screens_setup	; ($C2C)
 	; background on both screens ($118), from the ST copy
+	ifd	ZIEL_MONO
+	bsr	Screen_black		; the screen shown fades in (Fade_in)
+	clr.w	Fade_level
+	endc
 	lea	St_background,a0
 	move.l	St_show,a1
 	move.l	St_work,a2
 	move.w	#ST_PICTURE_LINES*ST_LINE/4-1,d7
 .bg:	move.l	(a0)+,d0
+	ifnd	ZIEL_MONO
 	move.l	d0,(a1)+
+	endc
 	move.l	d0,(a2)+
 	dbf	d7,.bg
 	bsr	Plot_setup
@@ -503,6 +571,9 @@ Fairy_flow:
 	moveq	#14,d6
 .in:	bsr	Wait_vbl
 	bsr	Wait_vbl
+	ifd	ZIEL_MONO
+	bsr	Fade_in
+	else
 	lea	Palette_oben_quelle,a0
 	lea	palette0,a1
 	moveq	#32,d7
@@ -511,6 +582,7 @@ Fairy_flow:
 	lea	Palette_unten,a1
 	moveq	#32,d7
 	bsr	Farben_einblenden
+	endc
 	dbf	d6,.in
 	; ($20A) wait up to 50 frames, the mouse button ends it
 	moveq	#50,d7
@@ -538,6 +610,9 @@ Fairy_flow:
 	bsr	Magic_st		; ours for make_magic
 	endc
 	bsr	Fairy_draw		; ours: the sprites
+	ifd	ZIEL_MONO
+	bsr	Fade_out		; the screen drawn, once it leaves
+	endc
 .sync:	cmp.l	#2,vindex
 	blt.b	.sync
 	; ($254) mouse button: fade out in 16 frames
@@ -555,14 +630,22 @@ Fairy_flow:
 	beq.b	.out
 	cmp.w	#16,leave_flag
 	bge	.frame
+	ifd	ZIEL_MONO
+	move.w	leave_flag,Fade_level	; 15..1 of 16
+	else
 	lea	palette0,a0
 	moveq	#32,d7
 	bsr	Farben_ausblenden
 	lea	Palette_unten,a0
 	moveq	#32,d7
 	bsr	Farben_ausblenden
+	endc
 	bra	.frame
-.out:	rts
+.out:
+	ifd	ZIEL_MONO
+	bsr	Screen_black
+	endc
+	rts
 
 ; ***************************************************************************
 ; Hardware_setup -- ($D22) level3 as VBL, start colours, vbl_flag off;
@@ -578,12 +661,14 @@ Hardware_setup:
 	clr.w	vbl_flag
 	move.w	sr,-(sp)
 	or.w	#$0700,sr
+	ifnd	ZIEL_MONO
 	move.l	VEK_TIMERB.w,Old_timerb
 	move.b	MFP_TBCR.w,Old_tbcr
 	move.b	MFP_TBDR.w,Old_tbdr
 	move.b	MFP_IERA.w,Old_iera
 	move.b	MFP_IMRA.w,Old_imra
 	clr.b	MFP_TBCR.w
+	endc
 	move.l	VEK_VBL.w,Alter_vbl
 	move.l	#Fairy_vbl,VEK_VBL.w
 	st	Ab_vbl
@@ -633,6 +718,7 @@ Display_set:
 	move.l	(sp)+,d0
 	rts
 
+	ifnd	ZIEL_MONO		; DRAW_MO.S
 ; ***************************************************************************
 ; Lower_restore -- ($BC0) Thalion's blit: the rows from SPLIT_ROW on
 ; from the background into the work screen; there dust and stars fall, and
@@ -649,6 +735,8 @@ Lower_restore:
 	lea	40(a1),a1
 	dbf	d7,.k
 	rts
+
+	endc				; ZIEL_MONO
 
 ; ***************************************************************************
 ; Wait_vbl -- Thalion's vsync (wait for the next VBL), but the wait goes into
@@ -675,6 +763,7 @@ Fairy_shift_finish:
 	bra.b	.w
 .out:	rts
 
+	ifnd	ZIEL_MONO		; DRAW_MO.S
 ; ***************************************************************************
 ; Fairy_shift_begin -- Fairy_shifts: per frame and shift where its rows
 ; start in Fairy_buffer.  A frame needs St_fairy_groups groups a row once
@@ -1119,6 +1208,8 @@ Blitter_wait:
 	dbf	d0,.lrow
 	bra	.done
 
+	endc				; ZIEL_MONO
+
 ; ***************************************************************************
 ; Mouse_pressed -- Z clear while the left button is down.  Thalion asks
 ; btst #6,$bfe001 (down = 0); the condition is turned round here.
@@ -1133,6 +1224,7 @@ Fairy_mouse:
 	move.b	(a0),Mouse_buttons
 	rts
 
+	ifnd	ZIEL_MONO		; DRAW_MO.S; one colour, no border
 ; ***************************************************************************
 ; Fairy_vbl -- the VBL.  Starts Timer B for this frame, sets the picture base
 ; and the colours from what level3 left in the previous VBL, then jumps into
@@ -1309,9 +1401,12 @@ Tb_border:
 	movem.l	(sp)+,d0-d5/a0-a1
 	rte
 
+	endc				; ZIEL_MONO
+
 ; ***************************************************************************
 ; Data
 ; ***************************************************************************
+	ifnd	ZIEL_MONO		; no border
 ; ***************************************************************************
 ; Border_setting -- AMBER.INF (shared/SETTINGS.S, E17): LOWER_BORDER=CLOSED
 ; sets Border_closed (LCD screens, the STacy): the lower border stays shut,
@@ -1339,8 +1434,12 @@ Border_setting:
 	rts
 
 	include	"shared/SETTINGS.S"	; AMBER.INF (E17), from main
+	endc				; ZIEL_MONO
+
+	include	"intro_st/CPU_ST.S"	; Cpu_value (Machine_check)
 
 	SECTION	Fee_daten,data
+	ifnd	ZIEL_MONO
 Inf_file:
 	dc.b	"AMBFILES\AMBER.INF",0	; Border_setting (built without -esc)
 	even
@@ -1349,9 +1448,14 @@ Levels_st:
 	dc.b	0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7
 Levels_ste:
 	dc.b	$0,$8,$1,$9,$2,$A,$3,$B,$4,$C,$5,$D,$6,$E,$7,$F
+	endc
 Text_no_st:
-	dc.b	"Das Fantasy-Intro (FANTSYST.TOS) braucht einen ST oder STE",13,10
-	dc.b	"mit Farbmonitor.  Taste druecken.",13,10,0
+	ifd	ZIEL_MONO
+	dc.b	"FANTSYMO.TOS needs an ST or a Falcon with a monochrome monitor.",13,10
+	else
+	dc.b	"FANTSYST.TOS needs a colour monitor.",13,10
+	endc
+	dc.b	"Press a key.",13,10,0
 Text_cursor_off:
 	dc.b	27,'f',0
 Text_cursor_on:
@@ -1386,7 +1490,9 @@ Shift_row:		ds.w	1	; next row to preshift (frame * 71 + row)
 Plot_table:		ds.w	PLOT_BYTES	; workbase byte -> ST offset
 Old_colours:		ds.w	16
 Colours_lower:		ds.w	16	; lower band, Fairy_vbl -> Tb_split
+	ifnd	ZIEL_MONO
 Colour_table:		ds.w	$1000	; Amiga $0RGB -> ST register value
+	endc
 Amiga_register:		ds.b	AR_SIZE
 Mouse_buttons:		ds.b	1
 Old_sync:		ds.b	1

@@ -4,7 +4,7 @@
 
 ## What you need
 
-**To play:** an Atari Falcon030 (tested: a real Falcon with 14 MB, and Hatari with 4 MB) or an Atari ST/STE with 4 MB (target: 8 MHz 68000), and a hard disk.
+**To play:** an Atari Falcon030 (tested: a real Falcon with 14 MB, and Hatari with 4 MB), an Atari TT030 (tried in Hatari only) or an Atari ST/STE with 4 MB (target: 8 MHz 68000), in colour or with the monochrome SM124 (new and experimental; a Falcon with the SM124 runs the same version, tried in Hatari only), and a hard disk.
 
 **The game files of one Amiga version of Ambermoon.** They are not in this repository. Any of these forms works: the zip as downloaded, the disk images (ADF, IPF or DMS), or the folder `Amberfiles`.
 
@@ -13,10 +13,10 @@
 | 1.20 German | Thalion's code, Pyrdacor's files | tested on hardware |
 | 1.01 German, 1.07 English | Thalion's disks | tested in Hatari, on hardware in part |
 | 1.21 German, English, French | Pyrdacor | tested in Hatari, on hardware in part |
-| 1.22 German, English | Pyrdacor | the programs of 1.21, built for 1.22; started in Hatari |
-| 1.21 Polish, Czech | Pyrdacor | not yet (their intro is a different program) |
+| 1.22 German, English, French | Pyrdacor | the programs of 1.21, built for 1.22; started in Hatari |
+| 1.22 Czech, Polish | Pyrdacor | started in Hatari; a build has no intro and no extro (theirs are different programs), the prebuilt package adds the English ones |
 
-"In part": several of these five versions on a Falcon and an ST, saving and loading included.
+"In part": not every version marked this way, but several of them, on a Falcon and an ST, saving and loading included.
 
 **To build:** Linux x86-64 (tested; macOS and Windows/WSL not yet), Python 3 and an m68k `objdump`. On Debian/Ubuntu:
 
@@ -58,13 +58,13 @@ sudo apt install python3 binutils-m68k-linux-gnu
    sh tools/build_all.sh ambermoone.zip
    ```
 
-   `build_falcon.sh`, `build_tt.sh` and `build_st.sh` instead of `build_all.sh` build for one machine.
+   `build_falcon.sh`, `build_tt.sh`, `build_st.sh` and `build_mono.sh` (SM124) instead of `build_all.sh` build for one machine.
 
    The build shows one line per step and ends with the build's name:
 
    ```text
    Done in 0:53. No warnings. YM music on; diagnostic switches: none (release build).
-   Built: Ambermoon Atari 0.9.7 (060cb3f) for Ambermoon v1.07 26-3-1994 / English
+   Built: Ambermoon Atari 0.9.8 (dfc07ba) for Ambermoon v1.07 26-3-1994 / English
    ```
 
    The rest of the output goes into `build/build.log` (`VERBOSE=1` shows all of it). If something is missing or fails, the build names the step and shows the last lines of the log.
@@ -87,7 +87,7 @@ For measuring and checking the port itself, `TESTBUILDS=1 sh tools/build_all.sh`
 Copy the contents of `ATARI/` to the Atari's hard disk:
 
 ```text
-AMBER.TOS        the start program, for Falcon, TT and ST/STE
+AMBER.TOS        the start program, for Falcon, TT and ST/STE (colour or SM124)
 AMBERCFG.PRG     the settings window, starts AMBER.TOS afterwards
 CREDITS.TXT      who made the game and the port
 AMBFILES\        game files, programs and saved games, shared by all
@@ -104,7 +104,7 @@ Run `AMBER.TOS` on any of the machines; it finds out which one it runs on. It sh
 The start page names the build, the machine and the game files:
 
 ```text
-Ambermoon Atari 0.9.7 (060cb3f)
+Ambermoon Atari 0.9.8 (dfc07ba)
 Machine: ST(E)
 Game files: Ambermoon v1.07
             26-3-1994 / English
@@ -121,8 +121,8 @@ The settings are kept in `AMBFILES\AMBER.INF`, one line `KEY=VALUE` each. The ea
 | Setting | Values | Machine |
 |---|---|---|
 | `VARIANT=` | `OWN` (default, shown as `FALCON` or `TT`): the machine's own programs, 32 colours per screen area; `ST`: the ST's programs, which take the machine for an STE (16 colours, YM music) | Falcon and TT |
-| `MUSIC=` | `DSP` original music mixed by the DSP (default), `CPU` mixed by the processor, `YM` Big Alec's YM music (needs `ambermon.snd`), `OFF` no music | Falcon; the ST and the TT always play YM, there only `OFF` counts |
-| `COARSE_WALLS=` | `NO` (default), `YES`: 3D walls in pairs of columns while the view moves, sharp again when it stands | both |
-| `LOWER_BORDER=` | `OPEN` (default): the intros open the lower border and draw below line 200, a monitor shows about 230 lines; `CLOSED`: 200 lines, for LCD screens such as the STacy; on a 68020 or faster always 200 lines | ST, intros only |
+| `MUSIC=` | `DSP` original music mixed by the DSP (default), `CPU` mixed by the processor, `YM` Big Alec's YM music (needs `ambermon.snd`), `OFF` no music | Falcon and TT (the TT has no DSP, there `DSP` and `CPU` are the same); the ST always plays YM, there only `OFF` counts |
+| `COARSE_WALLS=` | `NO` (default), `YES`: 3D walls in pairs of columns while the view moves, sharp again when it stands | all |
+| `LOWER_BORDER=` | `OPEN` (default): the intros open the lower border and draw below line 200, a monitor shows about 230 lines; `CLOSED`: 200 lines, for LCD screens such as the STacy; on a 68020 or faster always 200 lines | ST in colour, intros only |
 
 More on each setting, the settings window and the lower border: [docs/testers/playing.md](docs/testers/playing.md).

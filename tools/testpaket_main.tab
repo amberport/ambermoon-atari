@@ -17,3 +17,5 @@
 # T59b (the whole out-of-memory text on 1.0x) is set aside until st and
 # falcon-tempo have it: its longer Text.amb stops their test engines.
 #T59b	beide	ATARI	-
+# T205: combat on the ST (D17), the ST intro's clouds and mono menu, mono on the Falcon (row only)
+# passed (2026-12-23, before 0.9.8; the Falcon with the SM124 not tested): T205	st	-	-

@@ -8,3 +8,7 @@
 	include	"INTRO_ST.S"
 
 	include	"intro_hunks.i"
+	include	"intro_clouds.i"	; tools/intro_clouds.py
+	ifd	ZIEL_MONO
+	include	"intro_mo_data.i"
+	endc

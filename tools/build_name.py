@@ -15,9 +15,10 @@ version of the game files it was built for.
 Writes:
 - build/build_name.i for the engine: the start screen's lines
   (Build_line, two lines, so they fit the ST's 40 columns), the two
-  version lines it was built for (Build_version1, Build_version2), which
-  MAIN.S compares with the Text.amb it loads, and the same without
-  control bytes for its message (Build_display);
+  version lines it was built for without control bytes and without the
+  language (Build_version1, Build_version2), which MAIN.S compares with the
+  Text.amb it loads, and the same as one line for its message
+  (Build_display).  The engine fits every language of the version;
 - build/BUILD.TXT, delivered to ATARI/AMBFILES/: the same in plain text;
 - stdout: the line.
 
@@ -99,8 +100,16 @@ def main():
     c = commit()
     ours = "Ambermoon Atari %s%s" % (our_version(), " (%s)" % c if c else "")
     # a control byte may lead the first line (1.21: 5 or 6): not shown
-    data = " ".join(bytes(c for c in v if c >= 32).decode("latin1") for v in (v1, v2))
+    plain = [bytes(c for c in v if c >= 32) for v in (v1, v2)]
+    data = " ".join(v.decode("latin1") for v in plain)
     line = "%s for %s" % (ours, data)
+    # The engine fits every language of a version (Lade_texte finds the
+    # texts), so it names and checks version and date only: line 2 without
+    # " / Deutsch".  BUILD.TXT keeps the language, for the package.
+    if b" / " not in plain[1]:
+        sys.exit("ERROR: version line 2 %r has no \" / \" before the language" % plain[1])
+    plain[1] = plain[1][:plain[1].index(b" / ")]
+    engine = " ".join(v.decode("latin1") for v in plain)
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.out, "build_name.i"), "w") as f:
         f.write("; build/build_name.i -- written by tools/build_name.py.  Do not edit.\n"
@@ -112,8 +121,8 @@ def main():
                 "Build_version1:\n%s\n"
                 "Build_version2:\n%s\n"
                 "Build_display:\n%s\n"
-                "\teven\n" % (dc_b(("%s\r\nfor %s\r\n" % (ours, data)).encode("latin1")),
-                              dc_b(v1), dc_b(v2), dc_b(data.encode("latin1"))))
+                "\teven\n" % (dc_b(("%s\r\nfor %s\r\n" % (ours, engine)).encode("latin1")),
+                              dc_b(plain[0]), dc_b(plain[1]), dc_b(engine.encode("latin1"))))
     with open(os.path.join(a.out, "BUILD.TXT"), "w", newline="\r\n") as f:
         f.write("%s\nbuilt %s\nfor the game files %s\n"
                 % (ours, datetime.date.today().isoformat(), data))

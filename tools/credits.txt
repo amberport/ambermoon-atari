@@ -35,6 +35,11 @@ BIG ALEC / DELTA FORCE
   PHF/Nokturnal, code by Grazey/PHF
   and GGN/KUA.
 
+DARKLORD
+  tested almost every release on a
+  Mega STe and a STacy, with
+  screenshots and videos. Thank you!
+
 TOOLS
   vasm and vlink (Volker Barthelmann,
   Frank Wille), a56 (Quinn Jensen),

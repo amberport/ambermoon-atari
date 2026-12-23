@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="560" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">A map file, and the way from a square to its events</text>
+  <text x="24" y="70" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">The file (one entry of nMap_data.amb)</text>
+  <rect x="24" y="84" width="330" height="44" rx="6" fill="#f6f6f6" stroke="#888888"/>
+  <text x="36" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">header, 12 bytes</text>
+  <text x="36" y="121" font-size="11" fill="#333" xml:space="preserve">kind, size, tiles, music, palette, world</text>
+  <rect x="24" y="132" width="330" height="44" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="36" y="152" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">32 characters of 10 bytes</text>
+  <text x="36" y="169" font-size="11" fill="#333" xml:space="preserve">who, how they move, their chain</text>
+  <rect x="24" y="180" width="330" height="60" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="200" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">the squares, from $14C</text>
+  <text x="36" y="217" font-size="11" fill="#333" xml:space="preserve">2D: 4 bytes each, 3D: 2 bytes each</text>
+  <rect x="24" y="244" width="330" height="44" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="36" y="264" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">chains</text>
+  <text x="36" y="281" font-size="11" fill="#333" xml:space="preserve">a count, then the number of each first event</text>
+  <rect x="24" y="292" width="330" height="60" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="36" y="312" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">events of 12 bytes</text>
+  <text x="36" y="329" font-size="11" fill="#333" xml:space="preserve">a count, then the events of all chains</text>
+  <rect x="24" y="356" width="330" height="44" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="36" y="376" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">paths and places of the characters</text>
+  <text x="36" y="393" font-size="11" fill="#333" xml:space="preserve">288 squares for a day, or one square</text>
+  <rect x="24" y="404" width="330" height="44" rx="6" fill="#f6f6f6" stroke="#888888"/>
+  <text x="36" y="424" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Goto points</text>
+  <text x="36" y="441" font-size="11" fill="#333" xml:space="preserve">names for the automap's travel (3D)</text>
+  <rect x="24" y="452" width="330" height="44" rx="6" fill="#f6f6f6" stroke="#888888"/>
+  <text x="36" y="472" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">automap icons</text>
+  <text x="36" y="489" font-size="11" fill="#333" xml:space="preserve">one byte per chain (3D)</text>
+  <text x="430" y="70" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">One square</text>
+  <rect x="430" y="84" width="506" height="62" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="442" y="104" font-size="13" fill="#333" xml:space="preserve">2D:  underlay (1 byte)  |  chain (1 byte)  |  overlay (1 word)</text>
+  <text x="442" y="122" font-size="13" fill="#333" xml:space="preserve">3D:  wall or object group (1 byte)  |  chain (1 byte)</text>
+  <path d="M354,210.0 L392,210.0 L392,115 L426,115" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="430" y="186" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">Example: map 258, square 2,15</text>
+  <rect x="430" y="200" width="150" height="46" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="442" y="220" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">chain 3</text>
+  <text x="442" y="237" font-size="11" fill="#333" xml:space="preserve">byte 1 of the square</text>
+  <rect x="620" y="200" width="316" height="46" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="632" y="220" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">entry 3 of the chains: event 2</text>
+  <text x="632" y="237" font-size="11" fill="#333" xml:space="preserve">entries count from 1, events from 0</text>
+  <path d="M580,223 L616,223" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="430" y="286" width="506" height="66" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="442" y="306" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">event 2: Show_pictxt (4)</text>
+  <text x="442" y="323" font-size="12" fill="#333" xml:space="preserve">b1 = 1: picture     b2 = 1: only when walking     b5 = 1: text</text>
+  <text x="442" y="340" font-size="12" fill="#333" xml:space="preserve">next = 3</text>
+  <path d="M778,246 L778,282" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="430" y="392" width="506" height="66" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="442" y="412" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">event 3: Modify (14)</text>
+  <text x="442" y="429" font-size="12" fill="#333" xml:space="preserve">b1 = 1: an event bit     b2 = 1: set     w6 = 16450: which one</text>
+  <text x="442" y="446" font-size="12" fill="#333" xml:space="preserve">next = $FFFF: the end</text>
+  <path d="M683,352 L683,388" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="430" y="484" font-size="12" fill="#333" xml:space="preserve">16450 = (258 - 1) * 64 + 3 - 1, the chain's own bit: the picture comes once.</text>
+  <rect x="24" y="526" width="16" height="16" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="48" y="539" font-size="12" fill="#333" xml:space="preserve">the map</text>
+  <rect x="118.19999999999999" y="526" width="16" height="16" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="142.2" y="539" font-size="12" fill="#333" xml:space="preserve">chains and events</text>
+  <rect x="278.4" y="526" width="16" height="16" rx="3" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="302.4" y="539" font-size="12" fill="#333" xml:space="preserve">characters</text>
+  <rect x="392.4" y="526" width="16" height="16" rx="3" fill="#f6f6f6" stroke="#888888"/>
+  <text x="416.4" y="539" font-size="12" fill="#333" xml:space="preserve">the rest</text>
+</svg>

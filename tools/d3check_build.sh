@@ -14,11 +14,11 @@
 set -e
 cd "$(dirname "$0")/.."
 
-bau() {	# name, cpu, tos flags, switches
+bau() {	# name, cpu, switches
 	ZIEL=build/d3check/$1
 	rm -rf "$ZIEL"
 	mkdir -p "$ZIEL"
-	VASM_CPU="$2" VASM_EXTRA="$4" \
+	VASM_CPU="$2" VASM_EXTRA="$3" \
 		sh tools/build_engine.sh "$ZIEL/ENGINE.TOS" "$ZIEL" > "$ZIEL/build.txt" 2>&1 \
 		|| { cat "$ZIEL/build.txt"; exit 1; }
 	# Only the expected warnings (CLAUDE.md): 22, four times 58, 62; and
@@ -29,15 +29,16 @@ bau() {	# name, cpu, tos flags, switches
 	if [ -n "$ANDERE" ]; then echo "$ANDERE" >&2; exit 1; fi
 	cp "$ZIEL/ENGINE.TOS" "build/$1.TOS"
 	# The map, by the call in CLAUDE.md; the cross-check is the same program.
-	vlink -b ataritos -s -tos-flags "$3" -N Program .text -N Fast_DATA .data -N Fast_BSS .bss \
+	# -tos-flags as in build_engine.sh, or the cross-check stops.
+	vlink -b ataritos -s -tos-flags 7 -N Program .text -N Fast_DATA .data -N Fast_BSS .bss \
 		-N Longword_BSS .bss -N Chip_BSS .bss -M \
 		-o "$ZIEL/x.TOS" "$ZIEL/engine.o" "$ZIEL/spiel.o" > "build/$1.map"
 	cmp "$ZIEL/x.TOS" "build/$1.TOS"
 	echo "  build/$1.TOS, build/$1.map"
 }
 
-bau D3CHK 68030 6 "-DD3CHECK=1"
-bau D3CHKST 68000 0 "-DZIEL_ST=1 -DD3CHECK=1"
-bau D3CHKSX 68000 0 "-DZIEL_ST=1 -DD3CHECK=1 -DTEX_ST=1"
-[ "$1" = probe ] && bau D3PRB 68030 6 "-DD3CHECK=1 -DD3CHECK_PROBE=50"
+bau D3CHK 68030 "-DD3CHECK=1"
+bau D3CHKST 68000 "-DZIEL_ST=1 -DD3CHECK=1"
+bau D3CHKSX 68000 "-DZIEL_ST=1 -DD3CHECK=1 -DTEX_ST=1"
+[ "$1" = probe ] && bau D3PRB 68030 "-DD3CHECK=1 -DD3CHECK_PROBE=50"
 exit 0

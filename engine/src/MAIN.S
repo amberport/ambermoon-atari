@@ -63,6 +63,9 @@ start:
 	move.w	#Mshrink,-(sp)
 	Gemdos
 	lea	12(sp),sp
+	; The machine (user, 2026-12-13): before any instruction of the
+	; Falcon's or the TT's.  Up to here and in there plain 68000 code.
+	bsr	Maschine_pruefen
 
 	lea	vars,a5
 	bsr	Enter_supervisor
@@ -82,7 +85,7 @@ start:
 	; erwartet.  Das meiste steht schon im Programm (build/am2cpu_daten.i);
 	; zur Laufzeit geladen wird nur, was aus einer Spieldatei kommt.
 	bsr	Ordner_suchen		; AMBFILES\ vor jeden Dateinamen? (FILES_SUP.S)
-	bsr	Einstellungen_lesen	; AMBER.INF (E17), before Open_screen and Musik_install
+	bsr	Einstellungen_lesen	; AMBER.INF, before Open_screen and Musik_install
 	; The start page (T43): build, game files, program address, settings;
 	; also into AMBFILES\START.TXT; 5 s or a key (START_PAGE.S).
 	jsr	Start_page
@@ -243,8 +246,8 @@ Main_loop:
 	bra.b	Main_loop
 
 ; ***************************************************************************
-; Einstellungen_lesen -- AMBER.INF, the one settings file (E17,
-; shared/SETTINGS.S), read once at the start: after Ordner_suchen (Datei_name
+; Einstellungen_lesen -- AMBER.INF, the one settings file
+; (shared/SETTINGS.S), read once at the start: after Ordner_suchen (Datei_name
 ; puts AMBFILES\ in front), before Open_screen (PLAIN_ST, ST.S) and
 ; Musik_install (MUSIC, MUSIK_SUP.S).  The start page (START_PAGE.S) shows
 ; what came of it.  Without the file every setting is SET_NONE, and each
@@ -267,20 +270,24 @@ Einstellungen_lesen:
 
 ; ***************************************************************************
 ; Check_game_files -- are the game files the ones this program was built for?
-; The engine takes places and library data from the game files at build
-; time (am2cpu_daten.i, textmarken.i); with the files of another version it
-; would show wrong texts or crash.  Compared are Thalion's two version lines
-; in the Text.amb just loaded (Version_string1/2, build/textmarken.i) with
-; those of the build (Build_version1/2, build/build_name.i).  Lade_texte
-; takes nothing of another length; then Textdaten stays zero, and the lines
-; differ as well.  On a difference: a message on the text screen (the
+; The engine takes places and library data from AM2_CPU at build time
+; (am2cpu_daten.i); with the files of another version it would show wrong
+; texts or crash.  Compared are Thalion's two version lines in the Text.amb
+; just loaded (Version_string1/2, which Lade_texte found) with those of the
+; build (Build_version1/2, build/build_name.i): version and date, not the
+; language.  Every language of a version has the same AM2_CPU (1.21, 1.22),
+; and Lade_texte finds the texts of any of them.  The loaded lines may hold
+; control bytes (1.21 English starts line 1 with 6), which do not count, and
+; line 2 ends in " / Deutsch" and the like, which the build's line leaves
+; out.  When Lade_texte could not take the file apart, its lines are empty
+; and differ as well.  On a difference: a message on the text screen (the
 ; screen is not open yet) with both versions, a key, back to the desktop.
 ; The version found is Found_version, which Lade_texte takes from the
 ; end of any Text.amb (WORDS_SUP.S); empty when there is none.
 ;   Returns only when they match; all registers are preserved.
 ; ***************************************************************************
 Check_game_files:
-	movem.l	a0-a1,-(sp)
+	movem.l	d0/a0-a1,-(sp)
 	lea	Version_string1,a0
 	lea	Build_version1,a1
 	bsr.b	.equal
@@ -289,15 +296,29 @@ Check_game_files:
 	lea	Build_version2,a1
 	bsr.b	.equal
 	bne.b	.wrong
-	movem.l	(sp)+,a0-a1
+	movem.l	(sp)+,d0/a0-a1
 	rts
-; Z set when the strings at a0 and a1 are equal up to their zero byte
+; Z set when the loaded line at a0 equals the build's at a1: control bytes
+; of the loaded line skipped, and where the build's line ends, the loaded
+; one may go on with " /" (the language).
 .equal:
-	cmpm.b	(a0)+,(a1)+
+	move.b	(a0)+,d0
+	beq.b	.loaded_end
+	cmp.b	#32,d0
+	bcs.b	.equal			; a control byte
+	tst.b	(a1)
+	beq.b	.built_end
+	cmp.b	(a1)+,d0
+	beq.b	.equal
+	rts				; Z clear: they differ
+.built_end:
+	cmp.b	#32,d0
 	bne.b	.done
-	tst.b	-1(a0)
-	bne.b	.equal
+	cmp.b	#'/',(a0)
 .done:	rts
+.loaded_end:
+	tst.b	(a1)
+	rts
 .wrong:
 	pea	m_wrong1
 	move.w	#Cconws,-(sp)
@@ -365,10 +386,6 @@ Exit_program:
 	bsr	Raster_remove
 	bsr	Mouse_remove
 	bsr	Close_screen
-	pea	m_done(pc)
-	move.w	#Cconws,-(sp)
-	Gemdos
-	addq.l	#6,sp
 quit:
 	jsr	Cache030_zurueck	; CACR wie vor dem Start (D3_SUP.S)
 	bsr	Leave_supervisor
@@ -538,13 +555,68 @@ Speicher_voll:
 
 ; ***************************************************************************
 	even
-m_done:	dc.b	"Fertig.",13,10,0
-m_voll:	dc.b	"Speicher voll: Allocate_memory bekam nichts (Erkenntnis 182, 267).",13,10
-	dc.b	"Taste beendet.",13,10,0
-m_noobj: dc.b	"OBJECTS.AMB fehlt -- kein Gewicht/keine Typpruefung.",13,10,0
+; For players, in English; at most 38 characters a line (the ST's 40
+; columns).  m_voll: Allocate_memory got nothing (findings 182, 267).
+m_voll:	dc.b	13,10,"Not enough memory to go on.",13,10
+	dc.b	"Ambermoon needs 4 MB, and the more",13,10
+	dc.b	"free, the better: take out desk",13,10
+	dc.b	"accessories and AUTO programs.",13,10
+	dc.b	13,10,"Press a key.",13,10,0
+m_noobj: dc.b	"OBJECTS.AMB is missing in AMBFILES\\.",13,10,0
 	even
 
+; ***************************************************************************
+; Maschine_pruefen -- on a machine other than MACHINE_MCH (vorspann.i) the
+; line MACHINE_NEEDS, a key, then the end; started directly, ENGINE.TOS or
+; ENGINETT.TOS took an exception on an ST before (user, 2026-12-13).  The
+; ST build (MACHINE_MCH -1) runs anywhere and returns at once.  The same
+; text as the intros' (amiga/amiga_rahmen_daten.i, fantasy/FEE_SUP.S).
+; Plain 68000 code; before Enter_supervisor, so the cookie through Supexec.
+;   Changes d0.
+; ***************************************************************************
+Maschine_pruefen:
+	moveq	#MACHINE_MCH,d0
+	bmi.b	.gut
+	pea	Mch_lesen(pc)
+	move.w	#Supexec,-(sp)
+	Xbios
+	addq.l	#6,sp
+	cmp.w	#MACHINE_MCH,Maschine_mch	; the high word
+	beq.b	.gut
+	pea	m_machine
+	move.w	#Cconws,-(sp)
+	Gemdos
+	addq.l	#6,sp
+	move.w	#Cconin,-(sp)
+	Gemdos
+	addq.l	#2,sp
+	move.w	#-1,-(sp)
+	move.w	#Pterm,-(sp)
+	Gemdos
+.gut:	rts
+
+; In supervisor mode (Supexec): _MCH -> Maschine_mch, 0 without the cookie
+; (an ST with TOS 1.0 to 1.04 has no cookie jar).
+Mch_lesen:
+	clr.l	Maschine_mch
+	move.l	$5A0.w,d0		; _p_cookies
+	beq.b	.aus
+	move.l	d0,a0
+.such:	move.l	(a0)+,d0
+	beq.b	.aus
+	cmp.l	#'_MCH',d0
+	beq.b	.da
+	addq.l	#4,a0
+	bra.b	.such
+.da:	move.l	(a0),Maschine_mch
+.aus:	rts
+
 	SECTION	Fast_DATA,data
+m_machine:	dc.b	13,10
+		MACHINE_NEEDS		; per machine in vorspann.i
+		dc.b	13,10,"Start AMBER.TOS: it picks the programs",13,10
+		dc.b	"for this machine.  Press a key.",13,10,0
+	even
 m_amber_inf:	dc.b	"AMBER.INF",0
 ; at most 38 characters a line, for the ST's 40 columns
 m_wrong1:	dc.b	13,10,"The game files in AMBFILES\\ are not",13,10
@@ -552,9 +624,9 @@ m_wrong1:	dc.b	13,10,"The game files in AMBFILES\\ are not",13,10
 		dc.b	13,10,"Built for:",13,10,"  ",0
 m_wrong2:	dc.b	13,10,"Found:",13,10,"  ",0
 m_unknown:	dc.b	"no version (TEXT.AMB missing)",0
-m_wrong3:	dc.b	13,10,13,10,"Build again from these game files,",13,10
-		dc.b	"or copy the whole ATARI\\ folder of",13,10
-		dc.b	"one build.  A key ends.",13,10,0
+m_wrong3:	dc.b	13,10,13,10,"Run install.py with the game files",13,10
+		dc.b	"of this version, or build again from",13,10
+		dc.b	"these.  Press a key.",13,10,0
 	even
 
 	SECTION	Fast_BSS,bss
@@ -563,6 +635,7 @@ m_wrong3:	dc.b	13,10,13,10,"Build again from these game files,",13,10
 ; 9:$9CB4): Thalion schreibt vor jmp Exit_program einen der Werte aus
 ; vorspann.i hinein (GAME_COMPLETED ...).  TOS loescht das BSS beim Start.
 Return_value:	ds.l	1
+Maschine_mch:	ds.l	1		; the cookie _MCH (Maschine_pruefen)
 Tos_rette:	ds.l	5		; d1-d2/a0-a2 ueber einen TOS-Aufruf (FALCON_OFF.S, 270)
 Wahl_vom_lader:	ds.b	1		; die Befehlszeile trug '0' oder '1'
 Start_page_only:	ds.b	1	; the line was 'P': the start page, then quit

@@ -200,6 +200,7 @@ os_sp:	move.w	(a0)+,(a1)+
 	; stehen, wie in FALCON.S.  Vom alten Modus bleiben nur VGA und PAL:
 	; Overscan und Zeilensprung gibt es in ST niedrig nicht, die
 	; Zeilenverdopplung an VGA macht STMODES selbst.
+	IFND	ZIEL_MONO		; ST high stays, on the Falcon too
 	tst.b	St_falcon
 	beq.b	os_st_setscreen
 	move.w	oldmode(a5),d0
@@ -217,7 +218,52 @@ os_vga:
 	move.l	Schirm_vorn,-(sp)
 	move.l	#-1,-(sp)		; Logbase bleibt die von TOS
 	bra.b	os_setscreen
+	ENDC
 os_st_setscreen:
+	IFD	ZIEL_MONO
+	; ---- ENGINEMO: ST high stays (the loader starts this program only
+	; there), our screen shown as it is: the library draws the patterns.
+	; No sync bit (71 Hz), no blitter yet (St_blit_box has no mono form). ----
+	sf	St_blitter
+	jsr	Mono_init		; the tables (MONO_DRAW.S)
+	move.b	$FFFF820A.w,St_old_sync
+	move.w	#-1,-(sp)		; resolution stays: ST high
+	move.l	Schirm_vorn,-(sp)
+	move.l	Schirm_vorn,-(sp)
+	move.w	#Setscreen,-(sp)
+	Xbios
+	lea	12(sp),sp
+	move.w	#Vsync,-(sp)
+	Xbios
+	addq.l	#2,sp
+	clr.l	screenpt.w
+	clr.w	$FFFF8240.w		; register 0, bit 0 clear: 0 points black
+	; The Falcon with the SM124 (user, 2026-12-22) shows two colours, of
+	; the ST's registers or the Videl's: both sets black and white.
+	tst.b	St_falcon
+	beq	os_50hz
+	move.w	#$0FFF,$FFFF8242.w
+	pea	os_mono_videl(pc)
+	move.w	#2,-(sp)
+	clr.w	-(sp)
+	move.w	#VsetRGB,-(sp)
+	Xbios
+	lea	10(sp),sp
+	bra	os_50hz
+os_mono_videl:
+	dc.l	0,$00FFFFFF
+	ENDC
+	IFD	MONO_POC
+	; ---- MONO_POC: on a monochrome monitor ST high stays, and the
+	; library's screens are shown as a picture of their own (MONO_POC.S,
+	; docs/12a); no sync bit ----
+	cmp.w	#2,oldmode(a5)		; Getrez: ST high
+	bne.b	os_colour
+	move.b	$FFFF820A.w,St_old_sync
+	jsr	Mono_open
+	bra.b	os_50hz
+os_colour:
+	ENDC
 	move.w	#0,-(sp)		; Aufloesung 0: 320x200, 16 Farben
 	move.l	Schirm_vorn,-(sp)
 	move.l	Schirm_vorn,-(sp)
@@ -243,14 +289,11 @@ os_50hz:
 
 	; ---- The precomputed palettes (STPAL.DAT, ST_LIB.S), before
 	; Palette_anfang looks up the first one.  DEVIATION (goal 2) D1 ----
-	bsr	St_load_palettes
+	jsr	St_load_palettes	; far since ST_LIB.S grew (vasm 2047)
 	; ---- Palette erst jetzt: der Moduswechsel setzt die Register ----
 	jsr	Palette_anfang		; far since ST_LIB.S grew (vasm 2047)
 	; ---- TOS's Timer C and ACIA let Timer B in (E45, ST_LIB.S) ----
 	jsr	St_tos_vor_an
-	IFD	TIMERB_PROBE
-	jsr	St_timerb_probe		; T180: what Timer B counts (ST_LIB.S)
-	ENDC
 	st	Schirme_an
 	st	Schirm_offen
 	rts
@@ -270,6 +313,10 @@ Close_screen:
 	rts
 cs_offen:
 	jsr	St_tos_vor_aus		; TOS's vectors back (E45), also here
+	jsr	St_acia_nachholen	; a keyboard byte the MFP missed (ST_TIMING.S)
+	IFD	MONO_POC
+	sf	Mono_on			; the VBL leaves the picture (MONO_POC.S)
+	ENDC
 	sf	Schirm_offen
 	sf	Schirme_an
 	move.w	#-1,-(sp)

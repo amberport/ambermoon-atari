@@ -116,6 +116,18 @@ release. It holds:
   `d0`–`d1`), `SHOWN_DRAWN` (the library draws into `Schirm_vorn`, in
   `Zeichenliste`; only the flags change) and `MACHINE_VBL` (first thing
   in `Bibliothek_vbl`). Except where stated, each keeps every register.
+- **The video base at a swap** (all machines). The hardware reloads the
+  base once a frame; if that falls between the writes of its high and its
+  middle byte, one frame shows memory 64 KB away (a torn video base).
+  `Base_on_swap` (`LIBRARY.S`, from `Anzeige_setzen`) writes only the
+  middle and the low byte when the high byte stays. For a new high byte it
+  asks `BASE_WRITE_OK` (`d0.l` = the new base; Z clear: write now, Z set:
+  not now, the VBL writes it and the swap takes one frame more): the
+  Falcon asks the Videl's line counter (`Falcon_base_write_ok`), the ST
+  its video counter (`St_base_write_ok`), the TT always writes, since it
+  shows a copy. `SCREEN_SAME_HIGH` = 1 (the ST) places the two screens so
+  that every base they can have shares the high byte; then the question
+  never comes up.
 
 A constant there means what Thalion meant, not what the Falcon has:
 `Pal_size` is 32.

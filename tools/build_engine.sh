@@ -29,6 +29,12 @@ esac
 PFADE=$(python3 "$WURZEL/tools/paths.py" --sh) || exit 1; eval "$PFADE"    # URCODE: Thalion's source
 CPU=${VASM_CPU:-68030}
 
+# 0. Bug fixes of the original (docs/17 D16): copies of the few files with
+#    corrected lines in build/thalion_fixed, found before AMBER_URCODE.
+#    THALION_FIXES=NO leaves the folder empty (the way back).
+python3 "$WURZEL/tools/thalion_fixes.py" || exit 1
+FIXDIR=$WURZEL/build/thalion_fixed
+
 # 1. The DSP mixer (docs/13), Falcon only: tools/musik_dsp.sh ->
 #    build/musik_dsp.dsp, which musik/mischer_daten.i includes with incbin.
 #    **Before the XDEF lists:** einheiten_verbinden.py already assembles
@@ -40,6 +46,11 @@ case " $VASM_EXTRA " in
 	*" -DZIEL_ST"*) ;;
 	*) sh tools/musik_dsp.sh ;;
 esac
+
+# 1a. The list of text places (step 4), empty for the first link.  The room
+#     for it is fixed (WORDS_SUP.S), so the list changes nothing else.
+printf '; empty until tools/text_places.py has run (build_engine.sh)\nTEXT_STELLEN_ZAHL\tequ\t0\n\tdc.w\t0\n' \
+	> "$WURZEL/build/textstellen.i"
 
 # 1b. The XDEF lists.  Stops when a name is defined in both units or in
 #     neither.
@@ -63,7 +74,7 @@ python3 tools/einheiten_verbinden.py --cpu "$CPU" --extra="$VASM_EXTRA"
 cd "$WURZEL/engine"
 for EINHEIT in engine spiel; do
 	PROTOKOLL="$OBJ/$EINHEIT.vasm.txt"
-	if ! vasmm68k_mot -m$CPU -Fvobj -esc -align -I"$URCODE" -I../tools/originalcode \
+	if ! vasmm68k_mot -m$CPU -Fvobj -esc -align -I"$FIXDIR" -I"$URCODE" -I../tools/originalcode \
 		-I../build $VASM_EXTRA -o "$OBJ/$EINHEIT.o" $EINHEIT.s \
 		> "$PROTOKOLL" 2>&1; then
 		cat "$PROTOKOLL"
@@ -81,7 +92,7 @@ done
 #     Assembled without the switch, exactly this one error must come; any
 #     further message of the range check would have been hidden by "opt t-".
 PROBE="$OBJ/spiel_typprobe.vasm.txt"
-vasmm68k_mot -m$CPU -Fvobj -esc -align -I"$URCODE" -I../tools/originalcode \
+vasmm68k_mot -m$CPU -Fvobj -esc -align -I"$FIXDIR" -I"$URCODE" -I../tools/originalcode \
 	-I../build $VASM_EXTRA -DTYPPROBE=1 -o /dev/null spiel.s \
 	> "$PROBE" 2>&1 || true
 # Warning 58 ("auto-aligned", -align above) is expected and does not count.
@@ -106,8 +117,12 @@ echo "  cross-check opt t-: only ACTIONS.S:128 (btst d0,#Stationary_mask)"
 # the mapping vlink reports "Section was not recognized by target linker
 # script" and puts everything into one pot.
 #
-# -tos-flags 6, every engine (Falcon since 2026-11-10, ST since T174,
-# 2026-12-04): bit 1 loads text, data and BSS into TT-RAM, bit 2 lets
+# -tos-flags 7, every engine (6 for Falcon since 2026-11-10, ST since T174,
+# 2026-12-04; bit 0 since 2026-12-12): bit 0 (fastload) makes TOS clear
+# only the BSS at Pexec, not the whole free memory (measured in Hatari from
+# a floppy: 1.8 s per start on a 14 MB Falcon, 1.2 s on a 4 MB STE), so
+# memory from Malloc/Mxalloc is never zero at first use; bit 1 loads text,
+# data and BSS into TT-RAM, bit 2 lets
 # Malloc give TT-RAM, where there is TT-RAM (a TT's, a CT60's Alt-RAM); a
 # machine without TT-RAM (ST, STE, Mega STE) ignores both.  What the chips
 # read must not be there: the screens (Bildpuffer_anlegen, Mxalloc mode 0)
@@ -115,7 +130,34 @@ echo "  cross-check opt t-: only ACTIONS.S:128 (btst d0,#Stationary_mask)"
 # Mxalloc mode 0).  The ST build's blitter only fills boxes on the screen
 # (St_blit_box, no source), the YM has no DMA.  The cloud session's CT60
 # test (PRGFLAGS=6, 2026-11-09) made 3D visibly smoother.
-vlink -b ataritos -s -tos-flags 6 \
-	-N Program .text -N Fast_DATA .data -N Fast_BSS .bss \
-	-N Longword_BSS .bss -N Chip_BSS .bss \
-	-o "$ZIEL" "$OBJ/engine.o" "$OBJ/spiel.o"
+binden() {
+	vlink -b ataritos -s -tos-flags 7 \
+		-N Program .text -N Fast_DATA .data -N Fast_BSS .bss \
+		-N Longword_BSS .bss -N Chip_BSS .bss \
+		-o "$1" "$2" "$OBJ/spiel.o"
+}
+binden "$ZIEL" "$OBJ/engine.o"
+
+# 4. The places of Thalion's text names (tools/text_places.py, text_labels.py).
+#    Lade_texte writes the address of every name in Text.amb into each place
+#    that holds it, so one program fits every language of a version.  A
+#    second link with another slot width proves the list complete (only the
+#    places may differ); then engine.s once more with the list, the final
+#    link, and the list read back from it.  Only engine.s changes, and its
+#    messages are those of step 2, so they go to a log.
+uebersetzen_engine() {
+	vasmm68k_mot -m$CPU -Fvobj -esc -align -I"$FIXDIR" -I"$URCODE" -I../tools/originalcode \
+		-I../build $VASM_EXTRA "$@" engine.s > "$OBJ/textstellen.vasm.txt" 2>&1 \
+		|| { cat "$OBJ/textstellen.vasm.txt"; exit 1; }
+}
+uebersetzen_engine -DTEXT_SCHRITT=168 -o "$OBJ/engine_breite.o"
+binden "$OBJ/textstellen_breite.tos" "$OBJ/engine_breite.o" > "$OBJ/textstellen.vlink.txt" 2>&1 \
+	|| { cat "$OBJ/textstellen.vlink.txt"; exit 1; }
+python3 "$WURZEL/tools/text_places.py" "$ZIEL" "$OBJ/textstellen_breite.tos" \
+	--out "$WURZEL/build/textstellen.i"
+uebersetzen_engine -o "$OBJ/engine.o"
+binden "$ZIEL" "$OBJ/engine.o" > "$OBJ/textstellen.vlink.txt" 2>&1 \
+	|| { cat "$OBJ/textstellen.vlink.txt"; exit 1; }
+python3 "$WURZEL/tools/text_places.py" --check "$ZIEL"
+rm -f "$OBJ/engine_breite.o" "$OBJ/textstellen_breite.tos" \
+	"$OBJ/textstellen.vasm.txt" "$OBJ/textstellen.vlink.txt"

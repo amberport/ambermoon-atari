@@ -23,9 +23,9 @@ grep -rn "DEVIATION (goal" engine shared tools lader intro extro fantasy amiga m
 | D1 | 2 | ST palettes reduced at build time, `STPAL.DAT` loaded once at start | ST/STE | `ST_LIB.S`, `tools/st_palettes.py`, `tools/st_palettes.txt`, `tools/build_st.sh` |
 | D2 | 1, 2 | Library data, pure memory routines and the music player of `AM2_CPU` taken at build time; `AM2_CPU` is never read at run time | all | `tools/am2cpu_extract.py`, `am2cpu_code.py`, `am2cpu_read.py`, `engine/engine.s` |
 | D3 | 1, 2 | Fantasy intro, intro, extro: Thalion's programs taken apart at build time and bent (K1, K2), own routines at the bottlenecks (K3) | Falcon, ST | `fantasy/`, `intro/`, `extro/`, `amiga/`, `fantasy_st/`, `intro_st/`, `extro_st/`, their tools |
-| D4 | 1, 2 | Our own start menu when `ENGINE.TOS` is started alone; its four texts from `Ambermoon_intro` at build time | all | `HULL/STARTMENUE.S`, `tools/intro_auszug.py` |
-| D5 | 2 | Positions of the library's texts inside `Text.amb` fixed at build time | all | `tools/text_labels.py`, `HULL/WORDS_SUP.S` |
-| D6 | 1, 2 | YM music: Big Alec's arrangement and player from an SNDH file, extracted at build time | ST, TT; Falcon with `MUSIC=YM` | `tools/ym_extract.py`, `HULL/MUSIK_YM.S` |
+| D4 | 1, 2 | Our own start menu when `ENGINE.TOS` is started alone, with Thalion's four English texts in our source | all | `HULL/STARTMENUE.S` |
+| D5 | — | Taken back: the positions of the library's texts inside `Text.amb` are worked out at run time; no longer a deviation | all | `HULL/WORDS_SUP.S`, `tools/text_labels.py`, `tools/text_places.py` |
+| D6 | 1, 2 | YM music: Big Alec's arrangement and player from an SNDH file, extracted at build time | ST; Falcon and TT with `MUSIC=YM` | `tools/ym_extract.py`, `HULL/MUSIK_YM.S` |
 | D7 | 2 | Versions 1.01 and 1.07: `Text.amb`, `Objects.amb`, `Button_graphics` made from `AM2_CPU` at build time | all | `tools/thalion_prepare.py` |
 | D8 | 1 | Our `put_dpoly` with our column loop for opaque 3D walls; same picture | all | `HULL/D3_WALLS.S`, `HULL/D3_TEX.S`, `tools/am2cpu_3d.py` |
 | D9 | 1 | Our `Draw_floor`/`Draw_ceiling` with our texel loop; same picture | Falcon, TT | `HULL/D3_FLOOR.S`, `tools/am2cpu_3d.py` |
@@ -35,6 +35,8 @@ grep -rn "DEVIATION (goal" engine shared tools lader intro extro fantasy amiga m
 | D13 | 1 | Our rotation of the 3D point grid and our sort of the faces instead of Thalion's `rotate_y` and `Quicksort`; same results | all | `HULL/D3_GEOM.S`, `HULL/D3_FRAME.S` |
 | D14 | 1 | ST intros with `LOWER_BORDER=CLOSED`: the lower border stays shut, 200 lines of each picture, the intro's window moved per scene; from a 68020 on always so | ST/STE | `intro_st/INTRO_ST.S`, `SHOW_ST.S`, `intro_st_defs.i`, `fantasy_st/FANTASY_ST.S` |
 | D15 | 1 | Combat pace: while a combat round plays, a frame is shown no sooner than 1/25 s after the one before | all | `HULL/LIBRARY.S` |
+| D16 | 1 | Bug fixes of the original: 40 corrected places in 13 of Thalion's game files, applied to copies at build time (crashes, record sizes, ageing, unsigned gold, random rewards, the parade, remove curse); 31 of them for 1.01 and 1.07 (save game exchange with the Amiga); `THALION_FIXES=NO` turns them all off | all | `tools/thalion_fixes.py`, `tools/build_engine.sh`, `tools/einheiten_verbinden.py` |
+| D17 | 1 | Combat on the colour ST: when drawing a step of a round took 4/50 s or more, the next step is worked out by Thalion's code but its picture is not drawn; no effect, sound or step is lost | ST/STE, colour | `HULL/ST_STEPS.S` |
 
 Not deviations: the 8.3 names of the game files (the contents stay as
 they are) and the save-game folders `SAVE.nn` (copies of the original
@@ -87,6 +89,15 @@ register values by hand, separately for STE and ST. The palette editor
 lines. In a palette a 3D city uses, the sky colour 9 always gets a
 register of its own, because the ST's Timer B steps the sky through it.
 
+**On the SM124** (`ENGINEMO.TOS`, [C9](concepts-9-mono.md)) a colour becomes a
+pattern of 2×2 dots, computed at run time from the palette's Amiga colours.
+These choices are ours and not Thalion's: the brightness is stretched per
+palette, the interface ramp and the mouse pointer have fixed patterns, and
+floor, ceiling and sky of the 3D view are filled once more as a gradient
+behind Thalion's fill. Patterns set by hand (`tools/mono_patterns.txt`, no
+active line now) ride in `STPAL.DAT` behind the entries; the colour ST
+reads no further than its entries.
+
 **Why.** Speed and look. `St_bauen` costs about one second on an 8 MHz
 ST for every new palette: at every map change, every combat, every event
 picture. And a computed result cannot be corrected by hand.
@@ -106,13 +117,19 @@ before, only with the pauses.
 `tools/st_palettes.txt`. Everything that contains Thalion's colours is
 computed at build time and stays out of the repository.
 
-**Where.** `engine/src/HULL/ST_LIB.S` (`St_load_palettes`,
+**Where.** `engine/src/HULL/ST_SETS.S` (`St_load_palettes`,
 `St_from_file`, `srp_hand`), `engine/src/HULL/ST.S` (`Open_screen`),
-`tools/st_palettes.py`, `tools/st_palettes.txt`, `tools/build_st.sh`.
+`tools/st_palettes.py`, `tools/st_palettes.txt`, `tools/build_st.sh`. The
+SM124: `MONO_SETS.S`, `MONO_FLOOR.S`, `tools/mono_patterns.py`,
+`tools/mono_patterns.txt`.
 
 **Going back.** Remove the `STPAL.DAT` line from `tools/build_st.sh` and
 the file from the Atari: the engine computes every palette with
-`St_bauen`. The corrections are then lost.
+`St_bauen`. The corrections are then lost. On the SM124: `MONO_GAIN_MAX` = 256
+(no stretch), no `st mono_ui` in `mono_patterns` (computed ramp), no
+`st mono_fl_faellig` in `St_abschrift_bild` (flat floor and sky), the
+`IFD ZIEL_MONO` block of `St_zeiger_bilder` out (pointer in the palette's
+patterns), `mono_patterns.txt` empty.
 
 ## D2: AM2_CPU at build time (goals 1 and 2)
 
@@ -243,7 +260,7 @@ and K2 (flow, texts, fades, timing).
 | intro | the zoom (a blit per row and per column) | `Zoom_st`: fold through a spread table, the fold written as code for each call (`Zoom_generate`) | `CHECK_ZOOM`: 98 of 98 zooms equal |
 | intro | the blitter | `Amiga_blit` in software, fast paths for clear, copy, `$CA` | `CHECK_BLIT`: 579 of 579 |
 | intro | copper list, bitplane DMA, sprites | target screens in ST format for every scene, written by our writers at the Falcon's K3 places; `Display_update` reads copper list and registers | see below |
-| intro | the four cloud blits a frame | `Clouds_draw`: both clouds shifted once at start into 16 positions, put by the CPU | yes |
+| intro | the four cloud blits a frame | `Clouds_draw`: both clouds shifted into 16 positions, one line in each turn of Thalion's hold loop (`Hold_step`, a K3 place in the hold, calls `Cloud_step`), the rest when the clouds scene begins (`Clouds_begin`, only if the clouds play); put by the CPU | yes |
 | extro | the scroll text: five blits a step | `Text_scroll`: screen = A xor (X and mask), all four planes at once, A and X from the build | yes |
 | extro | two VBL waits after each step | `Step_wait`: a fixed 4 VBL since the last step | see below |
 | fantasy, intro | lower border closed at line 200 | opened by Timer B (`Tb_border`); with `LOWER_BORDER=CLOSED` shut (D14) | more lines visible |
@@ -287,6 +304,15 @@ STE and varies with the text; `Step_wait` therefore waits a fixed 4 VBL
 since the last step (the closing text 3). On the Amiga the blits add an
 estimated 1.6–2.5 VBL to Thalion's 2, so 3 to 4 there.
 
+*On the SM124* (`FANTSYMO.TOS`, `INTROMO.TOS`, `EXTROMO.TOS`) the pictures are
+black and white dots prepared at build time, text and sparks white with a
+black rim, and fades leave out more and more dots instead of dimming
+colours. The changing colours of the sun's flames and of the highlighted
+menu entry are left out; the entry stands on a white plate. 200 lines show,
+as with `LOWER_BORDER=CLOSED` (D14). Where: `fantasy_st/DRAW_MO.S`,
+`intro_st/SCENES_MO.S`, `ZOOM_MO.S`, `extro_st/TEXT_MO.S`,
+`tools/mono_hatch.py` and the three `*_mo_data.py`.
+
 **Going back (ST).** Delete a `HOOKS` entry and its routine. Without
 `Zoom_st` the intro does not get past the logo; without `Text_scroll` the
 extro's text stays empty (the K2 trap does no blit there). In the fantasy
@@ -299,35 +325,33 @@ general Amiga layer, which is too slow on the ST.
 
 **What.** `HULL/STARTMENUE.S` is a menu of our own, used instead of
 Thalion's menu in `Ambermoon_intro`, whose source is missing: our font, a
-black background, x positions computed for our font. From Thalion come
-the four texts and their y positions; `tools/intro_auszug.py` takes them
-from `Ambermoon_intro` at build time (`build/intro_daten.i`) and checks
-that the four expected texts stand at hunk 1 $297. The menu runs only
-when `ENGINE.TOS` is started alone, or with `-` (chapter 3); through the
-loader `AMBER.TOS` Thalion's menu in the intro runs. In both cases the
-choice goes through Thalion's `Intro_menu_choice`.
+black background, x positions computed for our font. The four texts
+(CONTINUE, START NEW QUEST, VIEW INTRO, QUIT) and their y positions are
+those of Thalion's English intro and stand in our source. The menu is
+English for every language of the game files, and nothing is loaded for
+it. It runs only when `ENGINE.TOS` is started alone, or with `-`
+(chapter 3), which is a developer's way in; a player starts `AMBER.TOS`,
+and then Thalion's menu in the intro runs, in the game's language. In
+both cases the choice goes through Thalion's `Intro_menu_choice`.
 
-**Where.** `tools/intro_auszug.py`, `HULL/STARTMENUE.S`.
+It stays a deviation from both goals: the menu is ours, and Thalion's
+texts are copied into our source.
 
-**Going back.** Delete the menu; `ENGINE.TOS` started alone then needs
-`0` or `1` on its command line.
+**Where.** `HULL/STARTMENUE.S` (`Menue_texte`).
 
-## D5: positions in Text.amb (goal 2)
+**Going back.** Delete the menu and start the game through `AMBER.TOS`,
+where Thalion's menu runs; `ENGINE.TOS` started alone then needs `0` or
+`1` on its command line.
 
-**What.** In 1.2x `Text.amb` holds texts that the original keeps in
-`AM2_CPU`. The file is read whole at run time (`Lade_texte` in
-`HULL/WORDS_SUP.S`); only where `Race_names`, `Age_txt` and the like lie
-inside it is fixed at build time (`tools/text_labels.py` →
-`build/textmarken.i`). `text_labels.py` checks the structure of the file
-and stops when it does not add up; another language or version means
-building again, as with the `AM2_CPU` extract. At run time `Lade_texte`
-checks the unpacked length (`TEXT_LAENGE`); if it differs, every name is
-an empty text.
+## D5: positions in Text.amb (taken back)
 
-**Where.** `tools/text_labels.py`, `Lade_texte` in `HULL/WORDS_SUP.S`.
-
-**Going back.** Find the places at run time, by the same walk through
-the file that `text_labels.py` does at build time.
+No longer a deviation; the number stays free. In 1.1x and later
+`Text.amb` holds texts that the original keeps in `AM2_CPU`, and Thalion's
+code reaches them through fixed labels (`Race_names`, `Age_txt` …). Where
+each lies in the file depends on the language, so `Lade_texte` works it
+out at run time and writes the addresses into Thalion's code, the way TOS
+relocates a program (chapter 8, "Text.amb"). One engine fits every
+language of a version.
 
 ## D6: YM music (goals 1 and 2)
 
@@ -352,8 +376,8 @@ YM2149; Big Alec's arrangement for the YM exists.
 `tools/musik_ym.inf`, the call in the build scripts.
 
 **Going back.** Without the SNDH file the build goes on and the YM stays
-silent; the Falcon then plays Thalion's songs through the mixer, the ST
-and the TT have no music.
+silent; the Falcon and the TT then play Thalion's songs through the
+mixer, the ST has no music.
 
 ## D7: text, items and buttons of Thalion's disks (goal 2)
 
@@ -729,3 +753,132 @@ variable `cp_shown`.
 off Thalion's 50 Hz clock (chapter 3). For good: delete `Combat_pace`,
 its call, `cp_shown` and the line that sets it. A different pace: change
 `COMBAT_TICKS`.
+
+## D16: bug fixes of the original (goal 1)
+
+**What.** `tools/thalion_fixes.py` copies the few of Thalion's files it
+must touch into `build/thalion_fixed/` and corrects 40 places there (31 for
+the game files of 1.01 and 1.07, see "Save games" below). The
+build looks in that folder before `AMBER_URCODE` (`-I` order in
+`build_engine.sh` and `einheiten_verbinden.py`, chapters 5 and 9);
+Thalion's files stay as they are. A fix names file and line, the code it
+expects there and the new lines; if Thalion's source is not in the tested
+state, the build stops. Each place is marked `; FIX Fn` in the copy and
+listed in the table in the tool. By effect:
+
+- **Crashes and leaks:** F1 leaving a conversation without taking the
+  offered items (`Dialogue_items` stayed set, the next conversation popped
+  its own module); F2, F3 the eagle's fake graphics handle (read after
+  `Remove_HDOB` had cleared it, so handle 0 was released and the real one
+  never: "out of memory handles" after repeated flights); F4, F5 the
+  automap and the magic map in the airship maps 435 to 437 read wall data
+  behind the labdata (the wall byte 114 does not exist there): garbage
+  icons.
+- **Record sizes:** F6 the disease took a value of the wrong attribute
+  (`mulu #6`, an attribute record is 8 bytes); F7 to F10 the skill penalty
+  of an item was added and removed at the wrong skill (the same error in
+  four places).
+- **Ageing:** F11 to F14 the years were added twice (`Time_data_year` on
+  top of the age that is counted each year already): characters died of
+  old age twice as fast.
+- **Rewards:** F15 to F18 random values were 0 to max−1 and are 1 to max
+  (wishing wells and the like).
+- **Gold is unsigned:** F19 to F26 `cmp` then `bpl` refused a price when
+  the party had more than 32767 gold (trainer, healer, sage, inn, shops);
+  F38 to F40 the same at the enchanter, the food merchant and the seller
+  of horses and ships.
+- **The parade:** `Probe_100` returns plus for a success, but the blow went
+  on after a successful parade and was deflected after a failed one. F34
+  (close combat) and F36 (long range) turn the branch round; F35 rolls the
+  defender's skill against a shot instead of the attacker's. No version of
+  the Amiga corrects this, so fights feel different from there.
+- **Remove curse:** F37 the spell looked for the character's items at `a0`,
+  which had been overwritten by then, and removed nothing. The character is
+  in `a1`, where `Update_weight` has left it; 1.20 and later read it there.
+- **Other:** F27 `Map_width` is a structure offset in `GAME_OFF.S`; the
+  hash of random object animations read address 4 (`Width_of_map` was
+  meant); F28 the youth spell made characters under 18 older; F29 a dead
+  character could use items outside of combat; F30 a monster's choice of
+  target row summed the wrong squares; F31 the protection spell checked
+  the attacker's side instead of the defender's; F32, F33 the SP stealer
+  took the wrong amount (`d5` was left over from the LP stealer).
+
+**Why.** The aim is a game that does not crash or corrupt itself where
+the Amiga's later versions do not either. The places come from the
+`FIX:` comments of Pyrdacor's rebuilt source (`AmbermoonSource`,
+github.com/Pyrdacor/Ambermoon), each checked against Thalion's own
+lines. The fixes apply to every game version, since the code is the same;
+the data fixes of 1.22 (maps, items, texts) come with its files, those of
+1.01 and 1.07 stay as Thalion shipped them (goal 2). No fix adds a
+feature, a routine or a variable.
+
+**Not applied.** The jump spell over locked doors, the enchanter's price
+per charge, the end of a combat on a stalemate, the clairvoyance message,
+the curse shown only when identified and the width of two numbers in the
+item window: each needs new routines or variables, or is cosmetic. A few
+more are left as well. All known errors, corrected or not, and which of them 1.22 corrects:
+[chapter 14](14-original-errors.md).
+
+**Save games, and which fixes a game version gets.** No data structure
+changes: the fixes contain no `ds`, `dc` or `rs`, `MAIN.S` and
+`GAME_OFF.S` stay untouched, a save file keeps its size. F6 to F14 (the
+attribute and skill record size, the ageing) do change what a saved value
+*means* at run time: which attribute a disease hits, at which skill an
+item's penalty is booked, how many years a character ages. A save game
+moving between a program with them and one without would show an older or
+younger character, or a skill off by the penalty of a worn item. For the
+game files of 1.01 and 1.07 the save games stay exchangeable with the
+Amiga original, so `tools/thalion_fixes.py` reads the version from the
+game files (`AMBER_DATEN`; `AM2_CPU` in the old format means 1.01 or
+1.07, as in `thalion_prepare.py`) and **leaves F6 to F14 out for them: 31
+places in 12 files** (the build line says "9 left out"). 1.21 and 1.22
+take all 40: the Amiga's 1.20 and later correct these places themselves,
+except F7 and F8 (taking off an item), read in the compiled
+programs. The other 31 fixes do not change what a saved value means.
+`--check` verifies all 40 whatever the game files.
+
+**Where.** `tools/thalion_fixes.py` (the table of fixes),
+`tools/build_engine.sh` (step 0 and the three `-I` of the folder),
+`tools/einheiten_verbinden.py`.
+
+**Going back.** `THALION_FIXES=NO` in the environment (not in
+`VASM_EXTRA`): the tool leaves `build/thalion_fixed/` empty, and the build
+assembles Thalion's files unchanged. For good: delete the tool and the
+`-I` of the folder.
+
+## D17: a late combat step leaves out the next picture (goal 1)
+
+**What.** While a combat round plays on the colour ST, the library
+measures how long drawing a step takes, in ticks of `Tick50`. After a
+step of `STEP_LATE` (4) ticks or more, Thalion's code works out the next
+one as always, but its picture is not drawn; the one before stays for
+that time. Never two in a row. Always drawn: a step that redraws the whole
+window, texts and pauses (`Update_screen`), and everything outside a
+round. Falcon, TT and the mono ST draw every step.
+
+**Why.** Thalion's spell effects count steps, not time, so an effect that
+is drawn slowly also lasts longer. On an ST at 8 MHz the zoomed ones, the
+whirlwind above all, become tedious in a long fight. D15 is the
+counterpart: it holds a fast machine back.
+
+**What it brings.** In Hatari (STE at 8 MHz, the imps' fight) about 10 %
+of the steps are not shown. A step takes 5.49 VBLs on average instead of
+6.67, the whirlwind 155 VBLs instead of 202. A single slow picture does
+not get faster.
+
+**How.** For a step left out, Thalion's `Draw_all_COMOBs` runs and its
+calls draw nothing. The areas that changed in it are kept and go into the
+next step's list through Thalion's `Add_combat_CA`, so nothing of it stays
+on the screen. This works on the passes of `HULL/ST_STAGE.S`, which takes
+the unchanged part of the combat window from a finished picture; that
+file alone shows the same picture as Thalion's code and is no deviation.
+
+**Where.** `engine/src/HULL/ST_STEPS.S`. Its four hooks are macros in
+`vorspann.i`, empty on every other machine: `STEP_BEGIN` and `STEP_END` in
+`Switch_screens`, `STEP_DUPLICATE` in `Duplicate_block` (`LIBRARY.S`),
+`STEP_CLAIM` in `Claim_pointer` (`MEMORY.S`).
+
+**Going back.** `-DNO_STEPSKIP=1` draws every step, `-DSTEP_LATE=n` sets
+another limit. `-DSTEPCHECK=1` draws the whole window again after each
+step and compares. For good: delete the file, its include and the four
+`STEP_` macros.

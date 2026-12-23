@@ -2,6 +2,10 @@
 ; COMBAT_SUP.S -- die Hardwareschicht unter Thalions Kampfbild (COMBAT/).
 ; Einheit "bibliothek" (engine.s), hinter am2cpu_code.i.
 ;
+; The ST's own pieces (its point loop, the converted rows, the shape
+; cache's ST parts) are in COMBAT_ST.S, ST's file since 2026-12-17,
+; included once below (ST build only).
+;
 ; **Draw_zoom_shape und Draw_zoom_silhouette** (COMOBS.S) zeichnen ein
 ; Kampfobjekt verkleinert, vergroessert oder gespiegelt.  Im Original sind
 ; es drei Teile, und nur der letzte haengt an der Hardware:
@@ -58,8 +62,11 @@
 ; rows (zr_row, "ST: the zoom through converted source rows"), the
 ; silhouette too (every colour the register of its one colour; a strongly
 ; shrunk one keeps zs_punkt with zs_schreiben, as the Falcon).  Each row
-; takes its set anew, after one St_zeilen_pruefen at the start.  And the
-; whole shape is kept in the cache ("ST: zoomed shapes kept whole").
+; takes its set anew, after one St_zeilen_pruefen at the start.
+;
+; **Every machine** keeps the whole shape in the cache from its second
+; appearance on and draws later calls out of it ("Zoomed shapes kept
+; whole" below); the point loops draw only what is not kept.
 ;
 ; Register: Thalions Einsprung sichert d0-a6 selbst und stellt sie nach
 ; unserem rts wieder her.
@@ -99,12 +106,15 @@ zm_ytab		equ	Am2cpu_9_0EBDC	; .w je Zielzeile der Quellschritt
 	ENDC
 	ENDC
 
-	; The shape cache (ZK_ON, see "ST: zoomed shapes kept whole" below)
+	; The shape cache (ZK_ON, see "Zoomed shapes kept whole" below), on
+	; every machine; the ST's needs its converted rows (not COMBAT_ZOOM_OLD)
+	IFND	COMBAT_SHAPES_OFF
 	IFD	ZIEL_ST
 	IFND	COMBAT_ZOOM_OLD
-	IFND	COMBAT_SHAPES_OFF
 ZK_ON	= 1
 	ENDC
+	ELSE
+ZK_ON	= 1
 	ENDC
 	ENDC
 
@@ -141,7 +151,9 @@ Zoom_zeichnen:
 	sf	zm_silh
 zm_los:
 	IFD	ZK_ON
+	IFD	ZIEL_ST
 	jsr	St_zeilen_pruefen	; once, then per row the fast way
+	ENDC
 	bsr	Zoom_shape_try		; Z: drawn from the cache
 	beq	Zoom_aus
 	bsr.b	zm_body
@@ -224,7 +236,7 @@ zm_zl_gerade:
 	subq.w	#1,d0
 	move.w	d0,d1
 	lsr.w	#4,d1
-	mulu.w	#TROW,d1
+	mulu.w	#SCREEN_GROUP,d1
 	add.l	d1,a1
 	move.l	a1,zm_ziel
 	not.w	d0
@@ -365,7 +377,7 @@ zs_weiter:
 	bcc.b	zs_punkt
 	bsr	zs_schreiben
 	moveq	#1,d2
-	lea	-TROW(a1),a1
+	lea	-SCREEN_GROUP(a1),a1
 	bra.b	zs_punkt
 zs_zeilenende:
 	bsr	zs_schreiben
@@ -407,6 +419,12 @@ Zoom_aus:
 ; gesetzt ist (Maske), die Ebenen 0..4 aus d3..d7, 5..7 aus der Bank; sonst
 ; bleibt der Schirm.  Danach d3..d7 = 0.  Nimmt d0-d2/a2.
 zm_schreiben:
+	IFD	ZK_ON
+	IFND	ZIEL_ST			; (the ST's loops are zst_punkt and zr_row)
+	tst.b	zk_capturing
+	bne	zm_capture		; kept only, nothing to the screen
+	ENDC
+	ENDC
 	move.w	d3,d0
 	or.w	d4,d0
 	or.w	d5,d0
@@ -462,15 +480,20 @@ zm_schreiben:
 zms_aus:
 	rts
 
-; zs_schreiben -- die Silhouette aus der Maske d3 nach a1, Farbe zm_sfarbe
-; in alle Ebenen.  Danach d3 = 0.  Nimmt d0-d2/d4/a2.
-zs_schreiben:
-	IFD	ZK_ON
-	tst.b	zk_capturing
-	bne	zs_capture		; kept only, nothing to the screen
-	ENDC
-	tst.w	d3
-	beq.b	zss_aus
+; ZS_GROUP_WRITE -- the leaf of zs_schreiben: one group of 16 points of the
+; silhouette onto the screen.  Each screen layout gives its own; zs_punkt and
+; zs_schreiben stay one code (ST's E48, the mono target: ST's mono file
+; defines this macro, included before this point, ZIEL_MONO).
+;   In:  d3.w = the mask (not 0), a1 = the group on the screen (zm_body's
+;        arithmetic: Work_screen + row*SCRROW + group*SCREEN_GROUP),
+;        zm_sfarbe.w = the colour with its bank (Falcon) or register (ST);
+;        ST builds also a6 = the row's set (zm_zeile; the mono form reads
+;        its pattern there, so nothing between zm_zeile and here may change
+;        a6).
+;   May change d0-d2/d4/a2; keeps d3, a1 and a6.  Expanded once only.
+; Planar (Falcon, TT, ST): PLANES plane words, each with the colour's bit.
+	IFND	ZIEL_MONO
+ZS_GROUP_WRITE	MACRO
 	move.w	d3,d1
 	not.w	d1
 	move.w	zm_sfarbe,d0
@@ -485,716 +508,33 @@ zss_ebene:
 zss_null:
 	move.w	d2,(a2)+
 	dbf	d4,zss_ebene
+	ENDM
+	ENDC
+
+; zs_schreiben -- die Silhouette aus der Maske d3 nach a1, Farbe zm_sfarbe
+; in alle Ebenen (ZS_GROUP_WRITE).  Danach d3 = 0.  Nimmt d0-d2/d4/a2.
+zs_schreiben:
+	IFD	ZK_ON
+	tst.b	zk_capturing
+	bne	zs_capture		; kept only, nothing to the screen
+	ENDC
+	tst.w	d3
+	beq.b	zss_aus
+	ZS_GROUP_WRITE
 	moveq	#0,d3
 zss_aus:
 	rts
 
 	IFD	ZIEL_ST
-	; ---- ST: Farbnummer aus den fuenf Ebenen, ueber ST_TAB auf ein
-	; Register, dessen vier Bits nach d3..d6; d7 die Maske ----
-zst_punkt:
-	move.w	(a3)+,d0
-	bmi.b	zst_zeilenende
-	move.w	(a3)+,d1
-	lea	0(a0,d0.w),a2
-	moveq	#0,d0
-	btst	d1,(a2)
-	beq.b	zst_p1
-	addq.w	#1,d0
-zst_p1:	adda.w	a5,a2
-	btst	d1,(a2)
-	beq.b	zst_p2
-	addq.w	#2,d0
-zst_p2:	adda.w	a5,a2
-	btst	d1,(a2)
-	beq.b	zst_p3
-	addq.w	#4,d0
-zst_p3:	adda.w	a5,a2
-	btst	d1,(a2)
-	beq.b	zst_p4
-	addq.w	#8,d0
-zst_p4:	adda.w	a5,a2
-	btst	d1,(a2)
-	beq.b	zst_p5
-	or.w	#16,d0
-zst_p5:
-	tst.w	d0
-	beq.b	zst_weiter		; Farbe 0: durchsichtig
-	or.w	d2,d7
-	move.b	ST_TAB(a6,d0.w),d0
-	lsr.b	#1,d0
-	bcc.b	zst_e1
-	or.w	d2,d3
-zst_e1:	lsr.b	#1,d0
-	bcc.b	zst_e2
-	or.w	d2,d4
-zst_e2:	lsr.b	#1,d0
-	bcc.b	zst_e3
-	or.w	d2,d5
-zst_e3:	lsr.b	#1,d0
-	bcc.b	zst_weiter
-	or.w	d2,d6
-zst_weiter:
-	add.w	d2,d2			; eine Spalte nach links
-	bcc.b	zst_punkt
-	bsr	zst_schreiben
-	moveq	#1,d2
-	lea	-TROW(a1),a1
-	bra.b	zst_punkt
-zst_zeilenende:
-	bsr	zst_schreiben
-	IFD	COMBAT_ZOOM_CHECK
-	tst.b	zck_old
-	beq.b	zst_ze_aus
-	bsr	Zoom_check_compare
-zst_ze_aus:
-	ENDC
-	bra	zm_naechste
-
-; zst_schreiben -- ST: die Gruppe nach a1: wo die Maske d7 gesetzt ist, die
-; Ebenen 0..3 aus d3..d6; sonst bleibt der Schirm.  Danach d3..d7 = 0.
-; Nimmt d0/d1.
-zst_schreiben:
-	IFD	ZK_ON
-	tst.b	zk_capturing
-	beq.b	zsts_go
-	move.w	d7,d0			; the mask: every point not transparent
-	bsr	zk_cap
-	bra.b	zsts_clear		; kept only, nothing to the screen
-zsts_go:
-	ENDC
-	tst.w	d7
-	beq.b	zsts_aus		; ganz durchsichtig
-	move.w	d7,d1
-	not.w	d1			; d1 = was bleibt
-	move.w	(a1),d0
-	and.w	d1,d0
-	or.w	d3,d0
-	move.w	d0,(a1)
-	move.w	2(a1),d0
-	and.w	d1,d0
-	or.w	d4,d0
-	move.w	d0,2(a1)
-	move.w	4(a1),d0
-	and.w	d1,d0
-	or.w	d5,d0
-	move.w	d0,4(a1)
-	move.w	6(a1),d0
-	and.w	d1,d0
-	or.w	d6,d0
-	move.w	d0,6(a1)
-zsts_clear:
-	moveq	#0,d3
-	moveq	#0,d4
-	moveq	#0,d5
-	moveq	#0,d6
-	moveq	#0,d7
-zsts_aus:
-	rts
-
-; ***************************************************************************
-; ST: the zoom through converted source rows (Falcon Tempo, 2026-11-13, with
-; the ST session's profile: zst_punkt 17-21 % of a combat frame on the STE).
-;
-; zst_punkt pays per target point five btst on the five source planes, the
-; look-up in ST_TAB and four bit tests, about 200-300 cycles.  Here a source
-; row is converted once into one word per point, its colour times 32 (eight
-; points at a time: a table gives per plane byte the eight points, the five
-; planes are added with doubling).  That word is the offset of the colour's
-; slot in zr_slots, 32 bytes of code written for the row's set (a6, ST_GEN)
-; when it changes: the slot ORs the target bit d2 into the planes its ST
-; register has (register 0: into the mask d7), steps d2, and fetches and
-; jumps to the next point itself.  Per target point then: two words and a
-; jump, the ORs, about 48 + 4 a plane cycles (T79's pieces through a table
-; of longs: 66 + 4 a plane).  The mask of a group is d7 or the four planes,
-; formed when it is written (zr_write, which writes a group without
-; transparent points without masking).  The slots are copied from the
-; templates zr_t*, which are position independent but for their absolute
-; jmp to zr_full (vasm makes a plain jmp pc-relative, hence the .l; once
-; in 16 points).  A Python
-; model of the bits agreed with zst_punkt on 20000 random rows (2026-11-14).
-;
-; A converted row holds for the source row it came from, within one call
-; only (Zoom_rows_prepare forgets it): Thalion's source data cannot change during
-; a draw, between calls they can (finding 271).  An enlarged object takes
-; each source row for several target rows and converts it once.  Where the
-; converted points are more than four times the target columns (a strongly
-; shrunk object), or wider than the buffer, the call keeps zst_punkt.
-;
-; The row cache (T118, ST's wish of 2026-11-13): the whole shape is converted
-; once into ST's central cache (St_cache_take, ST_LIB.S), every row in full
-; width, and found again in the next frames while the source is the same;
-; zr_row then takes its row from there.  Where the cache refuses (too big,
-; NO_BLOCKCACHE), the call converts row by row as above.  Until 2026-11-15
-; this was the switch ZOOM_CACHE; since St_cache_take is on main, the only
-; way.
-;
-; Switches: COMBAT_ZOOM_OLD builds without this (zst_punkt only).
-; COMBAT_ZOOM_CHECK draws every row both ways and counts in zck_rows the
-; rows compared, in zck_diff those that differ (read in the debugger); the
-; screen keeps zst_punkt's result.
-; ***************************************************************************
-	IFND	COMBAT_ZOOM_OLD
-
-ZR_MAXBYTES	= 41			; source bytes a row converts at most
-ZR_SLOT		= 32			; bytes of code a colour's slot
-ZR_END		= 32*ZR_SLOT		; the row end's slot, behind colour 31
-
-	SECTION	Fast_BSS,bss
-zr_table:	ds.l	4*256		; plane byte -> its 8 points, 32 where set
-zr_buf:		ds.w	ZR_MAXBYTES*8+1	; colour*32 per point, ZR_END behind the last
-zr_cols:	ds.w	320+1		; per target column from the right: offset in zr_buf
-zr_slots:	ds.b	ZR_END+ZR_SLOT	; code, Zoom_rows_slots: colour n at n*ZR_SLOT,
-					; the row end at ZR_END
-zr_src:		ds.l	1		; source row in zr_buf, -1: none
-zr_set:		ds.l	1		; set zr_slots was written for, -1: none
-zr_gen:		ds.w	1		; and that set's ST_GEN
-zr_first:	ds.w	1		; first source byte converted
-zr_count:	ds.w	1		; source bytes converted per plane - 1
-zr_stride:	ds.w	1		; bytes per source plane
-zr_on:		ds.b	1		; <> 0: this call takes zr_row
-zr_cached:	ds.b	1		; <> 0: the rows come from zr_res
-	even
-zr_res:		ds.l	1		; the cache's result: all rows of the shape
-zr_rowbytes:	ds.w	1		; bytes a row there: the points, ZR_END
-zr_ready:	ds.b	1		; <> 0: zr_table is built
-	IFD	COMBAT_ZOOM_CHECK
-	even
-zck_before:	ds.b	SCRROW		; the screen row before the new path
-zck_new:	ds.b	SCRROW		; and after it
-zck_row:	ds.l	1		; that screen row
-zck_rows:	ds.l	1		; rows compared
-zck_diff:	ds.l	1		; rows that differ
-zck_old:	ds.b	1		; <> 0: zst_punkt draws the row again
-	ENDC
-	even
-
-	SECTION	Program,code
-
-; zr_row -- one target row, instead of zst_punkt.  In: a0 source row,
-; a1 = zm_ziel, d2 = zm_bit, d3..d7 = 0, a6 the row's set; a4 (zm_ytab) and
-; a5 (bytes per plane) are zm_naechste's and come back unchanged.
-; In the point loop: d0 offset in zr_buf, d1 colour*32, d2 target bit,
-; d3..d6 the planes, d7 the mask of register-0 points, a1 target group,
-; a2 the converted row, a3 zr_cols, a4 zr_slots.
-zr_row:
-	move.l	a4,-(sp)		; zm_naechste's (no movem: the register
-	move.l	a5,-(sp)		; check reads this part as Thalion's entry)
-	IFD	COMBAT_ZOOM_CHECK
-	bsr	Zoom_check_save
-	ENDC
-	tst.b	zr_cached
-	beq.b	zrr_own
-	move.l	a0,d0			; the source row's number
-	sub.l	zm_quelle,d0
-	divu.w	zm_zeilenlaenge,d0
-	mulu.w	zr_rowbytes,d0
-	move.l	zr_res,a2
-	adda.l	d0,a2			; its converted row
-	bra.b	zrr_src_ok
-zrr_own:
-	lea	zr_buf,a2
-	cmp.l	zr_src,a0
-	beq.b	zrr_src_ok
-	bsr	Zoom_rows_convert
-zrr_src_ok:
-	cmp.l	zr_set,a6
-	bne.b	zrr_new_set
-	move.w	ST_GEN(a6),d0
-	cmp.w	zr_gen,d0
-	beq.b	zrr_set_ok
-zrr_new_set:
-	bsr	Zoom_rows_slots
-zrr_set_ok:
-	lea	zr_cols,a3
-	lea	zr_slots,a4
-zr_point:
-	move.w	(a3)+,d0		; offset in the row
-	move.w	0(a2,d0.w),d1		; its colour*32, ZR_END at the end
-	jmp	0(a4,d1.w)		; its slot
-
-zr_full:				; a group is complete
-	bsr	zr_write
-	moveq	#1,d2
-	lea	-TROW(a1),a1
-	bra.b	zr_point
-zr_end:
-	bsr	zr_write
-	move.l	(sp)+,a5
-	move.l	(sp)+,a4
-	IFD	COMBAT_ZOOM_CHECK
-	bra	zck_old_run
-	ENDC
-	bra	zm_naechste
-
-; zr_write -- the group d3..d6 to a1; its mask d7 or the planes.  A group
-; without transparent points is written without masking.  Then d3..d7 = 0.
-; Takes d0/d1.
-zr_write:
-	IFD	ZK_ON
-	tst.b	zk_capturing
-	beq.b	zrw_go
-	move.w	d7,d0			; the mask as below: d7 or the planes
-	or.w	d3,d0
-	or.w	d4,d0
-	or.w	d5,d0
-	or.w	d6,d0
-	bsr	zk_cap
-	bra.b	zrw_clear		; kept only, nothing to the screen
-zrw_go:
-	ENDC
-	or.w	d3,d7
-	or.w	d4,d7
-	or.w	d5,d7
-	or.w	d6,d7
-	beq.b	zrw_out			; all transparent: d3..d6 are 0 too
-	cmp.w	#-1,d7
-	beq.b	zrw_opaque
-	move.w	d7,d1
-	not.w	d1			; d1 = what stays
-	move.w	(a1),d0
-	and.w	d1,d0
-	or.w	d3,d0
-	move.w	d0,(a1)
-	move.w	2(a1),d0
-	and.w	d1,d0
-	or.w	d4,d0
-	move.w	d0,2(a1)
-	move.w	4(a1),d0
-	and.w	d1,d0
-	or.w	d5,d0
-	move.w	d0,4(a1)
-	move.w	6(a1),d0
-	and.w	d1,d0
-	or.w	d6,d0
-	move.w	d0,6(a1)
-	bra.b	zrw_clear
-zrw_opaque:
-	move.w	d3,(a1)
-	move.w	d4,2(a1)
-	move.w	d5,4(a1)
-	move.w	d6,6(a1)
-zrw_clear:
-	moveq	#0,d3
-	moveq	#0,d4
-	moveq	#0,d5
-	moveq	#0,d6
-	moveq	#0,d7
-zrw_out:
-	rts
-
-; The templates of the slots.  ZR_TMPL name,register: register -1 for
-; colour 0 (transparent), else its four planes in bits 0..3; register 0 sets
-; only the mask.  Each ends in an absolute jmp to zr_full; everything before
-; it is position independent (checked in the disassembly).
-ZR_TMPL	macro
-zr_t\1:
-	IFEQ	\2
-	or.w	d2,d7
-	ENDC
-	IFGT	\2
-	IFNE	(\2)&1
-	or.w	d2,d3
-	ENDC
-	IFNE	(\2)&2
-	or.w	d2,d4
-	ENDC
-	IFNE	(\2)&4
-	or.w	d2,d5
-	ENDC
-	IFNE	(\2)&8
-	or.w	d2,d6
-	ENDC
-	ENDC
-	add.w	d2,d2			; one column to the left
-	bcs.b	zr_tf\1
-	move.w	(a3)+,d0		; the next point, as zr_point
-	move.w	0(a2,d0.w),d1
-	jmp	0(a4,d1.w)
-zr_tf\1:
-	jmp	(zr_full).l
-zr_te\1:
-	IFGT	zr_te\1-zr_t\1-ZR_SLOT
-	fail	"zr_t\1 longer than a slot"
-	ENDC
-	endm
-
-	ZR_TMPL	c,-1
-	ZR_TMPL	0,0
-	ZR_TMPL	1,1
-	ZR_TMPL	2,2
-	ZR_TMPL	3,3
-	ZR_TMPL	4,4
-	ZR_TMPL	5,5
-	ZR_TMPL	6,6
-	ZR_TMPL	7,7
-	ZR_TMPL	8,8
-	ZR_TMPL	9,9
-	ZR_TMPL	10,10
-	ZR_TMPL	11,11
-	ZR_TMPL	12,12
-	ZR_TMPL	13,13
-	ZR_TMPL	14,14
-	ZR_TMPL	15,15
-zr_tend:
-	jmp	(zr_end).l		; the row end's slot
-zr_tend_e:
-
-zr_tmpls:				; per register: its template, its words - 1
-ZR_TENTRY	macro
-	dc.l	zr_t\1
-	dc.w	(zr_te\1-zr_t\1)/2-1
-	dc.w	0
-	endm
-	ZR_TENTRY	0
-	ZR_TENTRY	1
-	ZR_TENTRY	2
-	ZR_TENTRY	3
-	ZR_TENTRY	4
-	ZR_TENTRY	5
-	ZR_TENTRY	6
-	ZR_TENTRY	7
-	ZR_TENTRY	8
-	ZR_TENTRY	9
-	ZR_TENTRY	10
-	ZR_TENTRY	11
-	ZR_TENTRY	12
-	ZR_TENTRY	13
-	ZR_TENTRY	14
-	ZR_TENTRY	15
-
-	IFD	COMBAT_ZOOM_CHECK
-; zck_old_run -- after zr_row: its row into zck_new, the row as before, and
-; zst_punkt draws it again (zst_zeilenende compares).
-zck_old_run:
-	IFD	ZK_ON
-	tst.b	zk_capturing
-	bne	zm_naechste		; a whole shape kept: nothing drawn to compare
-	ENDC
-	move.l	zck_row,a2
-	lea	zck_new,a3
-	lea	zck_before,a1
-	move.w	#SCRROW/4-1,d0
-zcko_copy:
-	move.l	(a2),(a3)+
-	move.l	(a1)+,(a2)+
-	dbf	d0,zcko_copy
-	move.l	zm_ziel,a1
-	move.w	zm_bit,d2
-	lea	zm_spalten,a3
-	moveq	#0,d3
-	moveq	#0,d4
-	moveq	#0,d5
-	moveq	#0,d6
-	moveq	#0,d7
-	st	zck_old
-	tst.b	zm_silh
-	bne	zs_punkt
-	bra	zst_punkt
-
-	ENDC
-
-; Zoom_rows_prepare -- once per call, after the column table zm_spalten: decides
-; zr_on, builds zr_cols and the source range.  a5 = bytes per source plane.
-; Keeps all registers.
-Zoom_rows_prepare:
-	movem.l	d0-d7/a0-a3,-(sp)
-	sf	zr_on
-	sf	zr_cached
-	tst.b	zr_ready
-	bne.b	zrp_table_ok
-	bsr	zr_build_table
-zrp_table_ok:
-	; the range of source points the columns take
-	lea	zm_spalten,a0
-	move.w	#$7FFF,d6		; lowest point
-	moveq	#-1,d7			; highest point
-zrp_range:
-	move.w	(a0)+,d0
-	bmi.b	zrp_range_end
-	move.w	(a0)+,d1
-	lsl.w	#3,d0
-	addq.w	#7,d0
-	sub.w	d1,d0			; point = byte*8 + 7 - bit
-	cmp.w	d6,d0
-	bge.b	zrp_r1
-	move.w	d0,d6
-zrp_r1:	cmp.w	d7,d0
-	ble.b	zrp_range
-	move.w	d0,d7
-	bra.b	zrp_range
-zrp_range_end:
-	tst.w	d7
-	bmi	zrp_out			; no column
-	lsr.w	#3,d6			; first byte
-	lsr.w	#3,d7
-	sub.w	d6,d7			; bytes - 1
-	cmp.w	#ZR_MAXBYTES-1,d7
-	bhi	zrp_out			; wider than zr_buf
-	move.w	d7,d0
-	addq.w	#1,d0
-	lsl.w	#3,d0			; points converted per row
-	move.w	zm_breite,d1
-	lsl.w	#2,d1
-	cmp.w	d1,d0
-	bhi	zrp_out			; strongly shrunk: zst_punkt is cheaper
-	move.w	d6,zr_first
-	move.w	d7,zr_count
-	move.w	a5,zr_stride
-	; the whole shape in full width into the cache (ST_LIB.S)
-	move.l	zm_quelle,d0
-	btst	#0,d0
-	bne.b	zrp_own			; odd: the cache wants it even
-	move.w	zm_qhoehe,d4
-	beq.b	zrp_own
-	move.w	d4,d0
-	mulu.w	zm_zeilenlaenge,d0	; source bytes
-	cmp.l	#$7FFE,d0
-	bhi.b	zrp_own
-	move.w	a5,d1
-	lsl.w	#4,d1
-	addq.w	#2,d1			; a row: a word a point, ZR_END
-	move.w	d1,zr_rowbytes
-	mulu.w	d4,d1			; result bytes
-	cmp.l	#$7FFE,d1
-	bhi.b	zrp_own
-	clr.w	zr_first		; the converter takes the full width
-	move.w	a5,d2
-	subq.w	#1,d2
-	move.w	d2,zr_count
-	swap	d2
-	move.w	d4,d2			; key: bytes a plane - 1, rows
-	move.l	zm_quelle,a0
-	move.w	#CC_TAG_ZOOM,d3
-	lea	Zoom_rows_fill,a1
-	jsr	St_cache_take
-	tst.l	d0
-	bne.b	zrp_refused
-	move.l	a3,zr_res
-	st	zr_cached
-	moveq	#0,d6			; first point converted: 0
-	move.w	a5,d7
-	subq.w	#1,d7			; bytes a plane - 1
-	bra.b	zrp_own
-zrp_refused:				; not cached: the range as above
-	move.w	d6,zr_first		; (d6/d7 untouched)
-	move.w	d7,zr_count
-zrp_own:
-	; per target column the offset of its point in the converted row
-	lsl.w	#3,d6			; first point converted
-	lea	zm_spalten,a0
-	lea	zr_cols,a1
-zrp_cols:
-	move.w	(a0)+,d0
-	bmi.b	zrp_cols_end
-	move.w	(a0)+,d1
-	lsl.w	#3,d0
-	addq.w	#7,d0
-	sub.w	d1,d0
-	sub.w	d6,d0
-	add.w	d0,d0			; a word a point
-	move.w	d0,(a1)+
-	bra.b	zrp_cols
-zrp_cols_end:
-	addq.w	#1,d7
-	lsl.w	#4,d7			; behind the last point: ZR_END
-	move.w	d7,(a1)
-	moveq	#-1,d0
-	move.l	d0,zr_src
-	move.l	d0,zr_set
-	st	zr_on
-zrp_out:
-	movem.l	(sp)+,d0-d7/a0-a3
-	rts
-
-; zr_build_table -- once: zr_table[b] = 8 words, the leftmost point first,
-; 32 where its bit in b is set.  Takes d0-d2/a0.
-zr_build_table:
-	lea	zr_table,a0
-	moveq	#0,d0
-zrb_byte:
-	moveq	#7,d1
-zrb_bit:
-	moveq	#0,d2
-	btst	d1,d0
-	beq.b	zrb_clear
-	moveq	#32,d2
-zrb_clear:
-	move.w	d2,(a0)+
-	dbf	d1,zrb_bit
-	addq.w	#1,d0
-	cmp.w	#256,d0
-	bne.b	zrb_byte
-	st	zr_ready
-	rts
-
-; Zoom_rows_slots -- zr_slots for the set a6: colour 0 transparent, colour n
-; the template of register ST_TAB[n], the row end at ZR_END.  The silhouette:
-; every colour 1..31 the register of zm_farbe (0 stays 0), as zs_schreiben
-; draws it.  Keeps all registers.
-Zoom_rows_slots:
-	move.l	a6,zr_set
-	move.w	ST_GEN(a6),zr_gen
-	movem.l	d0-d3/a0-a3,-(sp)
-	lea	zr_slots,a2
-	lea	zr_tc(pc),a0
-	moveq	#(zr_tec-zr_tc)/2-1,d1
-	bsr.b	zrs_copy
-	lea	zr_tmpls(pc),a3
-	moveq	#-1,d3			; d3 < 0: each colour its own register
-	tst.b	zm_silh
-	beq.b	zrs_own
-	moveq	#0,d3			; the silhouette's one register
-	move.w	zm_farbe,d0
-	beq.b	zrs_own			; 0 stays 0
-	moveq	#15,d3
-	and.b	ST_TAB(a6,d0.w),d3
-zrs_own:
-	moveq	#1,d2
-zrs_colour:
-	move.w	d3,d0
-	bpl.b	zrs_reg
-	moveq	#15,d0
-	and.b	ST_TAB(a6,d2.w),d0	; the four planes, as zst_punkt takes them
-zrs_reg:
-	lsl.w	#3,d0
-	move.l	0(a3,d0.w),a0
-	move.w	4(a3,d0.w),d1
-	bsr.b	zrs_copy
-	addq.w	#1,d2
-	cmp.w	#32,d2
-	bne.b	zrs_colour
-	lea	zr_tend(pc),a0		; a2 is at ZR_END now
-	moveq	#(zr_tend_e-zr_tend)/2-1,d1
-	bsr.b	zrs_copy
-	movem.l	(sp)+,d0-d3/a0-a3
-	rts
-
-; zrs_copy -- the template a0, d1+1 words, into the slot a2; a2 to the
-; next slot.  Takes d1/a0/a1.
-zrs_copy:
-	move.l	a2,a1
-zrsc_word:
-	move.w	(a0)+,(a1)+
-	dbf	d1,zrsc_word
-	lea	ZR_SLOT(a2),a2
-	rts
-
-; Zoom_rows_convert -- the source row a0 into zr_buf, from source byte zr_first
-; on, zr_count+1 bytes per plane; ZR_END behind.  Keeps all registers.
-Zoom_rows_convert:
-	movem.l	d0-d7/a0-a6,-(sp)
-	move.l	a0,zr_src
-	lea	zr_buf,a1
-	bsr	zr_convert
-	movem.l	(sp)+,d0-d7/a0-a6
-	rts
-
-; zr_convert -- the source row a0 into a1 (as above).  Takes d0-d3/d7,
-; a0-a6; keeps d4-d6.
-zr_convert:
-ZR_PLANE	macro			; one plane more: double, add its points
-	moveq	#0,d0
-	move.b	(\1)+,d0
-	lsl.w	#4,d0
-	add.l	d1,d1
-	add.l	d2,d2
-	add.l	d3,d3
-	add.l	d4,d4
-	add.l	0(a6,d0.w),d1
-	add.l	4(a6,d0.w),d2
-	add.l	8(a6,d0.w),d3
-	add.l	12(a6,d0.w),d4
-	endm
-	move.l	d4,-(sp)
-	adda.w	zr_first,a0
-	move.w	zr_stride,d7
-	lea	0(a0,d7.w),a2
-	lea	0(a2,d7.w),a3
-	lea	0(a3,d7.w),a4
-	lea	0(a4,d7.w),a5
-	lea	zr_table,a6
-	move.w	zr_count,d7
-zrv_byte:
-	moveq	#0,d0			; plane 4, weight 16
-	move.b	(a5)+,d0
-	lsl.w	#4,d0
-	move.l	0(a6,d0.w),d1
-	move.l	4(a6,d0.w),d2
-	move.l	8(a6,d0.w),d3
-	move.l	12(a6,d0.w),d4
-	ZR_PLANE	a4
-	ZR_PLANE	a3
-	ZR_PLANE	a2
-	ZR_PLANE	a0
-	movem.l	d1-d4,(a1)
-	lea	16(a1),a1
-	dbf	d7,zrv_byte
-	move.w	#ZR_END,(a1)
-	move.l	(sp)+,d4
-	rts
-
-; Zoom_rows_fill -- St_cache_take's converter: all zm_qhoehe rows of the
-; shape at zm_quelle into a3, zr_rowbytes a row, in the range zr_first,
-; zr_count (Zoom_rows_prepare sets the full width).  Keeps all registers.
-Zoom_rows_fill:
-	movem.l	d0-d7/a0-a6,-(sp)
-	move.l	zm_quelle,d5
-	move.l	a3,d4
-	move.w	zm_qhoehe,d6
-	subq.w	#1,d6
-zrf_row:
-	move.l	d5,a0
-	move.l	d4,a1
-	bsr	zr_convert
-	moveq	#0,d0
-	move.w	zm_zeilenlaenge,d0
-	add.l	d0,d5
-	move.w	zr_rowbytes,d0
-	add.l	d0,d4
-	dbf	d6,zrf_row
-	movem.l	(sp)+,d0-d7/a0-a6
-	rts
-
-	IFD	COMBAT_ZOOM_CHECK
-; Zoom_check_save -- the screen row of this target row into zck_before.  Keeps all.
-Zoom_check_save:
-	movem.l	d0/a0-a1,-(sp)
-	move.l	Work_screen,a0
-	move.w	zm_zeilennr,d0
-	mulu.w	#SCRROW,d0
-	add.l	d0,a0
-	move.l	a0,zck_row
-	lea	zck_before,a1
-	move.w	#SCRROW/4-1,d0
-zcks_copy:
-	move.l	(a0)+,(a1)+
-	dbf	d0,zcks_copy
-	movem.l	(sp)+,d0/a0-a1
-	rts
-
-; Zoom_check_compare -- zst_punkt's row against zck_new.  Keeps all registers.
-Zoom_check_compare:
-	movem.l	d0/a2-a3,-(sp)
-	sf	zck_old
-	addq.l	#1,zck_rows
-	move.l	zck_row,a2
-	lea	zck_new,a3
-	move.w	#SCRROW/4-1,d0
-zckc_loop:
-	cmpm.l	(a2)+,(a3)+
-	dbne	d0,zckc_loop
-	beq.b	zckc_same
-	addq.l	#1,zck_diff
-zckc_same:
-	movem.l	(sp)+,d0/a2-a3
-	rts
+	INCLUDE	"src/HULL/COMBAT_ST.S"	; the ST's zoom rows and shape cache pieces (ST's file)
 	ENDC
 
 	IFD	ZK_ON
 ; ***************************************************************************
-; ST: zoomed shapes kept whole (Falcon Tempo, 2026-11-17, ST's wish (2) of
-; the same day; since 2026-12-06 the whole shape, ST's wishes (3) and (4)).
+; Zoomed shapes kept whole (Falcon Tempo: the ST's on 2026-11-17, ST's wish
+; (2) of the same day, since 2026-12-06 the whole shape, ST's wishes (3) and
+; (4); the Falcon's and the TT's since 2026-12-10, user, after the Hatari
+; profile of the imps' spells: the zoom 37 % of the work).
 ; In combat Thalion redraws the monsters again and again: every step of the
 ; idle animation, and every frame of a spell's effect, where the CA it
 ; pushes moves with the effect.  Most of those calls draw a picture they
@@ -1210,10 +550,13 @@ zckc_same:
 ; kept: mirrored in X and cut on the right, where Thalion computes the first
 ; source column otherwise (file head, "Spalten").
 ;
-; The picture: per group of 16 screen points its mask and its four plane
-; words, as the drawing loops hand them over (zr_write, zst_schreiben,
-; zs_schreiben call zk_cap while zk_capturing is set and then write
-; nothing).  The groups fall on the screen's groups (the bit phase is part
+; The picture: per group of 16 screen points its mask and its plane words,
+; as the drawing loops hand them over (zr_write, zst_schreiben,
+; zm_schreiben, zs_schreiben call zk_cap while zk_capturing is set and then
+; write nothing).  ST: the four planes of its registers (ZK_GROUP 10 bytes).
+; Falcon and TT: Thalion's five planes (12 bytes); planes 5..7 come from
+; the colour bank of each row at the replay, so one picture serves every
+; bank.  The groups fall on the screen's groups (the bit phase is part
 ; of the key), so the window is whole groups but the two at its edges,
 ; which zk_replay masks.  A mask of 0 writes nothing, $FFFF writes the
 ; planes, any other mask merges them, as the loops do.  The silhouette
@@ -1224,9 +567,11 @@ zckc_same:
 ; **The key** (in front of the picture): everything the picture depends on
 ; besides the source's bytes: source and target sizes, the mirror flags,
 ; whether it is the silhouette (not its colour), the cuts against the
-; screen, rows, columns, the bit of the rightmost column, groups a row; per
-; row its set and the set's ST_GEN (ST_TAB decides the registers).  The source is compared by
-; St_cache_take in full on every call (finding 271), under the tag ZK_TAG.
+; screen, rows, columns, the bit of the rightmost column, groups a row; on
+; the ST per row its set and the set's ST_GEN (ST_TAB decides the
+; registers).  The source is compared in full on every call (finding 271):
+; on the ST by St_cache_take under the tag ZK_TAG, on Falcon and TT by
+; Zk_take, the pool of this file (ST_LIB.S's pool is the ST's only).
 ;
 ; **When:** only from a shape's second appearance on (zk_seen, a ring of the
 ; last ZK_SEEN signatures): a monster stepping forward has a new size every
@@ -1240,16 +585,38 @@ zckc_same:
 ; window from the cache is drawn, set aside, the screen put back, and the
 ; call drawn as always; at its end the screen rows are compared (zkc_hits,
 ; zkc_diff, read in the debugger).
-; Counters in every build: zk_firsts, zk_stores, zk_hits.
+; Counters in every build: zk_firsts, zk_stores, zk_hits; Falcon and TT
+; also zkp_out (rooms pushed out of the pool) and zkp_rounds.
 ; ***************************************************************************
 
-ZK_TAG		= CC_TAG_ZOOM+1		; St_cache_take's tag of the shapes (>= $100)
 ZK_MAX		= 16000			; bytes of a cached picture with its key at most
 ZK_SEEN		= 64			; signatures remembered
 ZK_HEAD		= 24			; key words before the rows' sets (Zoom_shape_try)
+	IFD	ZIEL_ST
+ZK_TAG		= CC_TAG_ZOOM+1		; St_cache_take's tag of the shapes (>= $100)
+ZK_GROUP	= 2+2*PLANES		; bytes of a group: mask, four planes
+ZK_ROWKEY	= 6			; key bytes a row: its set, the set's ST_GEN
+ZK_MEMO		= 6			; behind the valid word: st_zs_ver and zk_y when
+					; the rows' sets were last found equal (not key)
+ZK_LINES	= ST_ZEILEN		; screen rows
+	ELSE
+ZK_GROUP	= 2+2*Screen_depth	; bytes of a group: mask, Thalion's five planes
+ZK_ROWKEY	= 0			; the bank comes at the replay
+ZK_MEMO		= 0
+ZK_LINES	= SCRH
+ZKP_BYTES	= 256*1024		; Zk_take's pool
+ZKP_N		= 128			; ... rooms in its directory
+ZKD_SRC		= 0			; .l a room's source, 0: a free entry
+ZKD_KEY		= 4			; .l its key (d2)
+ZKD_SB		= 8			; .w source bytes
+ZKD_RB		= 10			; .w result bytes
+ZKD_ROOM	= 12			; .l the room: the copy of the source, the result
+ZKD_END		= 16			; .l behind it
+ZKD_SIZE	= 20
+	ENDC
 
 	SECTION	Fast_BSS,bss
-zk_buf:		ds.b	ZK_MAX		; valid word, key, groups: built for the cache
+zk_buf:		ds.b	ZK_MAX		; valid word, memo, key, groups: built for the cache
 zk_seen:	ds.l	3*ZK_SEEN	; source, d2, result bytes
 zk_capp:	ds.l	1		; capture: the next group
 zk_capend:	ds.l	1		; ... behind the last one
@@ -1272,8 +639,26 @@ zk_cutr:	ds.w	1		; target columns cut on the right
 zk_call:	ds.w	6		; the call's zm_x, zm_y, zm_hoehe, zm_breite,
 					; zm_oben, zm_rechts while the whole is drawn
 zk_rowno:	ds.w	1		; zkr_silh: the screen row
-zk_pl:		ds.b	PLANES		; zkr_silh: per plane $FF where the register has it
+	IFD	ZIEL_ST
+zk_pl:		ds.w	PLANES		; zkr_silh: per plane $FFFF where the register has it
+zk_rstride:	ds.w	1		; ... picture bytes a row
+	ELSE
+zk_pl:		ds.b	PLANES		; (Falcon and TT: not used)
+	ENDC
 zk_capturing:	ds.b	1		; <> 0: the loops keep groups, write nothing
+	IFND	ZIEL_ST
+	even
+zkp_res:	ds.l	1		; Zk_take: the result
+zkp_next:	ds.l	1		; ... the next room's place in the pool
+zkp_out:	ds.l	1		; ... rooms pushed out
+zkp_rounds:	ds.l	1		; ... rounds of the pool
+zkp_hand:	ds.w	1		; ... directory full: the entry to take next
+zk_limit:	ds.w	1		; zk_replay: from this row ask for the bank again
+zk_bm:		ds.w	PLANES-Screen_depth ; ... planes 5..7: $FFFF where the bank has the bit
+zk_sw:		ds.w	PLANES		; ... silhouette: $FFFF where its colour has the bit
+zkp_dir:	ds.b	ZKD_SIZE*ZKP_N	; Zk_take's directory
+zkp_pool:	ds.b	ZKP_BYTES	; ... and its rooms
+	ENDC
 	IFD	COMBAT_SHAPES_CHECK
 zkc_pending:	ds.b	1		; <> 0: Zoom_aus compares
 	even
@@ -1336,9 +721,9 @@ zkt_p2:	move.w	d0,zk_x
 	moveq	#0,d0
 zkt_p3:	move.w	d0,zk_y
 	move.w	d1,zk_cutt
-	cmp.w	#ST_ZEILEN-1,d2
+	cmp.w	#ZK_LINES-1,d2
 	ble.b	zkt_p4
-	move.w	#ST_ZEILEN-1,d2
+	move.w	#ZK_LINES-1,d2
 zkt_p4:	sub.w	d0,d2
 	addq.w	#1,d2
 	move.w	d2,zk_rows
@@ -1370,17 +755,17 @@ zkt_p4:	sub.w	d0,d2
 	bne.b	zkt_w1
 	addq.w	#1,d1
 zkt_w1:	move.w	d1,zk_wpr
-	; ---- sizes: key ZK_HEAD + 6 a row, groups 10 bytes ----
+	; ---- sizes: key ZK_HEAD + ZK_ROWKEY a row, groups ZK_GROUP bytes ----
 	moveq	#0,d3
 	move.w	zk_rows,d3
 	mulu.w	d3,d1
-	mulu.w	#10,d1			; picture bytes
+	mulu.w	#ZK_GROUP,d1		; picture bytes
 	move.l	d3,d0
-	mulu.w	#6,d0
+	mulu.w	#ZK_ROWKEY,d0
 	add.l	#ZK_HEAD,d0		; key bytes
 	move.w	d0,zk_klen
 	add.l	d0,d1
-	addq.l	#2,d1			; the valid word
+	addq.l	#2+ZK_MEMO,d1		; the valid word, the memo
 	cmp.l	#ZK_MAX,d1
 	bhi	zkt_no
 	move.w	d1,zk_size
@@ -1392,7 +777,7 @@ zkt_w1:	move.w	d1,zk_wpr
 	cmp.l	#$7FFE,d0
 	bhi	zkt_no
 	move.w	d0,zk_srcbytes
-	; ---- St_cache_take's key: sizes, phase, height on the screen ----
+	; ---- the cache's key: sizes, phase, height on the screen ----
 	move.w	zm_zhoehe,d2
 	swap	d2
 	move.w	zm_zbreite,d2
@@ -1437,8 +822,8 @@ zkt_snext:
 zkt_s1:	move.w	d3,zk_seen_next
 	bra	zkt_no
 zkt_seen:
-	; ---- the key into zk_buf+2 ----
-	lea	zk_buf+2,a2
+	; ---- the key into zk_buf, behind the valid word and the memo ----
+	lea	zk_buf+2+ZK_MEMO,a2
 	move.w	zm_qbreite,(a2)+
 	move.w	zm_qhoehe,(a2)+
 	move.w	zm_zbreite,(a2)+
@@ -1463,16 +848,8 @@ zkt_k2:	move.w	d0,(a2)+
 	IFNE	ZK_HEAD-12*2
 	fail	"ZK_HEAD is the twelve words above"
 	ENDC
-	move.w	zk_y,d0			; each row's set
-	move.w	zk_rows,d3
-	subq.w	#1,d3
-zkt_set:
-	jsr	St_zeilensatz_schnell
-	move.l	a0,(a2)+
-	move.w	ST_GEN(a0),(a2)+
-	addq.w	#1,d0
-	dbf	d3,zkt_set
-	; ---- in the cache? ----
+	IFD	ZIEL_ST
+	; ---- in the cache?  St_cache_take compares the source ----
 	move.l	zm_quelle,a0
 	move.w	zk_srcbytes,d0
 	move.w	zk_size,d1
@@ -1480,6 +857,52 @@ zkt_set:
 	move.w	#ZK_TAG,d3
 	lea	zk_invalid(pc),a1
 	jsr	St_cache_take
+	bne	zkt_no			; not cacheable
+	cmp.w	#1,(a3)+
+	bne.b	zkt_new			; new room, or a rebuilt one
+	lea	zk_buf+2+ZK_MEMO,a2	; a3: the room's memo
+	lea	ZK_MEMO(a3),a4
+	moveq	#ZK_HEAD/2-1,d0
+zkt_hcmp:
+	cmpm.w	(a2)+,(a4)+
+	dbne	d0,zkt_hcmp
+	bne.b	zkt_new			; another shape under the same signature
+	move.l	st_zs_ver,d0		; the sets unchanged since the rows were
+	cmp.l	(a3),d0			; found equal at this first line: they are
+	bne.b	zkt_rows		; equal now (ST_LIB.S, st_zs_ver)
+	move.w	zk_y,d0
+	cmp.w	4(a3),d0
+	beq.b	zkt_hit
+zkt_rows:
+	bsr	zk_rowkeys
+	lea	zk_buf+2+ZK_MEMO+ZK_HEAD,a2
+	lea	ZK_MEMO+ZK_HEAD(a3),a4
+	move.w	zk_klen,d0
+	sub.w	#ZK_HEAD,d0
+	lsr.w	#1,d0
+	subq.w	#1,d0
+zkt_cmp:
+	cmpm.w	(a2)+,(a4)+
+	dbne	d0,zkt_cmp
+	bne	zkt_capture		; the sets have changed
+	move.l	zk_buf+2,(a3)		; the memo: equal under this st_zs_ver
+	move.w	zk_buf+6,4(a3)
+zkt_hit:
+	lea	ZK_MEMO(a3),a3
+	adda.w	zk_klen,a3		; the picture
+	addq.l	#1,zk_hits
+	bra.b	zkt_draw
+zkt_new:
+	bsr	zk_rowkeys
+	bra	zkt_capture
+	ELSE
+	; ---- in the cache? ----
+	move.l	zm_quelle,a0
+	move.w	zk_srcbytes,d0
+	move.w	zk_size,d1
+	move.l	zk_d2,d2
+	bsr	Zk_take			; Z: found or made
+	move.l	zkp_res,a3		; (movea: the flags stay)
 	bne	zkt_no			; not cacheable
 	cmp.w	#1,(a3)+
 	bne.b	zkt_capture		; new room, or a rebuilt one
@@ -1492,6 +915,7 @@ zkt_cmp:
 	dbne	d0,zkt_cmp
 	bne.b	zkt_capture		; another key under the same signature
 	addq.l	#1,zk_hits		; a hit: a3 is the picture
+	ENDC
 zkt_draw:
 	IFD	COMBAT_SHAPES_CHECK
 	bsr	zkc_save
@@ -1521,7 +945,7 @@ zkt_capture:
 	move.w	zk_cutt,zm_oben
 	move.w	zk_cutr,zm_rechts
 	jsr	Zoom_tabellen		; Thalion's steps for the screen's cut
-	lea	zk_buf+2,a2
+	lea	zk_buf+2+ZK_MEMO,a2
 	adda.w	zk_klen,a2
 	move.l	a2,zk_capp
 	lea	zk_buf,a2
@@ -1545,13 +969,25 @@ zkt_no:
 	clr.w	-(sp)			; Z clear: draw as always
 	rtr
 
-; zk_invalid -- St_cache_take's converter: a room not yet filled.
-zk_invalid:
-	clr.w	(a3)
+	IFND	ZIEL_ST
+; zm_capture -- zm_schreiben while capturing: the group of d3..d7 kept,
+; nothing on the screen.  Then d3..d7 = 0.  Takes d0.
+zm_capture:
+	move.w	d3,d0
+	or.w	d4,d0
+	or.w	d5,d0
+	or.w	d6,d0
+	or.w	d7,d0			; the mask
+	bsr.b	zk_cap
+	moveq	#0,d3
+	moveq	#0,d4
+	moveq	#0,d5
+	moveq	#0,d6
+	moveq	#0,d7
 	rts
 
-; zk_cap -- keep one group: d0 its mask, d3..d6 its planes.  All registers
-; stay but the flags.
+; zk_cap -- keep one group: d0 its mask, d3..d7 Thalion's five planes.  All
+; registers stay but the flags.
 zk_cap:
 	move.l	a0,-(sp)
 	move.l	zk_capp,a0
@@ -1562,6 +998,7 @@ zk_cap:
 	move.w	d4,(a0)+
 	move.w	d5,(a0)+
 	move.w	d6,(a0)+
+	move.w	d7,(a0)+
 	move.l	a0,zk_capp
 	move.l	(sp)+,a0
 	rts
@@ -1572,33 +1009,16 @@ zkc_over:				; more groups than reckoned: never stored
 	move.l	(sp)+,a0
 	rts
 
-; zs_capture -- zs_schreiben while capturing: the group of the mask d3 in
-; the colour zm_sfarbe kept, nothing on the screen.  Then d3 = 0.  Takes
-; d0-d2.
+; zs_capture -- zs_schreiben while capturing: the mask d3 kept (the replay
+; takes the colour per row, zkr_silh), nothing on the screen.  Then d3 = 0.
+; Takes d0.
 zs_capture:
-	movem.l	d4-d6,-(sp)
-	move.w	d3,d0			; the mask
-	move.w	zm_sfarbe,d1
-	moveq	#0,d3
-	moveq	#0,d4
-	moveq	#0,d5
-	moveq	#0,d6
-	lsr.w	#1,d1
-	bcc.b	zsc_1
-	move.w	d0,d3
-zsc_1:	lsr.w	#1,d1
-	bcc.b	zsc_2
-	move.w	d0,d4
-zsc_2:	lsr.w	#1,d1
-	bcc.b	zsc_3
-	move.w	d0,d5
-zsc_3:	lsr.w	#1,d1
-	bcc.b	zsc_4
-	move.w	d0,d6
-zsc_4:	bsr	zk_cap
-	movem.l	(sp)+,d4-d6
+	move.w	d3,d0
+	bsr.b	zk_cap
 	moveq	#0,d3
 	rts
+
+	ENDC
 
 ; Zoom_shape_store -- after a capture: zk_buf into the cache.
 ;   OUT: Z set: a3 = the stored picture's groups.  Z clear: not stored.
@@ -1612,9 +1032,14 @@ Zoom_shape_store:
 	move.w	zk_srcbytes,d0
 	move.w	zk_size,d1
 	move.l	zk_d2,d2
+	IFD	ZIEL_ST
 	move.w	#ZK_TAG,d3
 	lea	zk_invalid(pc),a1
 	jsr	St_cache_take
+	ELSE
+	bsr	Zk_take			; Z: found or made
+	move.l	zkp_res,a3		; (movea: the flags stay)
+	ENDC
 	bne.b	zks_no
 	move.l	a3,a4			; found or made: the picture into its room
 	lea	zk_buf,a2
@@ -1625,7 +1050,7 @@ zks_copy:
 	move.w	(a2)+,(a3)+
 	dbf	d0,zks_copy
 	addq.l	#1,zk_stores
-	lea	2(a4),a3
+	lea	2+ZK_MEMO(a4),a3
 	adda.w	zk_klen,a3
 	moveq	#0,d0			; Z set
 	rts
@@ -1633,13 +1058,157 @@ zks_no:
 	moveq	#-1,d0			; Z clear
 	rts
 
+	IFND	ZIEL_ST
+; Zk_take -- the pool of the Falcon's and the TT's shapes: St_cache_take's
+;   contract (ST_LIB.S) for this one caller, without tag and converter.
+;   IN : a0 = source (even), d0.w = its bytes (even, >= 2), d1.w = result
+;        bytes (even, >= 2), d2.l = the key (all that decides the result
+;        besides the source).
+;   OUT: Z: zkp_res = the result, d1 bytes; a new room has 0 in its first
+;        word.  Z clear: not cached (larger than the pool).  All registers
+;        stay (St_cache_take gives d0 and a3; here the flags only, so the
+;        caller's movea from zkp_res keeps them).
+;   A room holds the copy of the source, then the result; the source is
+;   compared in full on every call (finding 271).  The rooms follow each
+;   other round the pool (ZKP_BYTES); a new one pushes out every room it
+;   overlaps, and with the directory full the entry at zkp_hand.
+Zk_take:
+	movem.l	d0-d7/a0-a6,-(sp)
+	moveq	#0,d4
+	move.w	d0,d4			; source bytes
+	moveq	#0,d3
+	move.w	d1,d3
+	add.l	d4,d3
+	addq.l	#3,d3
+	and.w	#-4,d3			; the room's bytes, whole longs
+	cmp.l	#ZKP_BYTES,d3
+	bhi	zkp_no
+	; ---- find it by its key ----
+	lea	zkp_dir,a4
+	moveq	#ZKP_N-1,d6
+zkp_find:
+	cmpa.l	ZKD_SRC(a4),a0
+	beq.b	zkp_key
+zkp_fnext:
+	lea	ZKD_SIZE(a4),a4
+	dbf	d6,zkp_find
+	bra.b	zkp_alloc
+zkp_key:
+	cmp.l	ZKD_KEY(a4),d2
+	bne.b	zkp_fnext
+	cmp.w	ZKD_SB(a4),d0
+	bne.b	zkp_fnext
+	cmp.w	ZKD_RB(a4),d1
+	bne.b	zkp_fnext
+	; ---- the same source, in full ----
+	; (a hit pays this on every call: four longs a turn of the loop)
+	move.l	a0,a5
+	move.l	ZKD_ROOM(a4),a3
+	move.w	d0,d6
+	lsr.w	#4,d6
+	subq.w	#1,d6
+	bmi.b	zkp_cmpr
+zkp_cmpl:
+	cmpm.l	(a5)+,(a3)+
+	bne	zkp_fill		; same key, other content: the room anew
+	cmpm.l	(a5)+,(a3)+
+	bne	zkp_fill
+	cmpm.l	(a5)+,(a3)+
+	bne	zkp_fill
+	cmpm.l	(a5)+,(a3)+
+	bne	zkp_fill
+	dbf	d6,zkp_cmpl
+zkp_cmpr:
+	moveq	#15,d6			; the rest: words
+	and.w	d0,d6
+	lsr.w	#1,d6
+	subq.w	#1,d6
+	bmi.b	zkp_hit
+zkp_cmpw:
+	cmpm.w	(a5)+,(a3)+
+	dbne	d6,zkp_cmpw
+	bne	zkp_fill
+zkp_hit:
+	move.l	ZKD_ROOM(a4),a3
+	adda.l	d4,a3
+	bra	zkp_yes
+	; ---- a new room behind the last one ----
+zkp_alloc:
+	move.l	zkp_next,d6
+	move.l	d6,d7
+	add.l	d3,d7
+	cmp.l	#ZKP_BYTES,d7
+	bls.b	zkp_fits
+	moveq	#0,d6			; a round: from the start again
+	move.l	d3,d7
+	addq.l	#1,zkp_rounds
+zkp_fits:
+	move.l	d7,zkp_next
+	lea	zkp_pool,a5
+	add.l	a5,d6			; the room d6..d7
+	add.l	a5,d7
+	sub.l	a4,a4			; a free entry: none yet
+	lea	zkp_dir,a1
+	moveq	#ZKP_N-1,d3
+zkp_ol:	tst.l	ZKD_SRC(a1)
+	beq.b	zkp_free
+	cmp.l	ZKD_END(a1),d6
+	bcc.b	zkp_onext		; it ends before the room
+	cmp.l	ZKD_ROOM(a1),d7
+	bls.b	zkp_onext		; it starts behind it
+	clr.l	ZKD_SRC(a1)		; overlapped: pushed out
+	addq.l	#1,zkp_out
+zkp_free:
+	move.l	a1,a4
+zkp_onext:
+	lea	ZKD_SIZE(a1),a1
+	dbf	d3,zkp_ol
+	move.l	a4,d3
+	bne.b	zkp_entry
+	lea	zkp_dir,a4		; none free: the hand's entry
+	move.w	zkp_hand,d3
+	adda.w	d3,a4
+	add.w	#ZKD_SIZE,d3
+	cmp.w	#ZKD_SIZE*ZKP_N,d3
+	bcs.b	zkp_h1
+	moveq	#0,d3
+zkp_h1:	move.w	d3,zkp_hand
+	addq.l	#1,zkp_out
+zkp_entry:
+	move.l	a0,ZKD_SRC(a4)
+	move.l	d2,ZKD_KEY(a4)
+	move.w	d0,ZKD_SB(a4)
+	move.w	d1,ZKD_RB(a4)
+	move.l	d6,ZKD_ROOM(a4)
+	move.l	d7,ZKD_END(a4)
+zkp_fill:				; the source into the room, no result yet
+	move.l	a0,a5
+	move.l	ZKD_ROOM(a4),a3
+	move.w	d0,d6
+	lsr.w	#1,d6
+	subq.w	#1,d6
+zkp_copy:
+	move.w	(a5)+,(a3)+
+	dbf	d6,zkp_copy
+	clr.w	(a3)			; a3: the result
+zkp_yes:
+	move.l	a3,zkp_res
+	moveq	#0,d0			; Z (movem leaves the flags)
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+zkp_no:
+	moveq	#-1,d0			; Z clear
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+	ENDC
+
 ; zk_replay -- the call's window (zm_x, zm_y, zm_breite, zm_hoehe) out of
 ;   the picture whose groups are at a3, onto Work_screen.  The edge groups
 ;   are masked to the window.  The silhouette takes only the masks, its
 ;   colour from each row's set (zkr_silh).  Takes d0-d7/a0-a6.
 zk_replay:
 	move.w	zk_wpr,d7
-	mulu.w	#10,d7			; picture bytes a row
+	mulu.w	#ZK_GROUP,d7		; picture bytes a row
 	move.w	zm_y,d0			; the window's first row in the picture
 	sub.w	zk_y,d0
 	mulu.w	d7,d0
@@ -1653,7 +1222,7 @@ zk_replay:
 	move.w	zk_xr,d0
 	lsr.w	#4,d0
 	sub.w	d4,d0			; the picture's groups right of it
-	mulu.w	#10,d0
+	mulu.w	#ZK_GROUP,d0
 	adda.w	d0,a3
 	move.l	a3,a2			; a2: the picture's row
 	move.l	Work_screen,a1
@@ -1680,109 +1249,160 @@ zk_replay:
 	subq.w	#1,d6
 	tst.b	zm_silh
 	bne	zkr_silh
+	IFD	ZIEL_ST
+	bra	zkr_st			; the ST's rows: COMBAT_ST.S
+	ELSE
+; Falcon and TT: per row the colour bank as zm_zeile takes it (asked again
+; from zk_limit on, Farbbank_spanne), as plane words in zk_bm (planes 5..7)
+; and zk_sw (the silhouette's colour, 0 stays 0; zk_bank).  Registers as
+; above; d7 is a plane's word here, a0 the picture's bytes a row.
 zkr_row:
-	move.l	a1,a3
-	move.l	a2,a4
-	move.w	a5,d5
-	move.w	d3,d4			; the right edge
-zkr_group:
-	tst.w	d5
-	bne.b	zkr_mask
-	and.w	d2,d4			; the left edge
-zkr_mask:
-	move.w	(a4)+,d0
-	and.w	d4,d0
-	beq.b	zkr_empty
-	cmp.w	#-1,d0
-	beq.b	zkr_opaque
-	move.w	d0,d1
-	not.w	d1			; d1 = what stays
-	REPT	PLANES
-	move.w	(a4)+,d0
-	and.w	d4,d0
-	and.w	d1,(a3)
-	or.w	d0,(a3)+
-	ENDR
-	lea	-TROW-2*PLANES(a3),a3
-	bra.b	zkr_next
-zkr_opaque:
-	move.l	(a4)+,(a3)
-	move.l	(a4)+,4(a3)
-	lea	-TROW(a3),a3
-	bra.b	zkr_next
-zkr_empty:
-	addq.l	#2*PLANES,a4
-	lea	-TROW(a3),a3
-zkr_next:
-	moveq	#-1,d4
-	dbf	d5,zkr_group
-	lea	SCRROW(a1),a1
-	adda.w	d7,a2
-	dbf	d6,zkr_row
-	rts
-
-; zkr_silh -- zk_replay's rows for the silhouette: per row the register of
-; zm_farbe in the row's set (as zm_zeile takes it for zs_schreiben), as four
-; plane flags in zk_pl; per group only the mask, the planes it sets from them.
-; Registers as zkr_row; a0 the row's set, a6 zk_pl.
-zkr_silh:
+	move.l	d7,a0
 	move.w	zm_y,zk_rowno
-zks_row:
+	clr.w	zk_limit		; the first row asks
+	lea	zk_bm,a6
+zkf_row:
 	move.w	zk_rowno,d0
 	addq.w	#1,zk_rowno
-	jsr	St_zeilensatz_schnell	; a0 = the row's set
-	moveq	#0,d1			; 0 stays 0
-	move.w	zm_farbe,d0
-	beq.b	zks_reg
-	move.b	ST_TAB(a0,d0.w),d1
-zks_reg:
-	lea	zk_pl,a6
-	moveq	#PLANES-1,d0
-zks_pl:	lsr.b	#1,d1
-	scs	(a6)+
-	dbf	d0,zks_pl
+	cmp.w	zk_limit,d0
+	bcs.b	zkf_bank
+	bsr	zk_bank
+zkf_bank:
 	move.l	a1,a3
 	move.l	a2,a4
 	move.w	a5,d5
 	move.w	d3,d4			; the right edge
-zks_group:
+zkf_group:
 	tst.w	d5
-	bne.b	zks_mask
+	bne.b	zkf_mask
 	and.w	d2,d4			; the left edge
-zks_mask:
-	move.w	(a4),d0
-	lea	2+2*PLANES(a4),a4
+zkf_mask:
+	move.w	(a4)+,d0
 	and.w	d4,d0
-	beq.b	zks_empty
+	beq.b	zkf_empty
+	cmp.w	#-1,d0
+	beq.b	zkf_opaque
 	move.w	d0,d1
 	not.w	d1			; d1 = what stays
-	lea	zk_pl,a6
+	REPT	Screen_depth
+	move.w	(a4)+,d7
+	and.w	d4,d7
 	and.w	d1,(a3)
-	tst.b	(a6)+
-	beq.b	zks_p1
-	or.w	d0,(a3)
-zks_p1:	and.w	d1,2(a3)
-	tst.b	(a6)+
-	beq.b	zks_p2
-	or.w	d0,2(a3)
-zks_p2:	and.w	d1,4(a3)
-	tst.b	(a6)+
-	beq.b	zks_p3
-	or.w	d0,4(a3)
-zks_p3:	and.w	d1,6(a3)
-	tst.b	(a6)
-	beq.b	zks_empty
-	or.w	d0,6(a3)
-zks_empty:
+	or.w	d7,(a3)+
+	ENDR
+	move.w	(a6),d7			; planes 5..7 from the bank
+	and.w	d0,d7
+	and.w	d1,(a3)
+	or.w	d7,(a3)+
+	move.w	2(a6),d7
+	and.w	d0,d7
+	and.w	d1,(a3)
+	or.w	d7,(a3)+
+	move.w	4(a6),d7
+	and.w	d0,d7
+	and.w	d1,(a3)
+	or.w	d7,(a3)+
+	lea	-TROW-2*PLANES(a3),a3
+	bra.b	zkf_next
+zkf_opaque:
+	move.l	(a4)+,(a3)
+	move.l	(a4)+,4(a3)
+	move.w	(a4)+,8(a3)
+	move.l	(a6),10(a3)
+	move.w	4(a6),14(a3)
 	lea	-TROW(a3),a3
+	bra.b	zkf_next
+zkf_empty:
+	lea	2*Screen_depth(a4),a4
+	lea	-TROW(a3),a3
+zkf_next:
 	moveq	#-1,d4
-	dbf	d5,zks_group
+	dbf	d5,zkf_group
 	lea	SCRROW(a1),a1
-	adda.w	d7,a2
-	dbf	d6,zks_row
+	adda.l	a0,a2
+	dbf	d6,zkf_row
 	rts
-	IFNE	PLANES-4
-	fail	"zkr_silh writes four planes"
+
+; zkr_silh -- zk_replay's rows for the silhouette: per group only the mask,
+; every plane from zk_sw.  Registers as zkr_row.
+zkr_silh:
+	move.l	d7,a0
+	move.w	zm_y,zk_rowno
+	clr.w	zk_limit		; the first row asks
+zkg_row:
+	move.w	zk_rowno,d0
+	addq.w	#1,zk_rowno
+	cmp.w	zk_limit,d0
+	bcs.b	zkg_bank
+	bsr.b	zk_bank
+zkg_bank:
+	move.l	a1,a3
+	move.l	a2,a4
+	move.w	a5,d5
+	move.w	d3,d4			; the right edge
+zkg_group:
+	tst.w	d5
+	bne.b	zkg_mask
+	and.w	d2,d4			; the left edge
+zkg_mask:
+	move.w	(a4),d0
+	lea	ZK_GROUP(a4),a4
+	and.w	d4,d0
+	beq.b	zkg_empty
+	move.w	d0,d1
+	not.w	d1			; d1 = what stays
+	lea	zk_sw,a6
+	REPT	PLANES
+	move.w	(a6)+,d7
+	and.w	d0,d7
+	and.w	d1,(a3)
+	or.w	d7,(a3)+
+	ENDR
+	lea	-TROW-2*PLANES(a3),a3
+	bra.b	zkg_next
+zkg_empty:
+	lea	-TROW(a3),a3
+zkg_next:
+	moveq	#-1,d4
+	dbf	d5,zkg_group
+	lea	SCRROW(a1),a1
+	adda.l	a0,a2
+	dbf	d6,zkg_row
+	rts
+
+; zk_bank -- d0 = a screen row: its bank into zk_bm and the silhouette's
+; colour in it into zk_sw (as zm_zeile), zk_limit the row from which to ask
+; again.  Takes d0/d1/d4/d7/a3.
+zk_bank:
+	jsr	Farbbank_spanne		; d0 = the bank, d1 = how far it holds
+	move.w	d1,zk_limit
+	lea	zk_bm,a3
+	moveq	#Screen_depth,d4
+zkb_bm:	moveq	#0,d7
+	btst	d4,d0
+	beq.b	zkb_bm0
+	moveq	#-1,d7
+zkb_bm0:
+	move.w	d7,(a3)+
+	addq.w	#1,d4
+	cmp.w	#PLANES,d4
+	bne.b	zkb_bm
+	move.w	zm_farbe,d1
+	beq.b	zkb_sc			; 0 stays 0
+	or.w	d0,d1
+zkb_sc:	lea	zk_sw,a3
+	moveq	#PLANES-1,d4
+zkb_sw:	moveq	#0,d7
+	lsr.w	#1,d1
+	bcc.b	zkb_sw0
+	moveq	#-1,d7
+zkb_sw0:
+	move.w	d7,(a3)+
+	dbf	d4,zkb_sw
+	rts
+	IFNE	PLANES-8
+	fail	"zkr_row writes eight planes"
+	ENDC
 	ENDC
 
 	IFD	COMBAT_SHAPES_CHECK
@@ -1829,6 +1449,3 @@ zkcc_same:
 	ENDC
 
 	ENDC	; ZK_ON
-
-	ENDC	; COMBAT_ZOOM_OLD
-	ENDC	; ZIEL_ST

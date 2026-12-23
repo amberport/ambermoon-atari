@@ -1,6 +1,25 @@
 # The fixed walkthrough of a test round (user, 2026-12-06).
-# tools/testpaket.py puts it at the top of TESTS.TXT; lines with # stay out.
+# tools/testpaket.py puts it at the top of TESTS.TXT, after the testers'
+# short guide; lines with # stay out.
 # Plain ASCII, at most 72 columns: the Atari shows it as it is.
+=== HOW TO TEST (short) ===
+
+1. Copy ATARI\ onto the machine's disk or card, over the old one.
+   Save games (AMBFILES\SAVES, SAVE.nn) and settings (*.INF) are not
+   in the package: yours stay as they are.  Into a fresh folder copy
+   your save games by hand.
+2. AMBER.TOS starts the game on every machine; AMBERCFG.PRG sets
+   music and game variant.  Programs a row names lie in AMBFILES\
+   and are started there directly.
+3. First the walkthrough below on every machine you have, then the
+   rows under your machine's heading (FALCON, MEGA STE, ...).
+4. Report one line per machine for the walkthrough and one word per
+   row, e.g. "STE ok, 060 step 4 bombs; T185 good, T186 file".
+5. Bombs or a hang: note what you did just before; then start
+   AMBFILES\BUGREPRT.TOS from the desktop (after a hang first a warm
+   reset) and bring back AMBFILES\BUGREPRT.TXT.  Files a row asks
+   for (e.g. DMAMESS.TXT) lie in AMBFILES\ too.
+
 === WALKTHROUGH (every round, on every machine) ===
 
 Machines: Mega STE (4 MB, YM), Falcon 030, Falcon 060, Falcon with

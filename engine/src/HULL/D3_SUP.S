@@ -94,6 +94,8 @@ sms_tab:
 
 	SECTION	Fast_BSS,bss
 CPU_68020_plus:	ds.b	1		; 0 = the 68000 way (D3_einrichten)
+	even
+cpk_wert:	ds.l	1		; Cpu_kennung without _CPU: the value tried out + 1
 cache_gesetzt:	ds.b	1		; $FF: CACR set by us, the old value in cache_alt
 	even
 cache_alt:	ds.l	1
@@ -126,12 +128,8 @@ D3_einrichten:
 	st	CPU_68020_plus
 	ENDC
 	IFEQ	D3_CPU-D3_CPU_AUTO
-	cmp.l	#20,d0			; 0, 10, 20, 30, 40, 60; -1 without the cookie
+	cmp.l	#20,d0			; 0, 10, 20, 30, 40, 60
 	scc	CPU_68020_plus
-	tst.l	d0
-	bpl.b	d3e_cpu
-	sf	CPU_68020_plus
-d3e_cpu:
 	ENDC
 	cmp.l	#30,d0
 	bne.b	d3e_aus
@@ -141,11 +139,15 @@ d3e_aus:
 	movem.l	(sp)+,d0
 	rts
 
-; Cpu_kennung -- d0.l = the value of the cookie _CPU (0, 10, 20, 30, 40, 60),
-; -1 without cookie jar or without _CPU (an old ST).  Supervisor mode only.
+; Cpu_kennung -- d0.l = the value of the cookie _CPU (0, 10, 20, 30, 40, 60).
+; Without cookie jar or without _CPU (TOS 1.00-1.04) the processor is tried
+; out once (Cpu_probe): 0, 10 or 20.  Supervisor mode only.
 ; Changes d0 only.
 Cpu_kennung:
 	move.l	a0,-(sp)
+	IFD	NO_CPU_COOKIE		; diagnostic: as if there were no _CPU
+	bra.b	cpk_keins
+	ENDC
 	move.l	$5A0.w,d0		; _p_cookies; 0 = no cookie jar
 	beq.b	cpk_keins
 	move.l	d0,a0
@@ -161,7 +163,12 @@ cpk_da:
 	move.l	(sp)+,a0
 	rts
 cpk_keins:
-	moveq	#-1,d0
+	move.l	cpk_wert,d0		; tried out before: the value + 1
+	bne.b	cpk_alt
+	bsr	Cpu_probe		; at the end of the file
+	move.l	cpk_wert,d0
+cpk_alt:
+	subq.l	#1,d0
 	move.l	(sp)+,a0
 	rts
 
@@ -170,9 +177,9 @@ cpk_keins:
 ; D3_FRAME.S, Clock_bind in FRAME_CLOCK.S), push the data cache and clear
 ; the instruction cache, so the new bytes are what runs.  On the 68040/060 the data cache may hold them
 ; back (copyback, above all in TT-RAM); on the 68030 the data cache writes
-; through, only the instruction cache is cleared; the 68000/010 has no cache,
-; and neither does a machine without the cookie _CPU (TOS 1.0-1.04, no
-; cookie jar: Cpu_kennung gives -1).  cpusha and movec as dc.w (engine.s
+; through, only the instruction cache is cleared; the 68000/010 has no cache.
+; Without the cookie _CPU (TOS 1.0-1.04) Cpu_kennung tries the processor
+; out, a 68020/030 card counts as 20.  cpusha and movec as dc.w (engine.s
 ; must pass the 68000 cross-check).  The one routine for this job (main and
 ; ST, 2026-11-10); from the cloud session's CT60 test (2026-11-09), T76.
 ; Supervisor mode only.  All registers are preserved.
@@ -180,8 +187,6 @@ cpk_keins:
 Code_changed:
 	move.l	d0,-(sp)
 	bsr	Cpu_kennung
-	tst.l	d0
-	bmi.b	cch_out			; no cookie: an old ST, no cache
 	cmp.l	#40,d0
 	bcs.b	cch_030
 	dc.w	$F4F8			; cpusha bc (68040, 68060)
@@ -338,7 +343,7 @@ Show_MOVEP_screen:
 	mulu.w	#SCRROW,d2
 	add.l	d2,a1
 	lsr.w	#4,d0
-	mulu.w	#TROW,d0
+	mulu.w	#SCREEN_GROUP,d0
 	add.l	d0,a1			; a1 = the top left corner
 	subq.w	#1,d6
 	bmi	sms_aus
@@ -726,3 +731,46 @@ c1p_weiter:
 c1p_aus:
 	movem.l	(sp)+,d0-d7/a0-a2
 	rts
+
+; ***************************************************************************
+; Cpu_probe -- for Cpu_kennung without the cookie _CPU: the processor tried
+; out, cpk_wert = the value + 1.  0 a 68000 (the exception frame has six
+; bytes), 10 a 68010 (a format word, but no CACR), 20 a 68020 or 68030
+; (CACR there; Code_changed clears both the same way).  The caches stay as
+; they are.  For the moment the illegal instruction vector is ours, at IPL
+; 7; it is taken at $10, as with VBR 0 (TOS 1.0x never moves the VBR).  A
+; 68040/060 without the cookie would count as 20 (no such ST card known).
+; The ST intros do the same (intro_st/CPU_ST.S).
+; Supervisor mode only.  All registers are preserved.
+; ***************************************************************************
+Cpu_probe:
+	movem.l	d0-d1/a0-a2,-(sp)
+	move.w	sr,-(sp)
+	move.w	#$2700,sr
+	move.l	$10.w,a0		; the illegal instruction vector as it was
+	lea	cpp_trap(pc),a1
+	move.l	a1,$10.w
+	moveq	#1,d0			; 0 + 1
+	move.l	sp,a1			; the stack before the exception
+	lea	cpp_frame(pc),a2	; where cpp_trap goes on
+	illegal
+cpp_frame:
+	subq.l	#6,d1			; d1 = the frame's size
+	beq.b	cpp_out			; six bytes: a 68000
+	moveq	#11,d0			; 10 + 1
+	lea	cpp_out(pc),a2
+	dc.w	$4E7A,$1002		; movec cacr,d1: an exception on a 68010
+	moveq	#21,d0			; 20 + 1
+cpp_out:
+	move.l	d0,cpk_wert
+	move.l	a0,$10.w
+	move.w	(sp)+,sr
+	movem.l	(sp)+,d0-d1/a0-a2
+	rts
+; The borrowed vector: d1 = the size of the frame, the stack as before
+; the instruction, on at a2.
+cpp_trap:
+	move.l	a1,d1
+	sub.l	sp,d1
+	move.l	a1,sp
+	jmp	(a2)

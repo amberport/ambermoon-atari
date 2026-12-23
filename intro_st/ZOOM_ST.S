@@ -82,6 +82,9 @@ ZS_HEIGHT	equ	10		; source height
 ZS_SIZE		equ	12
 ZL_SIZE		equ	10		; Zoom_line a group: 4 plane words, mask
 
+	ifd	ZIEL_MONO
+	include	"ZOOM_MO.S"		; the same zoom in dots
+	else
 ; ***************************************************************************
 ; Zoom_st -- K3 at $1C98 (replaces move.w Intro_h5_11CF8,d0).  Ends with
 ; rts for Thalion's rts at $205E.
@@ -393,6 +396,8 @@ Zoom_put_target:
 	dbf	d6,.group
 	rts
 
+	endc				; ZIEL_MONO
+
 ; ***************************************************************************
 ; Zoom_columns -- the column map for this call: per pixel of the destination
 ; groups the offset into a source row (+1; 0 = the pad pixel, colour 0,
@@ -467,9 +472,9 @@ Zoom_source:
 	move.w	ZM_SWIDTH(a6),d1
 	move.w	ZM_SHEIGHT(a6),d2
 	cmp.l	#Intro_h2,d0
-	blo.b	.foreign
+	blo	.foreign
 	cmp.l	#Intro_h4+INTRO_H4_SIZE,d0
-	bhs.b	.foreign
+	bhs	.foreign
 	lea	Zoom_slots,a0
 	moveq	#ZM_SLOTS-1,d7
 .find:	tst.l	ZS_DATA(a0)
@@ -485,16 +490,24 @@ Zoom_source:
 	rts
 .next:	lea	ZS_SIZE(a0),a0
 	dbf	d7,.find
-	bra.b	.foreign		; no slot left
+	bra	.foreign		; no slot left
 .new:	; room in the store?  One pad byte in front of each picture.
 	moveq	#0,d3
 	move.w	d1,d3
 	mulu	d2,d3
 	addq.l	#2,d3
+	ifd	ZIEL_MONO
+	moveq	#0,d5			; behind it a row's first and last pixel
+	move.w	d2,d5
+	lsl.l	#2,d5
+	add.l	d5,d3
+	addq.l	#1,d3
+	and.w	#-2,d3
+	endc
 	move.l	Zoom_store_used,d4
 	add.l	d3,d4
 	cmp.l	#ZM_STORE,d4
-	bhi.b	.foreign
+	bhi	.foreign
 	lea	Zoom_store,a5
 	add.l	Zoom_store_used,a5
 	addq.l	#1,a5
@@ -503,6 +516,11 @@ Zoom_source:
 	move.l	a5,ZS_DATA(a0)
 	move.w	d1,ZS_WIDTH(a0)
 	move.w	d2,ZS_HEIGHT(a0)
+	ifd	ZIEL_MONO
+	bsr	Zoom_convert
+	bra	Zoom_spans		; ZOOM_MO.S
+.foreign:				; none in the intro
+	else
 	bra.b	Zoom_convert
 .foreign:
 	moveq	#0,d3
@@ -512,6 +530,7 @@ Zoom_source:
 	bhi.b	.none
 	lea	Zoom_scratch+1,a5
 	bra.b	Zoom_convert
+	endc
 .none:	addq.w	#1,Zoom_unhandled
 	moveq	#0,d0			; Z set
 	rts
@@ -690,13 +709,22 @@ Zoom_slots:		ds.b	ZS_SIZE*ZM_SLOTS
 Zoom_groups:		ds.w	1
 Zoom_unhandled:		ds.w	1
 Zoom_map:		ds.w	16*ZM_MAXGROUPS
+	ifd	ZIEL_MONO
+Zoom_edges:		ds.w	ZM_MAXWIDTH+1	; per source column its first pixel
+Zoom_rect:		ds.w	2	; the clipped rectangle in Zoom_map
+Zoom_span:		ds.w	2	; what a row shows of it
+Zoom_lines:		ds.l	2*2*ZM_MAXGROUPS	; even, odd rows: upper, lower dots
+Zoom_held:		ds.l	2	; the source row each of the two holds
+	endc
 Zoom_masks:		ds.w	ZM_MAXGROUPS
 Zoom_folded:		ds.l	1	; the source row now in Zoom_line
 Zoom_line:		ds.b	ZL_SIZE*ZM_MAXGROUPS
 Zoom_coded:		ds.w	1	; Zoom_code holds this call's fold
 Zoom_code:		ds.b	ZM_CODE_GROUP*ZM_MAXGROUPS+2
 ZM_SCRATCH	equ	ZM_MAXWIDTH*256
+	ifnd	ZIEL_MONO
 Zoom_scratch:		ds.b	ZM_SCRATCH
+	endc
 Zoom_store:		ds.b	ZM_STORE
 	ifd	CHECK_ZOOM
 Zoom_calls:		ds.l	1

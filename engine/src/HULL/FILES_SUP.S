@@ -530,6 +530,12 @@ ead_out:
 ; same key, so whoever changes it changes nobody else's; a kept one is
 ; taken back (nobody else has it); else it is loaded.
 ;
+; **The block is invalidated at once** (user, 2026-12-22, finding of Docs;
+; as Pyrdacor's 1.22, not in 1.07): with its key it was found again by
+; Load_subfile for an unmarked wall of the same graphic later in the same
+; batch, and Load_3D_map_data painted the overlays on both.  Thalion's own
+; Invalidate_memory there comes after the batch, too late for it.
+;
 ; Until 2026-09-28 this was an empty placeholder: d0 came back unchanged,
 ; the portrait number counted as a handle, and Dialogue_ModExit freed a
 ; foreign block.
@@ -565,6 +571,11 @@ lus_laden:
 	move.l	(sp),d1			; Thalion's file type
 	bsr	Load_subfile
 lus_out:
+	tst.l	d0
+	beq.b	lus_ende		; failed: no block
+	bsr	Invalidate_memory	; nobody else gets it (all registers stay)
+	tst.l	d0
+lus_ende:
 	movem.l	(sp)+,d1-d3/a0-a1
 	rts
 

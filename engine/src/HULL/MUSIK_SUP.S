@@ -27,9 +27,11 @@
 ; Prozessor mit DMA-Ton (Schritt 4b, mk_*).  Musik_install/Musik_remove
 ; (MAIN.S) schalten die Tonausgabe des Falcon ein und aus.
 ; Since 2026-10-23 the mixer, or none, is chosen at run time by MUSIC= in
-; AMBER.INF beside the game files (OFF, DSP, CPU, YM; E17, Musik_inf_lesen).
-; The ST build (since 2026-10-10) and the TT build (since 2026-12-02) drop
-; the mixer: MACHINE_YM_ONLY (vorspann.i), see below.
+; AMBER.INF beside the game files (OFF, DSP, CPU, YM; Musik_inf_lesen).
+; The ST build (since 2026-10-10) drops the mixer: MACHINE_YM_ONLY
+; (vorspann.i), see below.  The TT build has the mixer on the STE/TT DMA
+; sound since 2026-12-17 (MISCHER.S, mx_tt_dma); YM only from 2026-12-02 to
+; then.
 ; Big Alecs YM-Fassung steht in MUSIK_YM.S, samt der Weiche Music_routine
 ; vor Thalions Spieler (der heisst darum Sa_spieler).
 ; Since 2026-10-12 the mixer itself is the module musik/MISCHER.S, shared
@@ -80,25 +82,39 @@ Cia_a_filter:
 
 ; ---------------------------------------------------------------------------
 ; Musik_inf_lesen -- the choice of the mixer at run time, from MUSIC= in
-; AMBER.INF (E17; MAIN.S reads it in Einstellungen_lesen through
+; AMBER.INF (MAIN.S reads it in Einstellungen_lesen through
 ; shared/SETTINGS.S, before Musik_install): OFF, DSP, CPU, YM (MUSIK_YM.S).
 ; Without the file, or without MUSIC=, DSP applies (in the build with
 ; MUSIK_CPU: CPU, in the ST build: YM; there only OFF counts).  Result in
 ; mi_wahl.  The build leaves *.INF in ATARI/AMBFILES, so the choice stays.
 ; All registers stay.
+; The TT (since 2026-12-17, user: "ja, bitte"): the mixer with the processor
+; on the STE/TT DMA sound (MISCHER.S, mx_tt_dma).  CPU is its default, and
+; DSP means CPU there (no DSP); YM stays Big Alec's version.  vorspann.i
+; still calls the TT YM-only (MACHINE_YM_ONLY, main's file, a wish to main);
+; until it says 0 for the TT, the TT is taken out here.
+	IFD	ZIEL_TT
+MU_YM_ONLY	equ	0
+	ELSE
+MU_YM_ONLY	equ	MACHINE_YM_ONLY
+	ENDC
 MI_AUS		equ	SET_OFF
 MI_DSP		equ	SET_DSP
 MI_CPU		equ	SET_CPU
 MI_YM		equ	SET_YM
 Musik_inf_lesen:
 	movem.l	d0-d1/a0,-(sp)
-	IFNE	MACHINE_YM_ONLY	; ST and TT (vorspann.i)
+	IFNE	MU_YM_ONLY	; the ST (vorspann.i)
 	move.b	#MI_YM,mi_wahl
 	ELSE
 	IFD	MUSIK_CPU
 	move.b	#MI_CPU,mi_wahl
 	ELSE
+	IFD	ZIEL_TT
+	move.b	#MI_CPU,mi_wahl		; the TT: no DSP
+	ELSE
 	move.b	#MI_DSP,mi_wahl
+	ENDC
 	ENDC
 	ENDC
 	IFD	MUSIKMESS
@@ -106,6 +122,12 @@ Musik_inf_lesen:
 	ENDC
 	move.b	Settings_music,d0
 	bmi.s	.raus			; SET_NONE: the default
+	IFD	ZIEL_TT
+	cmp.b	#MI_DSP,d0
+	bne.s	.wahl
+	moveq	#MI_CPU,d0		; the TT: DSP means the processor
+.wahl:
+	ENDC
 	move.b	d0,mi_wahl
 .raus:	movem.l	(sp)+,d0-d1/a0
 	rts
@@ -119,9 +141,9 @@ mi_wahl:
 	SECTION	Program,code
 
 ; ---------------------------------------------------------------------------
-; **ST/STE and TT (MACHINE_YM_ONLY, vorspann.i):** both mixers need the
-; Falcon's sound and are left out of these builds (over 40 KB: volume table,
-; ring, DSP code).  The three entries for MAIN.S and Bibliothek_vbl lead to
+; **ST/STE (MACHINE_YM_ONLY, vorspann.i):** both mixers need the Falcon's
+; sound or the TT's (MU_YM_ONLY above) and are left out of the ST build
+; (over 40 KB: volume table, ring, DSP code).  The three entries for MAIN.S and Bibliothek_vbl lead to
 ; the YM player (MUSIK_YM.S, since 2026-10-10); without MUSIK_YM.BIN or with
 ; MUSIC=OFF in AMBER.INF it stays silent.
 ; MU_CLOCK routine: in the measuring build FRAME_CLOCK the music is section
@@ -139,7 +161,7 @@ MU_CLOCK	MACRO
 .mc_plain\@:
 	ENDM
 
-	IFNE	MACHINE_YM_ONLY	; ST and TT (vorspann.i)
+	IFNE	MU_YM_ONLY	; the ST (vorspann.i)
 	IFD	MUSIKMESS
 	fail	"MUSIKMESS misst den Falcon-Ton, im ST-Bau gibt es ihn nicht"
 	ENDC
@@ -199,8 +221,10 @@ Musik_install:
 ; MS_RING of mu_satz.  Not in the program's BSS: with TT-RAM flags in the
 ; header (CT60, T76) TOS would load the BSS there, and the sound DMA reads
 ; only ST-RAM.  Once per run; TOS frees the block when the program ends.
-; Without memory MS_RING stays 0 and the mixer stays silent.  Only d0
-; changes.
+; Without memory MS_RING stays 0 and the mixer stays silent.  The ring is
+; cleared: the DMA plays it at once, and with fastload in the header TOS no
+; longer clears free memory at Pexec, so the block holds the previous
+; program's bytes (main's wish of 2026-12-12).  Only d0 changes.
 mu_ring_holen:
 	tst.l	mu_satz+MS_RING
 	bne.s	.da
@@ -210,6 +234,14 @@ mu_ring_holen:
 	Gemdos
 	addq.l	#8,sp
 	move.l	d0,mu_satz+MS_RING	; GEMDOS blocks start even
+	ble.s	.da			; 0: no memory
+	move.l	a0,-(sp)
+	move.l	d0,a0
+	add.l	#MUSIK_RING_B,d0	; the end (a multiple of 4 bytes)
+.leer:	clr.l	(a0)+
+	cmp.l	a0,d0
+	bne.s	.leer
+	move.l	(sp)+,a0
 .da:	rts
 
 ; mu_takt -- the tick for the mixer: Thalion's +24 (AM2_CPU 0:$21270), past
@@ -630,7 +662,7 @@ mm_text:	ds.b	300+MM_HOECHSTENS*80
 	; the DMA ring: mu_ring_holen (Mxalloc mode 0), not mischer_chip.i
 
 	SECTION	Program,code
-	ENDC				; MACHINE_YM_ONLY
+	ENDC				; MU_YM_ONLY
 
 ; Die YM-Fassung und die Weiche Music_routine, in beiden Bauten.
 	INCLUDE	"src/HULL/MUSIK_YM.S"

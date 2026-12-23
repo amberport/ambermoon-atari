@@ -388,7 +388,41 @@ def dc_ausgabe(f, marke, daten, rel, k1):
     raus()
 
 
+def thalions(name):
+    """None when the game files hold Thalion's program name (its hunks, in
+    number and kind, as in PROGRAMME, whatever their sizes; an imploded
+    file tells no kinds); else why not.
+    Pyrdacor's Czech and Polish 1.22 bring an intro and an extro of their
+    own (other code, more hunks): the build makes none for them, and the
+    package gives them the English ones (tools/make_packages.py)."""
+    p = PROGRAMME[name]
+    d = open(os.path.join(AMBERFILES, p["datei"]), "rb").read()
+    kinds = {"CODE": "CODE", "DC": "DATA", "BIN": "DATA", "BSS": "BSS"}
+    want = {n: kinds[a] for n, (a, _) in p["hunks"].items()}
+    try:
+        hunks = read_program(d, p)
+    except (Fehler, struct.error, StopIteration, IndexError, KeyError):
+        hunks = None
+    if hunks is not None and set(hunks) == set(want) and \
+            all(hunks[n].get("art") in (None, want[n]) for n in want):
+        return None
+    try:
+        plain = hunks_lesen(d)
+        found = "%d hunks, code %d bytes" % (
+            len(plain), next(h["groesse"] for h in plain.values() if h["art"] == "CODE"))
+    except (Fehler, struct.error, StopIteration, IndexError, KeyError):
+        found = "not a program this tool reads"
+    return "%s is not Thalion's program (%s)" % (p["datei"], found)
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--thalions" and sys.argv[2] in PROGRAMME:
+        # exit 0: Thalion's; 3: another program, the reason on stdout
+        why = thalions(sys.argv[2])
+        if why:
+            print(why)
+            sys.exit(3)
+        return
     if len(sys.argv) != 2 or sys.argv[1] not in PROGRAMME:
         sys.exit("Aufruf: amiga_programm.py " + "|".join(PROGRAMME))
     name = sys.argv[1]

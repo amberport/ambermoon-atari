@@ -1,11 +1,13 @@
 import sys; import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from svgkit import Pic, K
-p=Pic(960,520,"Deviations D1–D14: where, when, from which goal")
+p=Pic(960,520,"Deviations D1–D17: where, when, from which goal")
 G={1:'thalion',2:'files',12:'am2cpu'}
 cols=[("at build time",210),("at run time",580)]
-rows=[("Library and 2D",[("D2","AM2_CPU pieces taken",12,0),("D4","start menu texts",12,0),("D4","our start menu",12,1),("D11","Timer capped",1,1)]),
+rows=[("Library and 2D",[("D2","AM2_CPU pieces taken",12,0),("D4","own start menu",12,1),("D11","Timer capped",1,1)]),
+("Thalion's game files",[("D16","40 bug fixes, in copies",1,0)]),
+("Combat",[("D15","pace: 25 frames/s",1,1),("D17","ST: late step undrawn",1,1)]),
 ("3D renderer",[("D8","walls: column loop",1,1),("D9","floor, ceiling (Falcon)",1,1),("D10","coarse walls, a switch",1,1),("D12","objects",1,1),("D13","rotation, sort",1,1)]),
-("Files and versions",[("D5","places in Text.amb",2,0),("D7","1.0x: Text, Objects, buttons",2,0)]),
+("Files and versions",[("D7","1.0x: Text, Objects, buttons",2,0)]),
 ("ST colours",[("D1","STPAL.DAT, 65 palettes",2,0)]),
 ("Music",[("D6","YM block from the SNDH",12,0),("D6","Big Alec's player",12,1)]),
 ("Intro, extro, fantasy",[("D3","split, K1, K2, graphics",12,0),("D3","K3: our routines",12,1),("D14","ST: 200-line window",1,1)])]

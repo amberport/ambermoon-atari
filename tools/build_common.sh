@@ -12,7 +12,9 @@
 #   Falcon   ENGINE.TOS    FANTASY.TOS   INTRO.TOS   EXTRO.TOS
 #   ST       ENGINEST.TOS  FANTSYST.TOS  INTROST.TOS EXTROST.TOS
 #   TT       ENGINETT.TOS  FANTSYTT.TOS  INTROTT.TOS EXTROTT.TOS
-#                          (the intros silent; VARIANT=ST starts the ST's row)
+#                          (VARIANT=ST starts the ST's row)
+#   Mono     ENGINEMO.TOS  FANTSYMO.TOS  INTROMO.TOS EXTROMO.TOS
+#                          (the SM124 in ST high, E48)
 #
 # AMBER.TOS skips a missing program silently; the engine started alone
 # shows its own start menu.
@@ -282,12 +284,12 @@ else
 	DIAGNOSE="none (release build)"
 fi
 
-# prepare falcon|st|all -- check the sources, then everything taken from
+# prepare falcon|st|tt|mono|all -- check the sources, then everything taken from
 # the original files at build time.  Under build_all.sh it runs once;
 # _AMBER_PREPARED tells the two builds after it to skip it.
 prepare() {
 	[ -z "$_AMBER_PREPARED" ] || return 0
-	case "$1" in falcon) _was=Falcon ;; st) _was=ST ;; tt) _was=TT ;; *) _was="Falcon, ST and TT" ;; esac
+	case "$1" in falcon) _was=Falcon ;; st) _was=ST ;; tt) _was=TT ;; mono) _was=Mono ;; *) _was="Falcon, ST and TT"; [ ! -f engine/src/HULL/MONO.S ] || _was="$_was and Mono" ;; esac
 	heading "Ambermoon build: $_was -> $OUT/"
 	step "Sources and switches"
 	# Everything the build needs from outside, in one place: where it comes
@@ -353,7 +355,7 @@ prepare() {
 	[ "$_v" = 1.9a ] || warn "vasm ${_v:-of unknown version}: the build is tested with 1.9a, 2.0f does not build it yet"
 	# a56 for the DSP mixer, Falcon only; without it the assembled image in
 	# the repository (tools/musik_dsp.sh).
-	if [ "$1" != st ]; then
+	if [ "$1" != st ] && [ "$1" != mono ]; then
 		if _q=$(tool_where a56); then
 			zeile "a56 (DSP mixer)" found "${_q%% *}" "${_q#* }"
 		else
@@ -368,7 +370,7 @@ prepare() {
 	printf '%s\n' "$BUILD_NAME" > build/build_name.txt
 	zeile "Build" "" VERSION "$BUILD_NAME"
 	_found="Thalion's source, game files, vasm, vlink, objdump"
-	[ "$1" = st ] || ! tool_where a56 > /dev/null || _found="$_found, a56"
+	[ "$1" = st ] || [ "$1" = mono ] || ! tool_where a56 > /dev/null || _found="$_found, a56"
 	[ "$YM_MUSIC" = off ] || _found="$_found, YM SNDH"
 	note "$_found"
 	[ "$YM_MUSIC" = on ] || hint "no ambermon.snd (optional, README): the YM stays silent, the ST has no music"
@@ -384,9 +386,7 @@ prepare() {
 	# Thalion's 3D rasteriser (CPU versions), likewise at build time (user,
 	# 2026-09-28; docs/02 A7): -> build/am2cpu_code.i
 	python3 tools/am2cpu_code.py
-	# The texts of the start menu from Ambermoon_intro: -> build/intro_daten.i
-	python3 tools/intro_auszug.py
-	note "data, code, text names, start menu -> build/"
+	note "data, code, text names -> build/"
 
 	step "Constants against Thalion's"
 	python3 tools/ambchest.py
@@ -424,14 +424,14 @@ deliver() {
 	done
 }
 
-# clean_output falcon|st|tt -- empty ATARI/ and ATARI/AMBFILES/ for a fresh
+# clean_output falcon|st|tt|mono -- empty ATARI/ and ATARI/AMBFILES/ for a fresh
 # delivery.  Copying only adds -- what is no longer delivered would stay
 # (OBJECTS.AMF after the switch to Objects.amb) and travel onto the card.
 # Kept: *.INF (desktop settings and AMBER.INF belong to the user) and the
 # files the other builds delivered.
 clean_output() {
 	ANDERE=
-	for _m in falcon st tt; do
+	for _m in falcon st tt mono; do
 		[ "$_m" = "$1" ] || ANDERE="$ANDERE $_m"
 	done
 	MANIFEST=build/delivered_$1.txt
@@ -452,7 +452,7 @@ clean_output() {
 	done
 }
 
-# finish_output falcon|st|tt -- keep the record, and say whether programs
+# finish_output falcon|st|tt|mono -- keep the record, and say whether programs
 # of the other machines from an older build lie next to it.
 finish_output() {
 	mv "$MANIFEST_NEW" "$MANIFEST"
@@ -574,9 +574,11 @@ settings_file() {
 # In AMBFILES/ BUGREPRT.TOS, the bug report program (tools/bugreport/): at
 # hand for every tester, but not on the top level (user, 2026-11-29);
 # its test helper CRASH.TOS is not delivered.
+# The loader is linked with -tos-flags 1 (fastload): TOS clears only its
+# BSS at start, not the whole free memory (build_engine.sh, flags 7).
 build_loader() {
 	vasmm68k_mot -m68000 -Fvobj -quiet -o build/lader.o lader/lader.s
-	vlink -b ataritos -s -N Lader_code .text -N Lader_daten .data \
+	vlink -b ataritos -s -tos-flags 1 -N Lader_code .text -N Lader_daten .data \
 		-N Lader_bss .bss -o build/AMBER.TOS build/lader.o
 	deliver build/AMBER.TOS "$OUT"
 	cp tools/credits.txt build/CREDITS.TXT
@@ -585,6 +587,21 @@ build_loader() {
 	deliver build/AMBERCFG.PRG "$OUT"
 	sh tools/bugreport/baue.sh > /dev/null
 	deliver build/bugreport/BUGREPRT.TOS "$DATA"
+}
+
+# thalions_program intro|extro -- true when the game files hold Thalion's
+# program, so it can be rebound.  Pyrdacor's Czech and Polish 1.22 bring an
+# intro and an extro of their own (other code, more hunks): then false, the
+# reason in THALIONS_WHY, and the caller builds none (the loader goes on
+# without it; the release package gives them the English ones,
+# tools/make_packages.py).  Any other failure stops the build.
+thalions_program() {
+	_rc=0
+	THALIONS_WHY=$(python3 tools/amiga_programm.py --thalions "$1") || _rc=$?
+	[ "$_rc" -eq 0 ] && return 0
+	[ "$_rc" -eq 3 ] && return 1
+	echo "amiga_programm.py --thalions $1: exit $_rc" >&2
+	exit "$_rc"
 }
 
 # source_checks -- the checks that read only our source, not a build.

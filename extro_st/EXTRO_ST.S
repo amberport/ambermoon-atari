@@ -35,6 +35,11 @@
 ; representative (St_pictures), so the fades work unchanged.  The fairy's
 ; way (V3, fantasy_st/).
 ;
+; **ZIEL_MONO: EXTROMO.TOS**, the SM124 in ST high (user, 2026-12-21; docs/12a
+; section 11).  The same flow; the pictures hatched in black and white
+; (tools/extro_mo_data.py), letters and fades in TEXT_MO.S, Thalion's 50 Hz
+; paced on the screen's 71 (Vbl).
+;
 ; Music: no YM version of the extro music is known; Thalion's player is a
 ; table of rts (Music_silent).
 ; ***************************************************************************
@@ -106,32 +111,29 @@ start:
 ; ***************************************************************************
 ; Machine_check -- Z set on an ST, STE, Mega STE, TT or Falcon with a colour
 ; monitor.  Sets Is_ste (STE palette, four bits a channel, low byte of the
-; video base; the TT and the Falcon pass as an STE, PROGRAMS=ST, T57), and
-; Cpu_ab_68010 from _CPU for Exec_supervisor's frame.  As in the intro.
+; video base; the TT and the Falcon pass as an STE, VARIANT=ST, T57), and
+; Cpu_ab_68010 for Exec_supervisor's frame: from _CPU, without it tried out
+; (Cpu_value, CPU_ST.S).  As in the intro.
 ; ***************************************************************************
 Machine_check:
 	sf	Is_ste
 	sf	Is_falcon
-	sf	Cpu_ab_68010
+	bsr	Cpu_value		; _CPU, or tried out (CPU_ST.S)
+	cmp.l	#10,d0
+	scc	Cpu_ab_68010		; exception frames with a format word
 	move.l	COOKIES.w,d0
 	beq.b	.monitor
 	move.l	d0,a0
 .find:	move.l	(a0)+,d0
 	beq.b	.monitor
 	move.l	(a0)+,d1
-	cmp.l	#'_CPU',d0
-	bne.b	.mch
-	cmp.l	#10,d1
-	scc	Cpu_ab_68010		; exception frames with a format word
-	bra.b	.find
-.mch:	cmp.l	#'_MCH',d0
+	cmp.l	#'_MCH',d0
 	bne.b	.find
 	swap	d1
 	cmp.w	#MCH_FALCON,d1
 	seq	Is_falcon		; Desktop_save, Desktop_back
 	cmp.w	#MCH_STE,d1		; 0 ST; 1 STE, 2 TT, 3 Falcon: as an STE
 	scc	Is_ste
-	bra.b	.find			; _CPU may come later
 .monitor:
 	tst.b	Is_falcon
 	bne.b	.videl
@@ -140,8 +142,30 @@ Machine_check:
 	addq.l	#2,sp
 	cmp.w	#2,d0			; monochrome monitor
 	beq.b	.no
+	ifnd	ZIEL_MONO
 	moveq	#0,d0			; Z: yes
 	rts
+	endc
+	ifd	ZIEL_MONO
+.colour:
+	moveq	#1,d0			; a colour monitor: no
+	rts
+; The Falcon with the SM124 (user, 2026-12-22): VgetMonitor 0, and the
+; desktop's mode has one plane, the ST high layout.
+.videl:	move.w	#VgetMonitor,-(sp)
+	trap	#14
+	addq.l	#2,sp
+	tst.w	d0
+	bne.b	.colour
+	move.w	#-1,-(sp)
+	move.w	#VsetMode,-(sp)
+	trap	#14
+	addq.l	#4,sp
+	and.w	#7,d0
+	bne.b	.colour
+.no:	moveq	#0,d0			; ST high
+	rts
+	else
 ; The Falcon: Getrez gives 2 in some of its colour modes too (640x200 on
 ; the desktop, T171), so ask the monitor itself.  0 is the SM124; RGB, TV
 ; and VGA show the ST picture.
@@ -154,6 +178,7 @@ Machine_check:
 	rts
 .no:	moveq	#1,d0
 	rts
+	endc
 
 ; ***************************************************************************
 ; Desktop_save -- the Falcon (Is_falcon): the desktop's Videl mode
@@ -187,6 +212,28 @@ Desktop_save:
 	trap	#14
 	lea	10(sp),sp
 .out:	rts
+
+	ifd	ZIEL_MONO
+; ***************************************************************************
+; Mono_colours -- a clear bit black, a set bit white.  ST: bit 0 of register
+; 0.  The Falcon shows two colours, of the ST's registers or the Videl's:
+; both sets, black and white (Desktop_back puts the desktop's back).
+;   Changes d0-d2/a0-a2 (XBIOS).
+; ***************************************************************************
+Mono_colours:
+	clr.w	ST_PAL.w
+	tst.b	Is_falcon
+	beq.b	.st
+	move.w	#$0FFF,ST_PAL+2.w
+	pea	.videl(pc)
+	move.w	#2,-(sp)
+	clr.w	-(sp)
+	move.w	#VsetRGB,-(sp)
+	trap	#14
+	lea	10(sp),sp
+.st:	rts
+.videl:	dc.l	0,$00FFFFFF
+	endc
 
 ; ***************************************************************************
 ; Desktop_back -- the desktop's mode, screens and colours back.  ST, STE,
@@ -284,7 +331,11 @@ Extro_setup:
 	move.l	a0,Current_picture	; until Thalion's first copy: black
 
 	st	Ab_modus		; from here the teardown restores
+	ifd	ZIEL_MONO
+	move.w	#-1,-(sp)		; ST high stays
+	else
 	clr.w	-(sp)			; low resolution
+	endc
 	move.l	Screen_table,-(sp)
 	move.l	Screen_table,-(sp)
 	move.w	#Setscreen,-(sp)
@@ -293,6 +344,9 @@ Extro_setup:
 	move.w	#XB_Vsync,-(sp)
 	trap	#14
 	addq.l	#2,sp
+	ifd	ZIEL_MONO
+	bsr	Mono_colours		; a set bit is white
+	else
 	lea	ST_PAL.w,a0		; black until Thalion fades in
 	moveq	#16/2-1,d7
 .black:	clr.l	(a0)+
@@ -300,6 +354,7 @@ Extro_setup:
 	bset	#1,SYNC_MODE.w		; 50 Hz, as Thalion's Amiga
 
 	bsr	Colour_table_setup
+	endc
 	; Amiga side at rest: no button down
 	move.b	#$FF,Amiga_cia_a
 	move.w	#$FF00,Amiga_register+AR_POTGOR
@@ -332,6 +387,7 @@ Extro_setup:
 Bare_rte:
 	rte
 
+	ifnd	ZIEL_MONO
 ; ***************************************************************************
 ; Colour_table_setup -- Colour_table: Amiga $0RGB -> ST register value, 4096
 ; words, for this machine (ST three bits a channel, STE four with the low
@@ -362,6 +418,8 @@ Colour_table_setup:
 	cmp.w	#$1000,d0
 	bne.b	.c
 	rts
+
+	endc				; ZIEL_MONO
 
 ; ***************************************************************************
 ; Extro_teardown -- everything back as before the start.
@@ -524,6 +582,21 @@ Mouse_vector:
 ; for it, after bombs even before the emergency exit (T16).
 ; ***************************************************************************
 Vbl:
+	ifd	ZIEL_MONO
+; The SM124 shows 71.47 frames a second, Thalion counts 50: Thalion's VBL
+; comes in 50 of 71.47 of them.
+	addq.l	#1,FRCLOCK.w
+	addq.l	#1,Vbl_count
+	ifd	ABSTURZTEST
+	addq.l	#1,Absturz_zaehler
+	endc
+	add.w	#45849,Vbl_share	; 65536 * 50 / 71.47
+	bcs.b	.thalion
+	rte
+.thalion:
+	move.l	VEK_LEVEL3.w,-(sp)
+	rts
+	else
 	movem.l	d0-d1/a0-a3,-(sp)
 	addq.l	#1,FRCLOCK.w
 	addq.l	#1,Vbl_count
@@ -553,6 +626,7 @@ Vbl:
 	movem.l	(sp)+,d0-d1/a0-a3
 	move.l	VEK_LEVEL3.w,-(sp)
 	rts
+	endc				; ZIEL_MONO
 
 ; ***************************************************************************
 ; Extro_after_copy -- K3 at $2EC: Thalion has cleared the background, put
@@ -583,10 +657,17 @@ Extro_after_copy:
 	moveq	#ST_SCREENS-1,d0
 .copy:	move.l	(a5),a1
 	addq.l	#8,a5
+	ifd	ZIEL_MONO
+	; the screen shown stays black: Fade_mono brings the picture in
+	moveq	#ST_SCREENS-1,d1
+	sub.w	d0,d1
+	cmp.w	Drawn,d1
+	beq.b	.shown
+	endc
 	movem.l	d0/a0,-(sp)
 	bsr	Screen_copy
 	movem.l	(sp)+,d0/a0
-	dbf	d0,.copy
+.shown:	dbf	d0,.copy
 	lea	Dirty,a0		; no text in any
 	move.w	#ST_SCREENS*ST_LINES/4-1,d0
 .d:	clr.l	(a0)+
@@ -650,6 +731,7 @@ Screen_of:
 	rts
 
 	include	"TEXT_ST.S"
+	include	"intro_st/CPU_ST.S"	; Cpu_value (Machine_check)
 
 ; ***************************************************************************
 ; Data
@@ -674,14 +756,20 @@ Music_silent:
 	rept	16
 	rts
 	endr
+	ifnd	ZIEL_MONO
 ; Amiga level 0-15 -> ST level: three bits; STE: four, the lowest on top
 Levels_st:
 	dc.b	0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7
 Levels_ste:
 	dc.b	$0,$8,$1,$9,$2,$A,$3,$B,$4,$C,$5,$D,$6,$E,$7,$F
+	endc
 Text_no_st:
-	dc.b	"Das Extro (EXTROST.TOS) braucht einen ST oder STE",13,10
-	dc.b	"mit Farbmonitor.  Taste druecken.",13,10,0
+	ifd	ZIEL_MONO
+	dc.b	"EXTROMO.TOS needs an ST or a Falcon with a monochrome monitor.",13,10
+	else
+	dc.b	"EXTROST.TOS needs a colour monitor.",13,10
+	endc
+	dc.b	"Press a key.",13,10,0
 Text_cursor_off:
 	dc.b	27,'f',0
 Text_cursor_on:
@@ -717,7 +805,11 @@ K2_unknown:		ds.w	1
 Library_missed:		ds.w	1
 Picture_unknown:	ds.w	1
 Old_colours:		ds.w	16
+	ifd	ZIEL_MONO
+Vbl_share:		ds.w	1	; 50 of 71.47: carries when Thalion's is due
+	else
 Colour_table:		ds.w	$1000	; Amiga $0RGB -> ST register value
+	endc
 Amiga_register:		ds.b	AR_SIZE
 Amiga_cia_a:		ds.b	2
 Old_sync:		ds.b	1

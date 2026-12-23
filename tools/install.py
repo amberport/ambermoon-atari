@@ -13,6 +13,14 @@ GAME_FILES is what you have: the Amiga folder Amberfiles, a folder above it, a
 zip as downloaded, or the disk images (a folder with the ADF, DMS or IPF
 files, or one of them).
 
+Without any name (a double click) the tool looks for the game files itself,
+beside install.py and in the current folder: a folder Amberfiles (also one
+folder further down), a zip that holds AM2_CPU or disk images, or the disk
+images themselves.  It takes them if it finds exactly one; otherwise it lists
+what it found and asks you to name one.  Started without any name from a
+terminal, it waits for Enter at the end, so that a window opened by a double
+click stays until you have read it.
+
 --ym takes Big Alec's YM music, which the package does not hold either (the
 file big_alec/ambermon.snd of the SNDH archive, README.TXT).  Without it the ST
 has no music.  It can come later, on its own: install.py --ym ambermon.snd
@@ -28,8 +36,14 @@ Then copy the folder ATARI/ to the Atari and start AMBER.TOS.
 
 Checks first, copies afterwards:
 - the files are all there;
-- their version is the one the programs were built for (AMBFILES/BUILD.TXT,
-  the same comparison ENGINE.TOS makes at the start);
+- their version is the one the programs were built for.  A release package
+  serves every language of a version (PACKAGE.TXT beside this file): version
+  and date as ENGINE.TOS compares them at the start, AM2_CPU byte for byte
+  (its SHA-256), and the language must be one of the package's; then the
+  intro and extro of the language go into place (Czech and Polish get the
+  English ones) and BUILD.TXT names the language.  Without PACKAGE.TXT (a
+  build from the repository) the version line of AMBFILES/BUILD.TXT, with
+  the language;
 - save games and settings in the target that would change: it asks, and on
   yes copies them to a folder saves-DATE-TIME beside ATARI/ first.  Without a
   terminal it stops; --force replaces them without the question, after the
@@ -45,6 +59,7 @@ Usage: install.py [GAME_FILES] [--ym FILE] [--saves OLD_ATARI]
 import argparse
 import contextlib
 import filecmp
+import hashlib
 import io
 import os
 import shutil
@@ -52,6 +67,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # in a package the tools lie in tools/ below this file, in the repository
@@ -64,6 +80,12 @@ sys.path.insert(0, TOOLS)
 import game_files                                  # noqa: E402
 import game_names                                  # noqa: E402
 from build_name import game_files_version          # noqa: E402
+
+
+# the name after " / " in Text.amb -> the folder of its own intro and
+# extro in a package (tools/make_packages.py, LANGUAGES)
+LANGUAGE_CODES = {"Deutsch": "de", "English": "en", "French": "fr",
+                  "Czech": "cz", "Polish": "pl"}
 
 
 class Error(Exception):
@@ -163,20 +185,71 @@ def built_for(target):
     return None
 
 
-def check_version(amberfiles, target):
-    """As tools/build_name.py writes it into BUILD.TXT."""
-    built = built_for(target)
-    if built is None:
-        raise Error("BUILD.TXT does not name the game files")
+def read_package():
+    """PACKAGE.TXT of a release package (tools/make_packages.py), or None:
+    dict(version, am2_cpu, languages = {name in Text.amb: folder below
+    languages/})."""
+    try:
+        with open(os.path.join(HERE, "PACKAGE.TXT"), encoding="ascii") as f:
+            lines = [line.split(None, 1) for line in f.read().splitlines()[1:] if line]
+    except OSError:
+        return None
+    package = dict(languages={})
+    for key, value in lines:
+        if key == "language":
+            name, code = value.split()
+            package["languages"][name] = code
+        else:
+            package[key.lower()] = value
+    return package
+
+
+def write_build_txt(target, version):
+    """BUILD.TXT as the build of this language writes it: the package's
+    names the version only (tools/build_name.py)."""
+    path = os.path.join(target, "BUILD.TXT")
+    with open(path, encoding="latin1") as f:
+        lines = f.read().splitlines()[:2]
+    with open(path, "w", encoding="latin1", newline="\r\n") as f:
+        f.write("%s\n%s\nfor the game files %s\n" % (lines[0], lines[1], version))
+
+
+def am2cpu_hash(amberfiles):
+    with open(os.path.join(amberfiles, "AM2_CPU"), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def check_version(amberfiles, target, package):
+    """-> the game files' version lines as tools/build_name.py writes them
+    into BUILD.TXT, and the folder of the language's intro and extro (None
+    without a package)."""
     with contextlib.redirect_stderr(io.StringIO()):     # its notes
         lines = game_files_version(amberfiles)
     found = " ".join(bytes(c for c in v if c >= 32).decode("latin1") for v in lines)
-    if found != built:
-        raise Error("these programs are for\n  %s\nbut your game files are\n  %s\n"
-                    "Take the package of your version.  If there is none, try the same\n"
-                    "language in another version, or build from the source (README.TXT)."
-                    % (built, found))
-    return found
+    if package is None:
+        built = built_for(target)
+        if built is None:
+            raise Error("BUILD.TXT does not name the game files")
+        if found != built:
+            raise Error("these programs are for\n  %s\nbut your game files are\n  %s\n"
+                        "Take the package of your version, or build from the source "
+                        "(README.TXT)." % (built, found))
+        return found, None
+    version, _, language = found.partition(" / ")
+    names = ", ".join(package["languages"])
+    if version != package["version"]:
+        raise Error("these programs are for\n  %s (%s)\nbut your game files are\n  %s\n"
+                    "Take the package of your version, or build from the source "
+                    "(README.TXT)." % (package["version"], names, found))
+    if language not in package["languages"]:
+        raise Error("these programs are for\n  %s (%s)\nbut your game files are in %s.\n"
+                    "Build from the source (README.TXT)."
+                    % (package["version"], names, language or "no language named"))
+    if am2cpu_hash(amberfiles) != package["am2_cpu"]:
+        raise Error("your game files are %s, but their AM2_CPU is not the one\n"
+                    "these programs were built from.  Build from the source (README.TXT)."
+                    % found)
+    return found, package["languages"][language]
 
 
 def kept_names():
@@ -249,6 +322,54 @@ def back_up(files, target):
     return folder
 
 
+DISK_IMAGES = (".adf", ".dms", ".ipf")
+
+
+def holds_game(zip_path):
+    """True if the zip holds AM2_CPU or disk images (not a release package)."""
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            names = [n.rstrip("/").split("/")[-1].lower() for n in z.namelist()]
+    except (zipfile.BadZipFile, OSError):
+        return False
+    return any(n == "am2_cpu" or n.endswith(DISK_IMAGES) for n in names)
+
+
+def find_game_files():
+    """Without a name: -> (the one place found or None, every place found,
+    folders searched)."""
+    folders = []
+    for d in (HERE, os.getcwd()):
+        d = os.path.abspath(d)
+        if d not in folders:
+            folders.append(d)
+    found = []
+
+    def add(path):
+        path = os.path.abspath(path)
+        if path not in found:
+            found.append(path)
+
+    for d in folders:
+        entries = sorted(os.listdir(d))
+        if any(n.lower().endswith(DISK_IMAGES) for n in entries):
+            add(d)
+        for n in entries:
+            f = os.path.join(d, n)
+            if os.path.isfile(f) and n.lower().endswith(".zip") and holds_game(f):
+                add(f)
+            elif os.path.isdir(f):
+                if n.lower() == "amberfiles" and os.path.isfile(os.path.join(f, "AM2_CPU")):
+                    add(f)
+                    continue
+                with contextlib.suppress(OSError):
+                    for m in sorted(os.listdir(f)):
+                        g = os.path.join(f, m)
+                        if m.lower() == "amberfiles" and os.path.isfile(os.path.join(g, "AM2_CPU")):
+                            add(g)
+    return (found[0] if len(found) == 1 else None), found, folders
+
+
 def find_ym(game_files):
     """-> (Big Alec's SNDH or None, packed SNDH files seen, folders searched)."""
     folders = []
@@ -286,7 +407,8 @@ def extract_ym(sndh, temp):
     return os.path.join(out, "AMBERYM.BIN")
 
 
-ENGINES = (("Falcon", "ENGINE.TOS"), ("TT", "ENGINETT.TOS"), ("ST", "ENGINEST.TOS"))
+ENGINES = (("Falcon", "ENGINE.TOS"), ("TT", "ENGINETT.TOS"), ("ST", "ENGINEST.TOS"),
+           ("ST mono", "ENGINEMO.TOS"))
 
 
 def settings(target):
@@ -313,7 +435,7 @@ def machines(target, ym):
     for name, engine in ENGINES:
         if not os.path.isfile(os.path.join(target, engine)):
             continue
-        if name != "ST" and inf.get("VARIANT") == "ST":
+        if name in ("Falcon", "TT") and inf.get("VARIANT") == "ST":
             text = "the ST's game and intros (VARIANT=ST), " + (off if music == "OFF" else ym_text)
         elif name == "Falcon":
             text = "game and intros, " + {
@@ -321,7 +443,10 @@ def machines(target, ym):
                 "YM": "YM music (MUSIC=YM)" if ym else "MUSIC=YM, but YM music: missing",
             }.get(music, "Thalion's music (DSP)")
         elif name == "TT":
-            text = "game, %s; intros silent for now" % (off if music == "OFF" else ym_text)
+            text = "game and intros, " + {
+                "OFF": off,
+                "YM": "YM music (MUSIC=YM)" if ym else "MUSIC=YM, but YM music: missing",
+            }.get(music, "Thalion's music")
         else:
             text = "game and intros, " + (off if music == "OFF" else ym_text)
         rows.append((name, text))
@@ -336,27 +461,54 @@ def main():
     p.add_argument("--target", default=os.path.join(HERE, "ATARI", "AMBFILES"))
     p.add_argument("--force", action="store_true",
                    help="replace save games without asking (they are copied first)")
+    double_click = len(sys.argv) == 1 and sys.stdin.isatty()
     a = p.parse_args()
-    if not a.game_files and not a.ym and not a.saves:
-        p.error("name your game files, the YM music, the old save games, or some of them")
     r = Report()
+    code = 0
     try:
+        if not a.game_files and not a.ym and not a.saves:
+            r.step = "Game files"
+            a.game_files = look_for_game_files(r)
+            a.searched = True
         install(a, r)
     except Error as e:
         r.line("FAIL", r.step, str(e))
         print("Nothing changed.")
-        sys.exit(1)
+        code = 1
+    if double_click:
+        with contextlib.suppress(EOFError, KeyboardInterrupt):
+            input("\nPress Enter to close.")
+    sys.exit(code)
+
+
+def look_for_game_files(r):
+    """No name given: the game files found beside install.py, or Error."""
+    one, found, searched = find_game_files()
+    if one:
+        return one
+    where = "\n".join("  " + d for d in searched)
+    if not found:
+        raise Error("no game files found in:\n%s\n"
+                    "Put the zip, the disk images or the folder Amberfiles\n"
+                    "beside install.py, or name them:\n"
+                    "  python3 install.py GAME_FILES" % where)
+    raise Error("more than one set of game files found:\n%s\n"
+                "Name the one to install:\n"
+                "  python3 install.py GAME_FILES"
+                % "\n".join("  " + f for f in found))
 
 
 def install(a, r):
     target = a.target
+    package = read_package()
+    version = None
     r.step = "Programs"
     build = os.path.join(target, "BUILD.TXT")
     if not os.path.isfile(build):
         raise Error("no programs in %s: run this from the unpacked package" % target)
     with open(build, encoding="latin1") as f:
-        package = f.readline().strip()
-    print("%s: installing into %s" % (package, target))
+        title = f.readline().strip()
+    print("%s: installing into %s" % (title, target))
     print("  for the game files %s" % built_for(target))
     present = [n for n, e in ENGINES if os.path.isfile(os.path.join(target, e))]
     r.line("ok", "Programs", ", ".join(present))
@@ -371,10 +523,21 @@ def install(a, r):
             r.step = "Game files"
             source = prepare_old(find_amberfiles(a.game_files, temp), temp)
             copies = plan(source, target)
-            r.line("ok", "Game files", os.path.basename(os.path.normpath(a.game_files)))
+            r.line("ok", "Game files", os.path.normpath(a.game_files)
+                   if getattr(a, "searched", False)
+                   else os.path.basename(os.path.normpath(a.game_files)))
             r.step = "Version"
-            version = check_version(source, target)
-            r.line("ok", "Version", "matches the programs")
+            version, intro = check_version(source, target, package)
+            if intro is None:
+                r.line("ok", "Version", "matches the programs")
+            else:
+                language = version.partition(" / ")[2]
+                r.line("ok", "Version", "matches the programs, %s%s" % (
+                    language, "" if intro == LANGUAGE_CODES.get(language)
+                    else ", the intro and the ending in English"))
+                folder_in = os.path.join(HERE, "languages", intro)
+                copies += [(os.path.join(folder_in, f), os.path.join(target, f))
+                           for f in sorted(os.listdir(folder_in))]
         else:
             r.line("kept", "Game files", "already installed")
         games = len(copies)
@@ -409,6 +572,8 @@ def install(a, r):
         for q, z in copies:
             os.makedirs(os.path.dirname(z), exist_ok=True)
             shutil.copyfile(q, z)
+        if package is not None and version is not None:
+            write_build_txt(target, version)
 
     # the report of what was done, in the order of the summary
     if ym:

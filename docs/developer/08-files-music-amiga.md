@@ -71,11 +71,40 @@ File names in our strings are written with a double backslash,
 `-esc` (chapter 9), so `\\` becomes one backslash and a single one would
 start an escape.
 
-The library's texts (messages, names, templates) are in `Text.amb`.
-`Lade_texte` loads it at start; where each text lies in it is computed
-at build time (`tools/text_labels.py`, `build/textmarken.i`).
+### Text.amb
+
+The library's texts (messages, names, templates) are in `Text.amb`, and
+Thalion's code reaches them through fixed labels (`lea.l Race_names,a0`,
+`lea.l Age_txt,a0`). Where each lies in the file depends on the language
+("ALTER:012" against "AGE:012"), so the labels cannot be fixed at build
+time. Instead:
+
+- **At build time** `tools/text_labels.py` checks the structure of the
+  build's `Text.amb` and gives every text name a *slot* of `TEXT_SCHRITT`
+  bytes in `Textdaten`, in an order that does not depend on the language
+  (`build/textmarken.i`). Thalion's code is assembled against these slot
+  addresses.
+- **After the link** `tools/text_places.py` finds every place in the
+  program that holds a slot address: each longword of the TOS relocation
+  table that points into a slot. A second link with another slot width
+  must give the same list and differ in these longwords only, which proves
+  the list complete. The list goes into the program (`Text_stellen`,
+  `build/textstellen.i`), and a final link reads it back (`--check`;
+  chapter 9, step 4 of `build_engine.sh`).
+- **At start** `Lade_texte` (`WORDS_SUP.S`) loads `Text.amb` into
+  `Textdaten`, takes it apart (`Parse_text_amb`, the same walk as
+  `text_labels.py`) and writes the real address of each name into each of
+  its places (`Write_text_places`), as TOS does with a program it loads.
+  Thalion's instructions stay as they are; only the addresses in them
+  change.
+
+So one engine fits every language of a version. If the file does not work
+out, every name is an empty text and the version check at start stops
+(chapter 3).
 
 ## Music: three ways to the speaker
+
+Why the music takes these ways: [C5](concepts-5-music.md).
 
 ```
 Thalion's Set_music (HULL/VARIOUS.S)
@@ -101,11 +130,29 @@ routine, the "music on" byte and the choice; four more fields let the DSP
 keep the samples of Thalion's player in AM2_CPU. `MUSIK_SUP.S` fills the
 block for the game. `Mischer_remove` stops the DSP and writes back the
 sound registers saved at start, so the desktop clicks again afterwards.
+The CPU's DMA ring is a block of ST-RAM (`Mxalloc` mode 0, the sound DMA
+reads nothing else), taken once per run in `mu_ring_holen` and cleared
+there, because the DMA plays it at once and free memory from TOS holds
+the bytes of the program before.
+
+**On the TT** the processor mixer plays on the STE/TT DMA sound, which has
+neither the Falcon's 16-bit sound nor the sound system's functions: 8-bit
+stereo at 12 517 Hz, 250 samples per tick (the tick runs at 50.07 Hz), a
+ring of 8 pieces of 500 bytes in ST-RAM. `MISCHER.S` writes the DMA
+registers directly (`mx_tt_dma`: start and end at `$FF8903` to `$FF8913`,
+mode `$FF8921`, control `$FF8901`) and reads the playback counter for the
+tick as the Falcon's mixer does. A byte volume table lets two channels per
+side add up without clipping. The cookie `_SND` must have bit 1 (8-bit DMA
+sound), else the TT stays silent; `Mischer_remove` stops the DMA and writes
+`$FF8921` back. In Hatari (TT, 32 MHz) the mixer and Thalion's player take
+about 2.6 % of the time; a real TT has not been tried yet. The
+intro and the extro play through the same code.
 
 `MUSIC=` in `AMBFILES\AMBER.INF` (`shared/SETTINGS.S`, read once by
 `MAIN.S`) chooses at start: `OFF`, `DSP` (default), `CPU`, `YM`. The ST
-and the TT always play YM (`MACHINE_YM_ONLY`, the mixers are left out of
-their builds); there only `OFF` counts. The YM block (player and
+always plays YM (`MACHINE_YM_ONLY`, the mixers are left out of its build);
+there only `OFF` counts. The TT has no DSP: `CPU` is its default and `DSP`
+in the file means `CPU`; `YM` stays the choice for Big Alec's version. The YM block (player and
 pieces) comes at build time from the SNDH archive's
 `big_alec/ambermon.snd` (`tools/ym_extract.py --sndh`, `AMBER_YMSNDH`).
 The SNDH version drives the player with MFP Timer A and B, but Timer B
@@ -124,6 +171,45 @@ line per piece, Thalion's number (1-32), then the YM subtune of
 silent, of two lines the last counts. Without the file the template
 `tools/musik_ym.inf`, assembled in as `ym_inf_vorgabe`, applies. For
 players: `docs/testers/install-and-music.md`.
+
+### What DMA music would cost on an STE or Mega STE
+
+The ST programs play the YM. What Thalion's own music would cost there on the
+DMA sound has been measured with a program of its own, `DMAMESS.TOS`
+(`tools/dmamess/`, mixer `MUSIK_STE.S`); it is not part of the game or of a
+package.
+
+Measured on a real Mega STE (TOS 2.06, 4 MB, 50 Hz), Thalion's song 14, ten
+seconds per value. The first table is the share of the processor the whole
+music takes, interrupts included, found from how far an idle loop gets with and
+without it:
+
+| Mode | YM | DMA 6 258 Hz stereo | DMA 12 517 Hz stereo | idle loop, against 8 MHz |
+|---|---|---|---|---|
+| 8 MHz | 2.4 % | 20.8 % | 31.8 % | 1.00 |
+| 16 MHz, no cache | 2.3 % | 20.1 % | 31.2 % | 1.00 |
+| 16 MHz, cache | 1.4 % | 12.2 % | 17.8 % | 2.02 |
+
+The time per tick, 50 ticks a second, mean and maximum in µs:
+
+| Mode | Thalion's player (at 6 258 Hz) | mixer, 6 258 Hz | mixer, 12 517 Hz |
+|---|---|---|---|
+| 8 MHz | 805, 1 796 | 3 043, 3 489 | 5 276, 6 067 |
+| 16 MHz, no cache | 747, 1 848 | 3 058, 3 619 | 5 159, 5 833 |
+| 16 MHz, cache | 476, 1 250 | 1 761, 2 291 | 2 843, 3 333 |
+
+- **The mixer is the cost**, about four to seven times the player. The YM needs no
+  mixer.
+- **16 MHz without the cache gives a Mega STE nothing**, for this program, as
+  one would expect of code that waits for the 8 MHz bus at every access. Only
+  the cache doubles its speed.
+- **Hatari's Mega STE agrees with the hardware** within 0.3 percentage points in
+  every value of the first table.
+- The mixer never fell behind playback.
+
+The limits: this is one song, and in the measured stretch only three of its four
+channels play, so it is lighter than the average. And it was measured outside
+the game, with nothing else running.
 
 ## Fantasy intro, intro, extro
 

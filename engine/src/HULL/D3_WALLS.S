@@ -1511,5 +1511,5 @@ tpl_move:	TC_PAIR_LOOP	move,12
 	INCLUDE	"src/HULL/D3_TEX.S"	; the renderer's forms (E33)
 
 	IFD	FRAME_CLOCK
-	INCLUDE	"src/HULL/FRAME_CLOCK.S"	; measuring build (handover-st-2026-11-12)
+	INCLUDE	"src/HULL/FRAME_CLOCK.S"	; measuring build (docs/archiv/handover-st-2026-11-12.md)
 	ENDC

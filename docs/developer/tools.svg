@@ -17,7 +17,7 @@
   <text x="352" y="80" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">2 · Build-time extracts</text>
   <text x="352" y="97" font-size="12" fill="#333" xml:space="preserve">am2cpu_extract.py, am2cpu_code.py,</text>
   <text x="352" y="114" font-size="12" fill="#333" xml:space="preserve">am2cpu_read.py, am2cpu_places.py,</text>
-  <text x="352" y="131" font-size="12" fill="#333" xml:space="preserve">text_labels.py, thalion_prepare.py,</text>
+  <text x="352" y="131" font-size="12" fill="#333" xml:space="preserve">text_labels.py, text_places.py,</text>
   <text x="352" y="148" font-size="12" fill="#333" xml:space="preserve">amiga_programm.py, amiga_places.py,</text>
   <text x="352" y="165" font-size="12" fill="#333" xml:space="preserve">fantasy_auszug.py, ym_extract.py …</text>
   <rect x="656" y="60" width="280" height="124" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>

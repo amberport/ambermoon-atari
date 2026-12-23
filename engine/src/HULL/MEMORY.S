@@ -684,6 +684,7 @@ me_ok:	rts
 ; Both find the entry as Mem_eintrag does, inline (T59).
 ; ***************************************************************************
 Claim_pointer:
+	STEP_CLAIM			; (ST_STEPS.S)
 	move.l	a0,-(sp)
 	move.l	d1,-(sp)
 	moveq	#0,d1

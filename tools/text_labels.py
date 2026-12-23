@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""text_labels.py -- Thalion's text names as labels in Text.amb, at build time.
-
-DEVIATION (goal 2) D5: the positions of the
-library's texts inside Text.amb are fixed at build time.
+"""text_labels.py -- Thalion's text names as labels for Text.amb, at build time.
 
 In the original the library's texts are in AM2_CPU: race, class and spell
 names, the templates of the character page ("AGE:012"), the headlines.  The
@@ -13,11 +10,21 @@ code addresses them through fixed labels:
     lea.l Age_nr,a0 / jsr DecL_convert                ; writes into Age_txt
     lea.l Age_txt,a0 / jsr Put_text_line
 
-The library loads the whole file into ``Textdaten`` at run time
-(``Lade_texte``, HULL/WORDS_SUP.S; goal 2).  **Where** each name lies in it
-is fixed here, at build time: ``Age_nr`` - ``Age_txt`` depends on the language
-("ALTER:012" against "AGE:012"), but Thalion computes with two fixed labels.
-Another version means building again, as with the AM2_CPU extract.
+The library loads the whole file into ``Textdaten`` at run time and works out
+**where** each name lies in it (``Lade_texte``, HULL/WORDS_SUP.S; goal 2).
+``Age_nr`` - ``Age_txt`` depends on the language ("ALTER:012" against
+"AGE:012"), so the labels cannot be fixed at build time; until 2026-12-10 they
+were (D5), and the engine fitted one language only.
+
+**How.**  Each name gets a *slot* of ``TEXT_SCHRITT`` bytes in ``Textdaten``,
+in an order that does not depend on the language (``slots()``).  Thalion's
+code is assembled against these slot addresses.  After the link
+``tools/text_places.py`` finds every place in the program that holds such an
+address (the TOS relocation table) and writes the list into the program
+(``Text_stellen``); ``Lade_texte`` takes the file apart the way
+``parse_text_amb`` does, one offset per slot (``Text_lage``), and writes the
+real address into every place.  Thalion's instructions stay as they are; only
+the addresses in them change, as TOS changes them when it loads a program.
 
 **Layout of Text.amb 1.20** (18,526 bytes unpacked, worked out 2026-09-28):
 
@@ -34,11 +41,13 @@ Another version means building again, as with the AM2_CPU extract.
 5. The two version lines, two bytes (unknown) before them, zeros after them.
 
 This file assigns the names, by content and by the call sites in Thalion's
-source.  The tool checks the layout and stops if it does not work out.
+source.  It checks the layout against the build's own Text.amb and stops if
+it does not work out; the output does not depend on that file.
 
-Output ``build/textmarken.i``: a BSS block ``Textdaten`` of the file's size,
-Thalion's names as real labels at their offsets, and ``TEXT_LAENGE``.  No game
-data, only offsets -- still not for the repository (``build/``).
+Output ``build/textmarken.i``: the BSS block ``Textdaten`` with Thalion's names
+as labels on their slots, ``Text_lage`` (one offset word per slot, filled at
+run time), and ``Text_aufbau``, what ``Lade_texte`` needs to know of the
+layout (counts, which part-4 texts carry a name and how many number fields).
 
 Usage:  text_labels.py [--amberfiles DIR] [--out build/textmarken.i]
 """
@@ -251,6 +260,55 @@ def parse_text_amb(d):
     return labels, len(d)
 
 
+def slots():
+    """Thalion's names in slots, in the order in which Lade_texte works the
+    file out: [[names], ...].  Names in one slot always lie at the same place
+    (Weltname_1 is single text 0 in every version)."""
+    aliases = {}
+    for nr, name in NAMED_TEXTS.items():
+        aliases.setdefault(nr, []).append(name)
+    z = [["Textamb_%d" % nr] + aliases.get(nr, []) for nr in range(PART1_COUNT)]
+    z.append(["Prompts"])
+    for name in LISTS:
+        z.append([name])
+        if name == "Spell_class_names":
+            z.append(["Magic_txt"])
+    for name, nr_names in SINGLES:
+        if name:
+            z.append([name])
+        z += [[n] for n in nr_names]
+    z += [[n] for n in VERSION]
+    return z
+
+
+# The slot width and the buffer.  TEXT_SCHRITT must be larger than any
+# offset Thalion adds to a name (Goldfood_txt+10); text_places.py proves that
+# by a second link with another width.  TEXT_PUFFER holds the largest Text.amb
+# (1.21/1.22 French: 18,602 bytes) with room to spare, and the slots.
+TEXT_SCHRITT = 160
+TEXT_PUFFER = 24576
+# Lade_texte's own "lea Textdaten" must not count as a place: the slots start
+# one width behind Textdaten.
+LIST_MAGIC = LISTS.index("Spell_class_names")
+
+
+def offsets(d):
+    """-> one offset per slot for the unpacked Text.amb d (the reference for
+    Lade_texte, text_places.py's check); stops if the layout does not fit."""
+    labels, _ = parse_text_amb(d)
+    where = {}
+    for o, names in labels.items():
+        for name in names:
+            where[name] = o
+    z = []
+    for names in slots():
+        places = {where[n] for n in names}
+        if len(places) != 1:
+            error("names %s lie apart" % ", ".join(names))
+        z.append(places.pop())
+    return z
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--amberfiles", default=None,
@@ -264,30 +322,54 @@ def main():
     if len(parts) != 1:
         error("Text.amb: %d parts, expected one (%s)" % (len(parts), kind))
     d = bytes(parts[0])
-    labels, length = parse_text_amb(d)
-
-    z = ["; build/textmarken.i -- written by tools/text_labels.py from Text.amb.",
-         "; Do not edit.  Lade_texte (HULL/WORDS_SUP.S) fills the block at run",
-         "; time; only the offsets are here.",
-         "",
-         "TEXT_LAENGE\tequ\t%d" % length,
-         "",
-         "\tSECTION\tFast_BSS,bss",
-         "\teven",
-         "Textdaten:"]
-    last = 0
-    for o in sorted(labels):
-        if o > last:
-            z.append("\tds.b\t%d" % (o - last))
-        for name in labels[o]:
-            z.append("%s:\t\t\t; $%04X" % (name, o))
-        last = o
-    z.append("\tds.b\t%d" % (length - last))
-    z.append("\teven")
+    if len(d) > TEXT_PUFFER:
+        error("Text.amb: %d bytes, more than TEXT_PUFFER (%d)" % (len(d), TEXT_PUFFER))
+    offsets(d)                              # the layout fits this file
+    z = slots()
+    if (len(z) + 1) * TEXT_SCHRITT > TEXT_PUFFER:
+        error("%d slots of %d bytes do not fit TEXT_PUFFER" % (len(z), TEXT_SCHRITT))
+    # part 4 for Lade_texte: per text $80 when it carries a name, plus the
+    # number of its number fields
+    teil4 = [(0x80 if name else 0) + len(nr) for name, nr in SINGLES]
+    out = ["; build/textmarken.i -- written by tools/text_labels.py.  Do not edit.",
+           "; Thalion's text names on slots of Textdaten; Lade_texte (HULL/WORDS_SUP.S)",
+           "; loads Text.amb, works out where each name lies (Text_lage) and writes",
+           "; the address into every place tools/text_places.py listed (Text_stellen).",
+           "; Nothing in here depends on the language or the game files.",
+           "",
+           "\tIFND\tTEXT_SCHRITT",
+           "TEXT_SCHRITT\tequ\t%d\t\t; text_places.py links once more with another" % TEXT_SCHRITT,
+           "\tENDC",
+           "TEXT_PUFFER\tequ\t%d" % TEXT_PUFFER,
+           "TEXT_FAECHER\tequ\t%d\t\t; slots" % len(z),
+           "",
+           "\tSECTION\tFast_DATA,data",
+           "\teven",
+           "; the layout of Text.amb that Lade_texte checks and works out",
+           "Text_aufbau:",
+           "\tdc.w\t%d\t\t; part 1: single texts" % PART1_COUNT,
+           "\tdc.w\t%d\t\t; part 3: lists" % len(LISTS),
+           "\tdc.w\t%d\t\t; the list whose eighth text is Magic_txt" % LIST_MAGIC,
+           "\tdc.w\t%d\t\t; part 4: texts" % len(teil4)]
+    for i in range(0, len(teil4), 16):
+        out.append("\tdc.b\t" + ",".join("$%02X" % b for b in teil4[i:i + 16]))
+    out += ["\teven",
+            "",
+            "\tSECTION\tFast_BSS,bss",
+            "\teven",
+            "Text_lage:\tds.w\tTEXT_FAECHER\t; offset of each slot in Textdaten",
+            "Textdaten:",
+            "\tds.b\tTEXT_SCHRITT"]
+    for names in z:
+        out += ["%s:" % n for n in names]
+        out.append("\tds.b\tTEXT_SCHRITT")
+    out += ["\tds.b\tTEXT_PUFFER-(TEXT_FAECHER+1)*TEXT_SCHRITT",
+            "Textdaten_ende:",
+            "\teven"]
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
-    open(a.out, "w").write("\n".join(z) + "\n")
-    print("  Text.amb: %d bytes, %d labels -> %s" %
-          (length, sum(len(v) for v in labels.values()), a.out))
+    open(a.out, "w").write("\n".join(out) + "\n")
+    print("  Text.amb: %d bytes, %d names in %d slots -> %s" %
+          (len(d), sum(len(n) for n in z), len(z), a.out))
 
 
 if __name__ == "__main__":

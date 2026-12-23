@@ -31,7 +31,7 @@
   <rect x="256" y="246" width="216" height="74" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
   <text x="268" y="266" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">2 · Library data</text>
   <text x="268" y="283" font-size="12" fill="#333" xml:space="preserve">am2cpu_extract.py, ..._code.py,</text>
-  <text x="268" y="300" font-size="12" fill="#333" xml:space="preserve">text_labels.py, intro_auszug.py</text>
+  <text x="268" y="300" font-size="12" fill="#333" xml:space="preserve">text_labels.py (text slots)</text>
   <rect x="488" y="246" width="216" height="74" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
   <text x="500" y="266" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">3 · Constants</text>
   <text x="500" y="283" font-size="12" fill="#333" xml:space="preserve">ambchest.py: our constants</text>
@@ -51,7 +51,7 @@
   <text x="36" y="386" font-size="12" fill="#333" xml:space="preserve">build_engine.sh: the DSP mixer</text>
   <text x="36" y="403" font-size="12" fill="#333" xml:space="preserve">(a56 or musik_dsp.dsp), export lists,</text>
   <text x="36" y="420" font-size="12" fill="#333" xml:space="preserve">vasm -m68030 -esc -align engine.s and</text>
-  <text x="36" y="437" font-size="12" fill="#333" xml:space="preserve">spiel.s, vlink -b ataritos → ENGINE.TOS;</text>
+  <text x="36" y="437" font-size="12" fill="#333" xml:space="preserve">spiel.s, vlink, text_places.py → ENGINE.TOS;</text>
   <text x="36" y="454" font-size="12" fill="#333" xml:space="preserve">68000 cross-check; fantasy intro, intro,</text>
   <text x="36" y="471" font-size="12" fill="#333" xml:space="preserve">extro (amiga_programm.py: K1, K2, K3),</text>
   <text x="36" y="488" font-size="12" fill="#333" xml:space="preserve">loader, source checks, appendices</text>

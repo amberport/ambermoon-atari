@@ -196,6 +196,54 @@ Colours are tables, not copies, so a new colour set rebuilds 9 KB of
 tables and no form. Data Thalion's code reads itself (the fill colours, the
 horizon) stay with the library.
 
+### The concept in short
+
+A form is a **second copy of one wall block, laid out for the renderer's
+loop instead of for Thalion's**. Three questions give the whole idea.
+
+**What is it a copy of?** Thalion stores a wall texel as four bits spread
+over four plane bytes. To draw a texel, the plain loop picks its bits out
+of the longword with a shift and a mask, then reads the buffer's longword,
+clears the point's bits, sets the new ones and writes it back. On a 68000
+a shift costs two cycles per bit, and this is done for every point of
+every column. The form holds the same texels as plain numbers, one per
+entry, **already shifted to where the loop needs them**. The shifting and
+masking happen once, when the form is made, not once per point and frame.
+
+**What does the loop do with them?** It adds two numbers into an index
+and reads a table. Take two neighbouring points of a column, in columns 2
+and 3 of a group of eight (the values are made up):
+
+```
+left texel   colour code 5   -> its W word holds  5 << 6 = 320
+right texel  colour code 3   -> its B byte holds  3 << 2 =  12
+                                                 index    332  = $14C
+table entry at $14C (the pair in columns 2 and 3), for the frame's colours:
+   code 5 is register 9  = 1001      code 3 is register 4 = 0100
+   plane 0: left bit 1, right bit 0  -> bit 5            = $20
+   plane 1: left bit 0, right bit 0                       = $00
+   plane 2: left bit 0, right bit 1  -> bit 4            = $10
+   plane 3: left bit 1, right bit 0  -> bit 5            = $20
+   the entry is the longword $20 00 10 20, all four planes at once
+```
+
+The loop ORs such entries for the pairs of a row and writes the group's
+longword once. No shift, no mask, and the colour mapping is done too,
+because the table was built for the frame's colours.
+
+**Why a table, and why is the colour in it?** The picture must be the
+bytes Thalion's loop would have written, in the colours of the moment
+(light level, palette of the screen area). So the colour goes into the
+table and not into the form: a new colour set rebuilds the tables (9 KB)
+and leaves every form alone.
+
+**Why a second copy, never a replacement?** Thalion's code loaded the
+block and keeps it, by handle, in its memory lists; goal 1 leaves that
+data as it is. So the form is the renderer's own business: made while the
+view stands and there is time, kept as long as its block lives, dropped
+when memory is short, and the game runs without it, as the three ways
+below show.
+
 ### The two layouts
 
 A wall is 128 × 80 texels; Thalion stores it as 80 rows of 64 bytes.

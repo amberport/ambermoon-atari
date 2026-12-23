@@ -81,7 +81,9 @@ lists of mouse areas and keys, and its **raster list** (which palette
 applies from which line, C2). `HULL/MODULE_C.S` keeps them on a
 stack. Opening the inventory pushes a module on top of the map; closing
 it pops it, and the map is back. The main loop draws the top module and
-hands it the input.
+hands it the input. [G1](game-1-modules.md) has the whole story;
+what the maps start is in [G2](game-2-maps-and-events.md), a combat
+in [G3](game-3-combat.md).
 
 ### `HULL/`: Thalion's toolkit
 
@@ -213,8 +215,10 @@ the hardware is its own (`TT.S`).
 held is also in the game files, and goal 2 of the project says to read
 those as they are: the library's 85 texts (messages, names, templates)
 come from `Text.amb`, the item table from `Objects.amb`, the button
-graphics from their own file. The build only computes where in
-`Text.amb` each text lies (`tools/text_labels.py`).
+graphics from their own file. Where in `Text.amb` each text lies depends
+on the language; the engine works it out at start and writes the
+addresses into Thalion's code, so one engine fits every language of a
+version.
 
 **4. The include file, rebuilt.** The 119 constants and 12 macros are in
 `tools/originalcode/vorspann.i`. A constant there means what Thalion
@@ -247,3 +251,9 @@ C1 to C3 take the hard problems of the second way one at a time:
 [files unpacked while playing](concepts-3-files-at-run-time.md).
 C4 follows the 3D renderer: how ours draws Thalion's picture with fewer
 memory accesses, [fast paths and forms](concepts-4-3d-fast-paths.md).
+C5 gives Thalion's music player a Paula it can write to:
+[music without a Paula](concepts-5-music.md).
+C6 fits Thalion's 32 colours into the ST's 16 registers:
+[thirty-two colours on sixteen registers](concepts-6-st-colours.md).
+C7 follows one 2D frame: what is written once, on a change and in every
+frame, [the 2D screen](concepts-7-2d-screen.md).

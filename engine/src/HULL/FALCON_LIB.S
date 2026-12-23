@@ -203,75 +203,141 @@ pub_plnext:
 ; Box_fuellen -- the fill of Draw_box, line by line with the bank per span.
 ;   IN : as Draw_box leaves them: a0 = first block of the first line, a2 =
 ;        first line, a3 = Thalion's colour, d0 = offset in the first block,
-;        d2 = width in pixels, d3 = lines - 1.  The caller saves the
-;        registers.
+;        d2 = width in pixels, d3 = lines - 1.  Draw_box saves d0-d7/a0-a3;
+;        d6, a1 and a4-a6 are saved here as well.
+;
+; The cut of a line is the same in every line, so it is worked out once: the
+; mask of a first part block (d5), the number of whole blocks (d6), the mask
+; of a last part block (d7).  The colour changes only at the bank limit
+; (Farbbank_spanne, finding 271); there fb_farbe makes its plane words once:
+; whole blocks then take four move.l from registers, part blocks one
+; and/or per plane pair from the tables.  Same pixels as the plane by plane
+; loop before (automap profile 2026-12-18: 23 % of the frame there).
 ; ***************************************************************************
+	IFNE	PLANES-8
+	fail	"Box_fuellen: whole blocks are written as four longwords (8 planes)"
+	ENDC
 Box_fuellen:
-	clr.w	fb_grenze		; die erste Zeile fragt immer
+	movem.l	d6/a1/a4-a6,-(sp)	; d6, a1: the register check knows the old set
+	; ---- the cut of a line ----
+	move.w	#$FFFF,d5
+	lsr.w	d0,d5			; first block from the offset on
+	move.w	d0,d1
+	add.w	d2,d1			; offset + width
+	cmp.w	#16,d1
+	bhi.b	fb_mehr
+	moveq	#16,d6			; all in one block: cut its right side
+	sub.w	d1,d6
+	move.w	#$FFFF,d7
+	lsl.w	d6,d7
+	and.w	d7,d5
+	moveq	#0,d6
+	moveq	#0,d7
+	bra.b	fb_geo
+fb_mehr:
+	sub.w	#16,d1			; pixels behind the first block
+	move.w	d1,d6
+	lsr.w	#4,d6			; whole blocks
+	and.w	#15,d1
+	moveq	#0,d7
+	tst.w	d1
+	beq.b	fb_geo
+	move.w	#$FFFF,d7
+	lsr.w	d1,d7
+	not.w	d7			; the first d1 pixels of the last block
+fb_geo:
+	cmp.w	#$FFFF,d5
+	bne.b	fb_teil
+	addq.w	#1,d6			; a whole first block counts as whole
+	moveq	#0,d5
+fb_teil:
+	; the masks as longwords for a pair of planes, and inverted
+	move.w	d5,d1
+	swap	d1
+	move.w	d5,d1
+	move.l	d1,fb_m1
+	not.l	d1
+	move.l	d1,fb_n1
+	move.w	d7,d1
+	swap	d1
+	move.w	d7,d1
+	move.l	d1,fb_m2
+	not.l	d1
+	move.l	d1,fb_n2
+	clr.w	fb_grenze		; the first line always asks
 fb_row:
-	; ---- Farbe dieser Zeile, dieselbe Regel wie Zeilenfarbe (0 bleibt 0,
-	; ab 32 fertig, sonst mit der Bank).  Neu gefragt wird erst an der
-	; Grenze der Bank (Farbbank_spanne, Erkenntnis 271) ----
 	move.w	a2,d1
 	cmp.w	fb_grenze,d1
 	bcs.b	fb_farbe_gilt
-	move.l	d0,-(sp)
-	move.w	a2,d0
-	bsr	Farbbank_spanne
-	move.w	d1,fb_grenze
-	move.w	a3,d4
-	beq.b	fb_farbe_fertig		; 0 bleibt 0
-	cmp.w	#1<<Data_depth,d4
-	bcc.b	fb_farbe_fertig		; schon eine Schirmfarbe
-	or.w	d0,d4
-fb_farbe_fertig:
-	move.l	(sp)+,d0
+	bsr	fb_farbe
 fb_farbe_gilt:
 	addq.w	#1,a2
 	move.l	a0,a1
-	move.w	d2,d6			; verbleibende Pixel
-	move.w	d0,d7			; Versatz im ersten Block
-fb_blk:
-	move.w	#$FFFF,d5		; Maske der betroffenen Pixel
-	lsr.w	d7,d5
+	tst.w	d5
+	beq.b	fb_mitte
+	lea	fb_t1,a6		; first part block
+	REPT	PLANES/2
+	move.l	(a1),d0
+	and.l	fb_n1,d0
+	or.l	(a6)+,d0
+	move.l	d0,(a1)+
+	ENDR
+fb_mitte:
 	move.w	d6,d1
-	add.w	d7,d1
-	cmp.w	#16,d1
-	bcc.b	fb_full
-	move.w	#$FFFF,d1
-	move.w	d6,d5
-	add.w	d7,d5
-	sub.w	#16,d5
-	neg.w	d5
-	lsl.w	d5,d1
-	move.w	#$FFFF,d5
-	lsr.w	d7,d5
-	and.w	d1,d5
-fb_full:
-	movem.l	d2/d6/a1,-(sp)
-	moveq	#0,d1			; Ebene
-fb_pl:	move.w	(a1),d2
-	move.w	d5,d6
-	not.w	d6
-	and.w	d6,d2			; Pixel freiraeumen
-	btst	d1,d4
-	beq.b	fb_zero
-	or.w	d5,d2
-fb_zero:
-	move.w	d2,(a1)+
-	addq.w	#1,d1
-	cmp.w	#PLANES,d1
-	bne.b	fb_pl
-	movem.l	(sp)+,d2/d6/a1
-	lea	TROW(a1),a1
-	move.w	#16,d1
-	sub.w	d7,d1			; in diesem Block erledigt
-	sub.w	d1,d6
-	moveq	#0,d7
-	tst.w	d6
-	bgt.b	fb_blk
+	subq.w	#1,d1
+	bmi.b	fb_rest
+fb_voll:
+	move.l	d2,(a1)+		; planes 0 and 1
+	move.l	d4,(a1)+
+	move.l	a4,(a1)+
+	move.l	a5,(a1)+		; planes 6 and 7: a1 is one block on
+	dbf	d1,fb_voll
+fb_rest:
+	tst.w	d7
+	beq.b	fb_zeile
+	lea	fb_t2,a6		; last part block
+	REPT	PLANES/2
+	move.l	(a1),d0
+	and.l	fb_n2,d0
+	or.l	(a6)+,d0
+	move.l	d0,(a1)+
+	ENDR
+fb_zeile:
 	lea	SCRROW(a0),a0
 	dbf	d3,fb_row
+	movem.l	(sp)+,d6/a1/a4-a6
+	rts
+
+; fb_farbe -- the colour of the line a2, the same rule as Zeilenfarbe (0
+; stays 0, from 32 on done, else with the bank), and its plane words: fb_c
+; the whole planes, fb_t1/fb_t2 the same under the part masks; d2/d4/a4/a5
+; = fb_c.  Changes d0, d1, d2, d4, a4, a5, a6 and fb_grenze.
+fb_farbe:
+	move.w	a2,d0
+	bsr	Farbbank_spanne		; d0 = bank, d1 = next line to ask
+	move.w	d1,fb_grenze
+	move.w	a3,d1
+	beq.b	fbf_farbe		; 0 stays 0
+	cmp.w	#1<<Data_depth,d1
+	bcc.b	fbf_farbe		; already a screen colour
+	or.w	d0,d1
+fbf_farbe:
+	lea	fb_c,a6
+	moveq	#PLANES-1,d0
+fbf_pl:	lsr.w	#1,d1			; the plane's bit to X
+	subx.w	d4,d4			; $FFFF or 0
+	move.w	d4,(a6)+
+	dbf	d0,fbf_pl
+	lea	fb_c,a6
+	moveq	#PLANES/2-1,d0
+fbf_t:	move.l	(a6)+,d1
+	move.l	d1,d4
+	and.l	fb_m1,d1
+	move.l	d1,fb_t1-fb_c-4(a6)
+	and.l	fb_m2,d4
+	move.l	d4,fb_t2-fb_c-4(a6)
+	dbf	d0,fbf_t
+	movem.l	fb_c,d2/d4/a4/a5
 	rts
 
 	SECTION	Fast_BSS,bss
@@ -279,6 +345,14 @@ fb_zero:
 pub_nz:		ds.w	64		; je Block ein Wort: wo ist die Farbe nicht null
 pub_grenze:	ds.w	1		; ab dieser Zeile die Bank neu fragen
 fb_grenze:	ds.w	1		; Draw_box: ab dieser Zeile die Bank neu fragen
+	even
+fb_c:		ds.w	PLANES		; Box_fuellen: the colour's plane words
+fb_t1:		ds.w	PLANES		; the same under the first part mask
+fb_t2:		ds.w	PLANES		; the same under the last part mask
+fb_m1:		ds.l	1		; first part mask, twice
+fb_n1:		ds.l	1		; the same inverted
+fb_m2:		ds.l	1		; last part mask, twice
+fb_n2:		ds.l	1		; the same inverted
 	SECTION	Program,code
 
 ; ***************************************************************************

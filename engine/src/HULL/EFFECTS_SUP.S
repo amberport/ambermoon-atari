@@ -25,8 +25,12 @@ Get_pixel:
 	add.l	d2,a0
 	move.w	d0,d2			; Block = x / 16
 	lsr.w	#4,d2
-	mulu.w	#TROW,d2
+	mulu.w	#SCREEN_GROUP,d2
 	add.l	d2,a0			; a0 = Blockanfang, acht Ebenen
+	; Mono leaf (docs/12a 10.4): a0 = the group's address, d0 = x, d1 =
+	; y (movem saved: d1-d3/a0-a1); OUT d4 = the colour as below, then
+	; the tail of this routine from gp_ende.
+	LAYOUT_LEAF	Mono_get_pixel
 	move.w	d0,d3			; Bitnummer im Wort
 	and.w	#15,d3
 	moveq	#15,d1
@@ -41,6 +45,7 @@ gp_l:	move.w	(a1),d3
 gp_null:
 	subq.l	#2,a1			; eine Ebene tiefer
 	dbf	d2,gp_l
+gp_ende:
 	move.w	2(sp),d1		; die Zeile (d1 war hier die Bitnummer)
 	jsr	Platz_rueck		; screen colour -> Thalion's (RASTER.S, ST_LIB.S)
 	movem.l	(sp)+,d1-d3/a0-a1
@@ -91,6 +96,7 @@ pca_out:
 	rts
 
 Pop_CA:
+	STAGE_END
 	movem.l	d0,-(sp)
 	move.l	CA_Sp,d0
 	cmp.l	#ca_bottom,d0		; Vollbild nie herunternehmen

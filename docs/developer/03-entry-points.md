@@ -49,7 +49,7 @@ and its **raster list** (which palette applies from which line; chapter
 6). The library asks the stack two things: which palette applies in this
 line, and whose queues run in the VBL. `VblQ_handler` and `ScrQ_handler`
 are never called by Thalion's source; the library did that, so ours
-does.
+does. The stack in detail: [G1](game-1-modules.md).
 
 ## Every frame: the VBL
 
@@ -118,8 +118,9 @@ names (`Mouse_int`); the keyboard is read in `Read_key`
   `vorspann.i`), the game files it was built for, "Program at $…" with
   ST-RAM or TT-RAM, the music and the coarse walls as `AMBER.INF` chose
   them, on the ST "Plain ST", and a line for a missing `AMBER.INF` or a
-  key in it the reader does not know. The ST build plays only YM
-  (`MACHINE_YM_ONLY`), so there every `MUSIC=` except `OFF` shows as YM.
+  key in it the reader does not know. The ST and mono builds play only YM
+  (`MACHINE_YM_ONLY` 1), so there every `MUSIC=` except `OFF` shows as YM;
+  the TT's page names the music it plays, as the Falcon's does.
   The same lines go fresh into `AMBFILES\START.TXT` at every start, so a
   bug report can carry them; a card that cannot be written does not stop
   the game. The page stays 5 s, a key goes on at once; keys still waiting
@@ -138,13 +139,37 @@ names (`Mouse_int`); the keyboard is read in `Read_key`
 - **After a crash:** the PC of the crash comes from the debugger or a
   savestate. PC minus the address in "Program at $…" (start page or
   `START.TXT`) is the offset in the symbol map (chapter 9).
+- **Messages for players.** What the loader, the engines, the fantasy
+  intro, the intro and the extro print on the text screen is English and
+  at most 38 characters a line, for the ST's 40 columns, and ends with
+  "Press a key." where the program waits. The engine has three: game
+  files of another version (what it was built for, what it found, and to
+  run `install.py` with this version's game files or build again from
+  them), memory that ran out (`Speicher_voll`, when `Allocate_memory` got
+  nothing: Ambermoon needs 4 MB, take out desk accessories and AUTO
+  programs) and a missing `OBJECTS.AMB`. A Falcon or TT program started
+  on another machine or monitor, the engines and the intros alike, names
+  what it needs: the Falcon's programs "Needs a Falcon030 at RGB or
+  VGA.", the TT's "Needs a TT with a colour monitor.", both followed by
+  "Start AMBER.TOS: it picks the programs for this machine.  Press a
+  key." The engines check the cookie `_MCH` before anything else
+  (`Maschine_pruefen` in `MAIN.S`, the line from `MACHINE_NEEDS` in
+  `vorspann.i`); `ENGINEST.TOS` runs on every machine and has no such
+  check. The ST's intros on a monochrome monitor say that they need a
+  colour monitor. The engine ends without a closing text.
 
 ## The program chain
 
 `lader/lader.s` becomes `AMBER.TOS`, plain 68000 code. Like Thalion's
 Amiga loader `Ambermoon` it starts the programs in turn. It looks for
 each in `AMBFILES\` first, then next to itself; a missing program is
-skipped quietly, any other load error is reported.
+skipped quietly. Any other load error is reported in a player's words:
+"Could not start" with the program's name, then the reason, "There is not
+enough free memory." when `Pexec` returns -39, otherwise that the file may
+be damaged and the `ATARI` folder should be copied from the package
+again; then the loader drops the keys still waiting, waits for a new one
+and clears the screen, so the message is read before the next program
+clears it.
 
 **One loader for every machine.** At the start it reads
 the cookie `_MCH`: high word 3 is a Falcon, which starts `FANTASY.TOS`,
@@ -152,8 +177,10 @@ the cookie `_MCH`: high word 3 is a Falcon, which starts `FANTASY.TOS`,
 starts `FANTSYTT.TOS`, `INTROTT.TOS`, `ENGINETT.TOS`, `EXTROTT.TOS`.
 Anything else, or no cookie jar
 at all (an old ST TOS), is an ST, which starts `FANTSYST.TOS`,
-`INTROST.TOS`, `ENGINEST.TOS`, `EXTROST.TOS`. A program that is
-missing is skipped.
+`INTROST.TOS`, `ENGINEST.TOS`, `EXTROST.TOS`; in ST high (`Getrez`
+gives 2: the SM124) it starts `FANTSYMO.TOS`, `INTROMO.TOS`,
+`ENGINEMO.TOS`, `EXTROMO.TOS` instead (`Rechner_waehlen`). The Falcon and
+the TT are not asked for ST high. A program that is missing is skipped.
 
 **The game variant `VARIANT`.** On the Falcon and the TT the loader
 reads `AMBER.INF` (`shared/SETTINGS.S`; `AMBFILES\` first, then beside
@@ -172,7 +199,10 @@ the machine's.
 The order: the engine with `P` (its start page alone, left out when the
 loader's own line is `C`), the fantasy intro, the intro with its start
 menu, the engine with the choice, and the extro if the game was
-completed.
+completed. After the extro the loader asks "See the ending again? (Y/N)";
+first it drops the keys still waiting (`Tasten_leeren`, `Cconis` and
+`Crawcin` until none is left), so a key that ended the extro answers
+nothing, and `Y` shows the extro once more.
 
 **Black between the programs.** At the start the loader saves the
 desktop colours, sets colour 0 black and every other colour white, so

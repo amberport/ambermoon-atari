@@ -51,7 +51,9 @@ a variable or a line in build.cfg, tools/paths.py), folder AMBER_FALCON_ORDNER (
 once by card (`karte`).
 
 Save games (SAVE*, SAVES, and everything inside the SAVE.nn folders) and
-*.INF are never touched, except for the E17 cut (2026-10-24): `ordner` and
+*.INF are never overwritten; a folder or card that lacks them gets the build's
+(start save games if SAVES is missing, an *.INF if that file is missing; not
+with `falcon`, which sends only file lines), except for the E17 cut (2026-10-24): `ordner` and
 `karte` turn an old MUSIK.INF in ATARI\\AMBFILES into AMBER.INF once and
 delete MUSIK.INF and ST.INF, as the build does.  Every mode refuses a
 program that still names MUSIK.INF or ST.INF: it was built before the cut.
@@ -92,6 +94,7 @@ FALCON_ORDNER = os.environ.get('AMBER_FALCON_ORDNER', '/g').rstrip('/')
 # every build delivers.  Every other *.TOS in a folder line stays out of
 # the package.
 SPIEL_TOS = {'AMBER.TOS', 'ENGINE.TOS', 'ENGINEST.TOS', 'ENGINETT.TOS',
+             'FANTSYMO.TOS', 'INTROMO.TOS', 'ENGINEMO.TOS', 'EXTROMO.TOS',
              'FANTASY.TOS', 'INTRO.TOS', 'EXTRO.TOS',
              'FANTSYST.TOS', 'INTROST.TOS', 'EXTROST.TOS',
              'FANTSYTT.TOS', 'INTROTT.TOS', 'EXTROTT.TOS', 'BUGREPRT.TOS'}
@@ -242,11 +245,7 @@ def tests_txt(zeilen):
             dateien[z.test].append(eintrag)
         rechner.setdefault(z.test, set()).update(RECHNER[z.rechner])
     aus = [f'Ambermoon test package, packed {time.strftime("%Y-%m-%d %H:%M")}',
-           '',
-           'One folder ATARI\\ for both machines; AMBER.TOS starts the game',
-           'on either.  Test programs lie in AMBFILES\\ and are',
-           'started there directly.  Save games and *.INF are not in the',
-           'package; the tests say which save games to copy by hand.', '']
+           '']
     aus += rundgang()
     folge = list(TITEL)                         # falcon, st, tt
     mengen = sorted({frozenset(m) for m in rechner.values()},
@@ -314,18 +313,32 @@ def gesamtbauten(zeilen):
     return liste
 
 
-def auftraege(zeilen):
-    """(source, path below ATARI/) for every file, whole builds first."""
+def auftraege(zeilen, ziel=None):
+    """(source, path below ATARI/) for every file, whole builds first.
+
+    Save games and *.INF are never overwritten.  But a target that lacks
+    them (a fresh folder) gets the build's: the start save games when
+    AMBFILES/SAVES is missing, an *.INF when that file is missing.  Without
+    SAVES the start dialog comes up wrong and the game bombs (found 2026-12-18)."""
     liste = []
+    ohne_saves = (ziel is not None and
+                  not os.path.exists(os.path.join(ziel, 'AMBFILES', 'SAVES')))
     for ordner in gesamtbauten(zeilen):
         for wurzel, _, dateien in os.walk(ordner):
             rel = os.path.relpath(wurzel, ordner)
             for d in sorted(dateien):
                 if nur_messbau(d):
                     continue
-                if not geschuetzt(os.path.join(rel, d)):
-                    liste.append((os.path.join(wurzel, d),
-                                  os.path.normpath(os.path.join(rel, d))))
+                pfad = os.path.normpath(os.path.join(rel, d))
+                if geschuetzt(pfad):
+                    if ziel is None:
+                        continue
+                    if pfad.upper().endswith('.INF'):
+                        if os.path.exists(os.path.join(ziel, pfad)):
+                            continue
+                    elif not ohne_saves:
+                        continue
+                liste.append((os.path.join(wurzel, d), pfad))
     for z in zeilen:
         if z.datei:
             liste.append((z.quelle, os.path.join('AMBFILES', z.name)))
@@ -392,7 +405,7 @@ def leeren(ordner):
 
 
 def auslegen(zeilen, ziel, echt):
-    for q, rel in auftraege(zeilen):
+    for q, rel in auftraege(zeilen, ziel):
         z = os.path.join(ziel, rel)
         if not echt:
             print(f'cp {os.path.relpath(q, WURZEL)} -> {z}')

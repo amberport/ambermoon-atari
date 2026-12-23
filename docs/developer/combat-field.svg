@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="560" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">The battlefield: thirty squares, and how they become a picture</text>
+  <text x="24" y="70" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">Combat_matrix</text>
+  <text x="40" y="120" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">0</text>
+  <rect x="60" y="92" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <rect x="106" y="92" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="127.0" y="119" font-size="15" font-weight="bold" text-anchor="middle" fill="#8a5a00" xml:space="preserve">M</text>
+  <rect x="152" y="92" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <rect x="198" y="92" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="219.0" y="119" font-size="15" font-weight="bold" text-anchor="middle" fill="#8a5a00" xml:space="preserve">M</text>
+  <rect x="244" y="92" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <rect x="290" y="92" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="40" y="166" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">1</text>
+  <rect x="60" y="138" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <rect x="106" y="138" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <rect x="152" y="138" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="173.0" y="165" font-size="15" font-weight="bold" text-anchor="middle" fill="#8a5a00" xml:space="preserve">M</text>
+  <rect x="198" y="138" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <rect x="244" y="138" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <rect x="290" y="138" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="40" y="212" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">2</text>
+  <rect x="60" y="184" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="81.0" y="211" font-size="15" font-weight="bold" text-anchor="middle" fill="#8a5a00" xml:space="preserve">M</text>
+  <rect x="106" y="184" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <rect x="152" y="184" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <rect x="198" y="184" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <rect x="244" y="184" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="265.0" y="211" font-size="15" font-weight="bold" text-anchor="middle" fill="#8a5a00" xml:space="preserve">M</text>
+  <rect x="290" y="184" width="42" height="42" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="40" y="258" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">3</text>
+  <rect x="60" y="230" width="42" height="42" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <rect x="106" y="230" width="42" height="42" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="127.0" y="257" font-size="15" font-weight="bold" text-anchor="middle" fill="#2f4f80" xml:space="preserve">P</text>
+  <rect x="152" y="230" width="42" height="42" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="173.0" y="257" font-size="15" font-weight="bold" text-anchor="middle" fill="#2f4f80" xml:space="preserve">P</text>
+  <rect x="198" y="230" width="42" height="42" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <rect x="244" y="230" width="42" height="42" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="265.0" y="257" font-size="15" font-weight="bold" text-anchor="middle" fill="#2f4f80" xml:space="preserve">P</text>
+  <rect x="290" y="230" width="42" height="42" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="40" y="304" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">4</text>
+  <rect x="60" y="276" width="42" height="42" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <rect x="106" y="276" width="42" height="42" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <rect x="152" y="276" width="42" height="42" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <rect x="198" y="276" width="42" height="42" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="219.0" y="303" font-size="15" font-weight="bold" text-anchor="middle" fill="#2f4f80" xml:space="preserve">P</text>
+  <rect x="244" y="276" width="42" height="42" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <rect x="290" y="276" width="42" height="42" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="60" y="340" font-size="12" fill="#333" xml:space="preserve">0 to 2: the monsters' rows at the start</text>
+  <text x="60" y="358" font-size="12" fill="#333" xml:space="preserve">3: both sides may stand here</text>
+  <text x="60" y="376" font-size="12" fill="#333" xml:space="preserve">4: party only; from here one can flee</text>
+  <text x="60" y="404" font-size="12" fill="#333" xml:space="preserve">A square holds a pointer to whoever</text>
+  <text x="60" y="422" font-size="12" fill="#333" xml:space="preserve">stands there, or 0.</text>
+  <text x="400" y="70" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">The window, 320 x 95 points: rows 0 to 3 of the matrix</text>
+  <rect x="400" y="92" width="544" height="161" rx="2" fill="#fffbe6" stroke="#c9b458"/>
+  <path d="M552.7,229.7 L564.7,229.7" fill="none" stroke="#b9a56a" stroke-width="1.5"/>
+  <rect x="585.9" y="184.4" width="36.3" height="45.3" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="604.0" y="212.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#8a5a00" xml:space="preserve">M</text>
+  <path d="M643.3,229.7 L655.3,229.7" fill="none" stroke="#b9a56a" stroke-width="1.5"/>
+  <rect x="676.5" y="184.4" width="36.3" height="45.3" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="694.7" y="212.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#8a5a00" xml:space="preserve">M</text>
+  <path d="M734.0,229.7 L746.0,229.7" fill="none" stroke="#b9a56a" stroke-width="1.5"/>
+  <path d="M779.3,229.7 L791.3,229.7" fill="none" stroke="#b9a56a" stroke-width="1.5"/>
+  <path d="M530.0,242.6 L542.0,242.6" fill="none" stroke="#b9a56a" stroke-width="1.5"/>
+  <path d="M584.4,242.6 L596.4,242.6" fill="none" stroke="#b9a56a" stroke-width="1.5"/>
+  <rect x="623.0" y="188.2" width="43.5" height="54.4" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="644.8" y="220.4" font-size="13" font-weight="bold" text-anchor="middle" fill="#8a5a00" xml:space="preserve">M</text>
+  <path d="M693.2,242.6 L705.2,242.6" fill="none" stroke="#b9a56a" stroke-width="1.5"/>
+  <path d="M747.6,242.6 L759.6,242.6" fill="none" stroke="#b9a56a" stroke-width="1.5"/>
+  <path d="M802.0,242.6 L814.0,242.6" fill="none" stroke="#b9a56a" stroke-width="1.5"/>
+  <rect x="474.8" y="194.0" width="54.4" height="59.0" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="502.0" y="233.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#8a5a00" xml:space="preserve">M</text>
+  <rect x="746.8" y="194.0" width="54.4" height="59.0" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="774.0" y="233.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#8a5a00" xml:space="preserve">M</text>
+  <text x="400" y="284" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">The same picture, 48 points high, in each row</text>
+  <rect x="400" y="342.4" width="34.7" height="41.6" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="400" y="404" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">row 0</text>
+  <text x="400" y="421" font-size="11" fill="#333" xml:space="preserve">Z = 256</text>
+  <text x="400" y="437" font-size="11" fill="#333" xml:space="preserve">x 0.67: 32 points</text>
+  <rect x="536" y="334.1" width="41.6" height="49.9" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="536" y="404" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">row 1</text>
+  <text x="536" y="421" font-size="11" fill="#333" xml:space="preserve">Z = 128</text>
+  <text x="536" y="437" font-size="11" fill="#333" xml:space="preserve">x 0.80: 38 points</text>
+  <rect x="672" y="321.6" width="52.0" height="62.4" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="672" y="404" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">row 2</text>
+  <text x="672" y="421" font-size="11" fill="#333" xml:space="preserve">Z = 0</text>
+  <text x="672" y="437" font-size="11" fill="#333" xml:space="preserve">x 1.00: 48 points</text>
+  <rect x="808" y="300.8" width="69.3" height="83.2" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="808" y="404" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">row 3</text>
+  <text x="808" y="421" font-size="11" fill="#333" xml:space="preserve">Z = -128</text>
+  <text x="808" y="437" font-size="11" fill="#333" xml:space="preserve">x 1.33: 64 points</text>
+  <text x="400" y="470" font-size="12" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">size and place on the screen = value x 512 / (512 + Z)</text>
+  <text x="400" y="490" font-size="12" fill="#333" xml:space="preserve">Only row 2 has the size the monster was given in its record; the other rows are zoomed.</text>
+  <rect x="24" y="524" width="16" height="16" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="48" y="537" font-size="12" fill="#333" xml:space="preserve">monsters</text>
+  <rect x="124.8" y="524" width="16" height="16" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="148.8" y="537" font-size="12" fill="#333" xml:space="preserve">both</text>
+  <rect x="199.2" y="524" width="16" height="16" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="223.2" y="537" font-size="12" fill="#333" xml:space="preserve">party</text>
+  <rect x="280.2" y="524" width="16" height="16" rx="3" fill="#fffbe6" stroke="#c9b458"/>
+  <text x="304.2" y="537" font-size="12" fill="#333" xml:space="preserve">the combat window</text>
+</svg>

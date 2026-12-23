@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 522" width="960" height="522" font-family="Helvetica, Arial, sans-serif">
+<rect width="960" height="522" rx="12" fill="#fff"/>
+<text x="24" y="38" font-size="20" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">One 2D frame: the layers of the map window, in drawing order</text>
+<text x="24" y="58" font-size="12" text-anchor="start" fill="#333" xml:space="preserve">Left: what lies on one position. Right: how the passes run over the window. Each step draws over the ones before it.</text>
+<rect x="60" y="90" width="150" height="40" rx="3" fill="#e9e2d2" stroke="#9c8c64"/>
+<text x="70" y="115" font-size="16" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">1</text>
+<text x="94" y="115" font-size="13" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">underlay</text>
+<text x="226" y="106" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">the floor tile, always</text>
+<text x="226" y="122" font-size="11" text-anchor="start" font-family="Menlo, Consolas, monospace" fill="#555" xml:space="preserve">Display_2D_underlay</text>
+<rect x="74" y="142" width="150" height="40" rx="3" fill="#dfeadb" stroke="#6f9a63"/>
+<text x="84" y="167" font-size="16" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">2</text>
+<text x="108" y="167" font-size="13" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">ground overlay</text>
+<text x="240" y="158" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">the overlay icon of the position, if it is not flagged "in the sky"</text>
+<text x="240" y="174" font-size="11" text-anchor="start" font-family="Menlo, Consolas, monospace" fill="#555" xml:space="preserve">Display_2D_overlay</text>
+<rect x="88" y="194" width="150" height="40" rx="3" fill="#dbe8f2" stroke="#5b86ad"/>
+<text x="98" y="219" font-size="16" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">3</text>
+<text x="122" y="219" font-size="13" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">transport</text>
+<text x="254" y="210" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">only on maps that show transports; one tile of margin</text>
+<text x="254" y="226" font-size="11" text-anchor="start" font-family="Menlo, Consolas, monospace" fill="#555" xml:space="preserve">Display_2D_transport</text>
+<rect x="102" y="246" width="150" height="40" rx="3" fill="#f6e1d6" stroke="#c9744a"/>
+<text x="112" y="271" font-size="16" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">4</text>
+<text x="136" y="271" font-size="13" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">person, then party</text>
+<text x="268" y="262" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">row by row; the party in its own row, unless it flies</text>
+<text x="268" y="278" font-size="11" text-anchor="start" font-family="Menlo, Consolas, monospace" fill="#555" xml:space="preserve">Display_2D_person / _party</text>
+<rect x="116" y="298" width="150" height="40" rx="3" fill="#e4dcf0" stroke="#8a6bb5"/>
+<text x="126" y="323" font-size="16" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">5</text>
+<text x="150" y="323" font-size="13" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">sky overlay</text>
+<text x="282" y="314" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">icons flagged "in the sky": drawn after every person</text>
+<text x="282" y="330" font-size="11" text-anchor="start" font-family="Menlo, Consolas, monospace" fill="#555" xml:space="preserve">Display_2D_sky</text>
+<rect x="130" y="350" width="150" height="40" rx="3" fill="#f6e1d6" stroke="#c9744a"/>
+<text x="140" y="375" font-size="16" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">6</text>
+<text x="164" y="375" font-size="13" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">party in the sky</text>
+<text x="296" y="366" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">only when it travels above the map (instead of step 4)</text>
+<text x="296" y="382" font-size="11" text-anchor="start" font-family="Menlo, Consolas, monospace" fill="#555" xml:space="preserve">Display_2D_party</text>
+<rect x="144" y="402" width="150" height="40" rx="3" fill="#d9d9e4" stroke="#6b6b88"/>
+<text x="154" y="427" font-size="16" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">7</text>
+<text x="178" y="427" font-size="13" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">night circle</text>
+<text x="310" y="418" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">the night effect, drawn last of the map</text>
+<text x="310" y="434" font-size="11" text-anchor="start" font-family="Menlo, Consolas, monospace" fill="#555" xml:space="preserve">Display_2D_night</text>
+<text x="24" y="476" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">Before step 1: in complete darkness one box wipes the window and only the party is drawn (steps 2 to 7 are skipped).</text>
+<text x="24" y="494" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">After step 7: "OUCH!" when the party bumped into something.</text>
+<text x="640" y="88" font-size="13" text-anchor="start" font-weight="bold" fill="#333" xml:space="preserve">Persons and party: order of the pass (step 4)</text>
+<rect x="640" y="96" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="646" y="110" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">1</text>
+<rect x="702" y="96" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="708" y="110" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">2</text>
+<rect x="764" y="96" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="770" y="110" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">3</text>
+<rect x="826" y="96" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="832" y="110" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">4</text>
+<rect x="640" y="140" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="646" y="154" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">5</text>
+<rect x="702" y="140" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="708" y="154" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">6</text>
+<rect x="764" y="140" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="770" y="154" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">7</text>
+<rect x="826" y="140" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="832" y="154" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">8</text>
+<rect x="640" y="184" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="646" y="198" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">9</text>
+<rect x="702" y="184" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="708" y="198" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">10</text>
+<rect x="764" y="184" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="770" y="198" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">11</text>
+<rect x="826" y="184" width="58" height="40" rx="3" fill="#fff" stroke="#bbb"/>
+<text x="832" y="198" font-size="10" text-anchor="start" fill="#888" xml:space="preserve">12</text>
+<rect x="716" y="106" width="28" height="36" rx="8" fill="#e4eef8" stroke="#5b86ad"/>
+<text x="730" y="128" font-size="10" text-anchor="middle" font-weight="bold" fill="#333" xml:space="preserve">P</text>
+<rect x="778" y="150" width="28" height="36" rx="8" fill="#e4eef8" stroke="#5b86ad"/>
+<text x="792" y="172" font-size="10" text-anchor="middle" font-weight="bold" fill="#333" xml:space="preserve">P</text>
+<rect x="716" y="150" width="28" height="36" rx="8" fill="#f6e1d6" stroke="#c9744a"/>
+<text x="730" y="172" font-size="10" text-anchor="middle" font-weight="bold" fill="#333" xml:space="preserve">you</text>
+<text x="640" y="240" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">The numbers are the order in which the cells are visited,</text>
+<text x="640" y="256" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">row by row. In each cell the person comes first, then the party.</text>
+<text x="640" y="272" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">A figure that stands lower in the picture is drawn later</text>
+<text x="640" y="288" font-size="11" text-anchor="start" fill="#333" xml:space="preserve">and so covers the one above it.</text>
+</svg>

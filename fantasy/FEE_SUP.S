@@ -1440,20 +1440,25 @@ Zahl_schreiben:
 	SECTION	Fee_daten,data
 Vier_nach_acht:
 	dc.b	$00,$11,$22,$33,$44,$55,$66,$77,$88,$99,$AA,$BB,$CC,$DD,$EE,$FF
+; The engines' wrong-machine text (MACHINE_NEEDS in vorspann.i and m_machine
+; in MAIN.S), so every program says it alike; at most 38 characters a line,
+; for the ST's 40 columns.
 Text_kein_falcon:
+	dc.b	13,10
 	IFD	ZIEL_TT
 	dc.b	"Needs a TT with a colour monitor.",13,10
 	ELSE
-	dc.b	"Das Fantasy-Intro braucht einen Falcon an RGB oder VGA.",13,10
+	dc.b	"Needs a Falcon030 at RGB or VGA.",13,10
 	ENDC
-	dc.b	"Taste druecken.",13,10,0
+	dc.b	"Start AMBER.TOS: it picks the programs",13,10
+	dc.b	"for this machine.  Press a key.",13,10,0
 Text_cursor_aus:
 	dc.b	27,'f',0
 Text_cursor_an:
 	dc.b	27,'e',0
 	ifd	FEE_BERICHT
 	include	"fee_name.i"		; Bericht_name, from tools/fantasy_bauen.sh
-Text_messende:	dc.b	13,10,"Taste druecken.",13,10,0
+Text_messende:	dc.b	13,10,"Press a key.",13,10,0
 	endc
 	ifd	FEE_MESSEN
 Text_bilder:	dc.b	"Fantasy-Intro (E30), Bilder: ",0

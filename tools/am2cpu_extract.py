@@ -248,8 +248,9 @@ REFERENCES = [
 # stand in the file as zeros; their limits follow from their starts.
 #
 # We lay the lists out at build time, with "dc.l Textamb_n" -- the labels that
-# text_labels.py sets on the texts in Textdaten.  Lade_texte reads the texts
-# themselves at run time (goal 2).
+# text_labels.py sets on the slots in Textdaten.  Lade_texte reads the texts
+# themselves at run time (goal 2) and writes their addresses into every place
+# that names a slot (tools/text_places.py).
 MESSAGE_TABLE = (6, 0x00, 46)
 # (name, start in hunk 4, places in hunk 0 where a lea/move.l points at it,
 # Thalion's call site).  Ascending; each list ends before the next one, the
@@ -291,7 +292,7 @@ MESSAGE_SINGLES = [
 ]
 # Magic_txt ("MAGIE") is set by the start routine in hunk 8 ($168): it skips
 # seven texts in Spell_class_names and puts the eighth at $8100.  text_labels.py
-# sets the label; here only the routine is checked.
+# gives it a slot, Lade_texte its address; here only the routine is checked.
 MAGIC_TXT_CODE = (8, 0x168, bytes.fromhex(
     "2479000080d470004a1a66fc52000c00000663f423ca00008100"))
 MAGIC_TXT_PLACE = 0x5AC8        # INVENTOR.S ItemView2: "lea Magic_txt,a0"

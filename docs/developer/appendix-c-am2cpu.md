@@ -72,18 +72,18 @@ Thalion's machine code, taken unchanged where it is pure memory code (no blitter
 
 | Name | Location | Bytes | Called from |
 |---|---|---:|---|
-| `Fade_colour` | 0:$23332 | 88 | am Aufruf in Set_D3_light_level (moveq #14,d7 / sub.w d0,d7) |
-| `Insert_horizon` | 0:$29A42 | 42 | CPU-Fassung hinter 11:$0000 (einziger jsr aus Draw_horizon) |
-| `put_dpoly` | 0:$29A6E | 1480 | CPU-Fassung hinter 11:$0886 (jsr aus Draw_faces) |
-| (edge list helper) | 11:$0019E | 1768 | Ziel von jmp/jsr am Ende der Kantenroutine in put_dpoly |
-| `draw_zoomshape` | 0:$2A036 | 1748 | CPU-Fassung hinter 11:$3978 (jsr aus make_3dzoom2) |
+| `Fade_colour` | 0:$23332 | 88 | at the call in Set_D3_light_level (moveq #14,d7 / sub.w d0,d7) |
+| `Insert_horizon` | 0:$29A42 | 42 | CPU version behind 11:$0000 (the only jsr from Draw_horizon) |
+| `put_dpoly` | 0:$29A6E | 1480 | CPU version behind 11:$0886 (jsr from Draw_faces) |
+| (edge list helper) | 11:$0019E | 1768 | target of jmp/jsr at the end of the edge routine in put_dpoly |
+| `draw_zoomshape` | 0:$2A036 | 1748 | CPU version behind 11:$3978 (jsr from make_3dzoom2) |
 | `Draw_ceiling` | 0:$2A70A | 772 | jsr Draw_ceiling / jsr Draw_floor in M3_DisUpd |
 | `Recolour_block` | 0:$21B6C | 392 | jsr Recolour_block in COMBAT.S (a0 Bild, a1 Amiga_recol, d6/d7) |
-| `Draw_zoom_shape` | 0:$2BD2A | 280 | jsr Draw_zoom_shape in COMOBS.S (d2 < 0, Groesse oder Spiegelung) |
-| `Zoom_tabellen` | 0:$2C534 | 258 | jsr 0:$2C534 am Ende des Vorspanns von Draw_zoom_shape |
+| `Draw_zoom_shape` | 0:$2BD2A | 280 | jsr Draw_zoom_shape in COMOBS.S (d2 < 0, size or mirroring) |
+| `Zoom_tabellen` | 0:$2C534 | 258 | jsr 0:$2C534 at the end of the preamble of Draw_zoom_shape |
 | `Draw_zoom_silhouette` | 0:$2C636 | 280 | jsr Draw_zoom_silhouette in COMOBS.S (d2 >= 0) |
 | `Lob_core` | 0:$261E4 | 58 | loop of Decompress 0:$26124 (jsr from 0:$257C8 after the LOB check) |
-| `Sa_spieler` | 0:$2AA0E | 4892 | jsr 0:$2AA0E/$2AA1A/$2AA1E in Set_music und Remove_music, 0:$2AA26 im VBL |
+| `Sa_spieler` | 0:$2AA0E | 4892 | jsr 0:$2AA0E/$2AA1A/$2AA1E in Set_music and Remove_music, 0:$2AA26 in the VBL |
 | `put_dpoly_opaque` | 0:$29B56 | (entry) | second entry inside `put_dpoly` |
 | `put_dpoly_seethru` | 0:$29D1E | (entry) | second entry inside `put_dpoly` |
 | `put_dpoly_project` | 0:$29E72 | (entry) | second entry inside `put_dpoly` |

@@ -1,232 +1,241 @@
 ; ***************************************************************************
 ; CLOUDS_ST.S -- our clouds before the menu on the ST (K3,
-; tools/intro_st_program.py; the Falcon's method, intro/INTRO_CLOUDS.S on
-; falcon-tempo, docs/11 7.8b).  No SECTION of its own: it lies in the code
+; tools/intro_st_program.py).  No SECTION of its own: it lies in the code
 ; of INTRO_ST.S.
 ;
 ; Thalion's cloud loop ($DD2-$F32) draws per frame two columns of the menu
 ; picture (Clouds_column) and then four clouds with the blitter ($4E2A):
 ; the left one (hunk 4 $1BF88) at x and the right one ($1E288) at 208 - x,
-; each at y = 0 and y = 128.  A cloud is 7 words wide and 128 lines high,
-; per line 4 planes and a mask (5 x 14 bytes, Thalion's format); the blit
-; is $CA, D = mask ? cloud : screen, planes 0-3, clipped at both edges of
-; the screen to the pixel.  Through our $CA way (Way_ca) it took about 140
-; cycles a word, 4 x 4096 words a frame: about 14 VBL where Thalion wants 2
-; (T97, finding 247: the clouds very slow).
+; each at y = 0 and y = 128; x goes from 80 to -169, a pixel a frame, at
+; least 2 VBL each.  A cloud is 7 words wide and 128 lines high.
 ;
 ; For the intros goal 1 may give way at bottlenecks (user, 2026-10-04; for
-; the clouds 2026-10-29, the Falcon's way).  Clouds_prepare shifts both
-; clouds once at the start into all 16 positions, in the ST's format: per
-; line 8 groups of 16 pixels, each the inverted mask (long, both words
-; alike) and planes 0-3 (two longs, as in the ST screen), the cloud
-; masked.  Clouds_draw (K3 at $E3A) then puts the four clouds straight
-; into the target of the drawing screen: a group the mask covers whole is
-; written, one it leaves free is skipped, only the others read the target.
-; Same result as Thalion's blits, pixel for pixel, in the rows the target
-; has (ST_LINES); Thalion's rows below it (248-255 of the lower clouds) are
-; never shown and get no cloud.
+; the clouds 2026-10-29, faster 2026-12-22).  **Only what changes is
+; drawn.**  A screen drawn again holds the clouds two pixels nearer to the
+; middle, and most of a cloud is colour 15, as is what lies outside it.
+; tools/intro_clouds.py works out at build time which groups of 16 pixels
+; change, per cloud, shift and column, as vertical runs, with the pixels in
+; the screen's format; what a cloud leaves free comes from the menu picture
+; in the same run, so Clouds_column has nothing to copy.  While the clouds
+; overlap, and in the first three frames, a list per frame puts right what
+; the two lists alone get wrong (Cloud_fixes).  The tool checks every frame
+; against the clouds put over the menu picture.  Rows the screen does not
+; show get nothing (the ST_LINES of the target; mono: the window's).
 ;
-; DEVIATION (goals 1 and 2) D3: the clouds drawn by
-; our code from a shifted copy.
+; DEVIATION (goals 1 and 2) D3: the clouds drawn by our code from lists
+; made at build time.
 ; ***************************************************************************
 
-CL_WIDTH	equ	7		; Thalion's cloud: words per plane and line
-CL_SOURCE_LINE	equ	5*CL_WIDTH*2	; 4 planes and the mask
-CL_ROWS		equ	128
-CL_GROUPS	equ	CL_WIDTH+1	; with the shift
-CL_GROUP	equ	12		; ~mask.l, planes 0-1.l, planes 2-3.l
-CL_LINE		equ	CL_GROUPS*CL_GROUP
-CL_SHIFT	equ	CL_ROWS*CL_LINE
-CL_CLOUD	equ	16*CL_SHIFT
-
-; ***************************************************************************
-; Clouds_prepare -- both clouds from hunk 4 into Clouds_left and
-; Clouds_right, all 16 shifts.  At the start, before anything is shown.
-;   Changes d0-d7/a0-a4.
-; ***************************************************************************
-Clouds_prepare:
-	lea	Intro_h4_1BF88,a0
-	lea	Clouds_left,a1
-	bsr.b	Cloud_shift
-	lea	Intro_h4_1E288,a0
-	lea	Clouds_right,a1
-
-; Cloud_shift -- a0 = Thalion's cloud, a1 = its table (CL_CLOUD bytes).
-Cloud_shift:
-	moveq	#0,d7			; shift
-.shift:	move.l	a0,a2			; source line
-	move.w	#CL_ROWS-1,d6
-.row:	lea	4*CL_WIDTH*2(a2),a3	; the mask first
-	move.l	a1,a4
-	bsr.b	.mask
-	moveq	#4,d4			; then planes 0-3: offset in the group
-	move.l	a2,a3
-.plane:	move.l	a1,a4
-	bsr.b	.plane_words
-	addq.w	#2,d4
-	cmp.w	#CL_GROUP,d4
-	blo.b	.plane
-	lea	CL_SOURCE_LINE(a2),a2
-	lea	CL_LINE(a1),a1
-	dbf	d6,.row
-	addq.w	#1,d7
-	cmp.w	#16,d7
-	blo.b	.shift
-	rts
-
-; .mask -- the 7 mask words at a3 shifted right by d7 into the 8 groups at
-; a4, inverted, in both words.  Changes d0-d2/a3-a4.
-.mask:	moveq	#0,d1
-	moveq	#CL_GROUPS-1,d2
-.m:	swap	d1			; the word before in the high half
-	clr.w	d1
-	tst.w	d2
-	beq.b	.m_last			; the eighth group: shifted in only
-	move.w	(a3)+,d1
-.m_last:
-	move.l	d1,d0
-	lsr.l	d7,d0
-	not.w	d0
-	move.w	d0,(a4)+
-	move.w	d0,(a4)+
-	lea	CL_GROUP-4(a4),a4
-	dbf	d2,.m
-	rts
-
-; .plane_words -- the 7 words of a plane at a3 (a3 then on to the next
-; plane) shifted right by d7 into the 8 groups at a4 + d4, masked with the
-; group's mask.  Changes d0-d3/a3-a4.
-.plane_words:
-	moveq	#0,d1
-	moveq	#CL_GROUPS-1,d2
-.p:	swap	d1
-	clr.w	d1
-	tst.w	d2
-	beq.b	.p_last
-	move.w	(a3)+,d1
-.p_last:
-	move.l	d1,d0
-	lsr.l	d7,d0
-	move.w	(a4),d3			; ~mask
-	not.w	d3
-	and.w	d3,d0
-	move.w	d0,0(a4,d4.w)
-	lea	CL_GROUP(a4),a4
-	dbf	d2,.p
-	rts
+CL_COLUMNS	equ	9		; columns of 16 pixels in a cloud's lists
+CL_LISTS	equ	CL_COLUMNS*CLOUD_PARTS*4	; bytes of Cloud_lists a shift
+CL_LOWER	equ	128*ST_LINE	; the lower clouds
+CL_START	equ	80		; Thalion's first x
+	ifd	ZIEL_MONO
+CL_GROUP	equ	4		; bytes of a group: upper dots,
+CL_HALF		equ	MO_HALF		; and from it to the lower dots
+CL_SOLID	equ	0		; colour 15
+CL_MENU		equ	Menu_picture
+	else
+CL_GROUP	equ	8		; planes 0-1,
+CL_HALF		equ	4		; planes 2-3
+CL_SOLID	equ	-1
+CL_MENU		equ	Menu_st
+	endc
 
 ; ***************************************************************************
 ; Clouds_draw -- K3 at $E3A, where Thalion's four cloud blits begin (up to
 ; $EB2): the four clouds into the target of the drawing screen
-; (Intro_h5_18), in Thalion's order, once the Shifter no longer shows it
-; (Target_free).  Outside the table Thalion's way.
+; (Intro_h5_18), once the Shifter no longer shows it (mono: Clouds_column
+; has waited).  Outside the table Thalion's way.
 ; Thalion uses no register from here on; a6 = Amiga_register as Thalion's
 ; blits leave it.  Covered: lea Intro_h4_1BF88,a0.
 ; ***************************************************************************
 Clouds_draw:
 	movem.l	d0-d7/a0-a5,-(sp)
+	ifd	ZIEL_MONO
+	move.l	Intro_h5_18,d0
+	bsr	Target_of
+	move.l	a1,d6
+	else
 	move.l	Intro_h5_18,d0
 	bsr	Screen_find
-	beq.b	.thalion
+	beq	.thalion
 	cmp.w	#4,SC_PLANES(a5)
-	bne.b	.thalion
+	bne	.thalion
 	bsr	Target_free
 	moveq	#0,d0			; first: the buffer rows do not hold
 	move.w	SC_ROWS(a5),d1
 	bsr	Rows_invalid
+	move.l	SC_TARGET(a5),d6
+	endc
+	lea	Cloud_end,a5
+	moveq	#CL_SOLID,d7
 	move.w	Intro_h5_12140,d0	; x of the left cloud
-	moveq	#0,d1
-	lea	Clouds_left,a0
-	bsr.b	Cloud_put
-	move.w	Intro_h5_12140,d0
-	move.w	#CL_ROWS,d1
-	lea	Clouds_left,a0
+	lea	Cloud_lists,a6
+	moveq	#0,d5			; its first column: that of x
 	bsr.b	Cloud_put
 	move.w	#208,d0			; the right one
 	sub.w	Intro_h5_12140,d0
-	moveq	#0,d1
-	lea	Clouds_right,a0
+	lea	Cloud_lists+16*CL_LISTS,a6
+	moveq	#-1,d5			; the column before that of x
 	bsr.b	Cloud_put
-	move.w	#208,d0
-	sub.w	Intro_h5_12140,d0
-	move.w	#CL_ROWS,d1
-	lea	Clouds_right,a0
-	bsr.b	Cloud_put
-	movem.l	(sp)+,d0-d7/a0-a5
+	moveq	#CL_START,d0
+	sub.w	Intro_h5_12140,d0	; the frame
+	cmp.w	#CLOUD_FIXED,d0
+	bhs.b	.done
+	add.w	d0,d0
+	add.w	d0,d0
+	lea	Cloud_fixes,a6
+	move.l	0(a6,d0.w),a6
+	bra.b	.fixes
+.fix:	move.l	d0,a1
+	move.l	d0,a4
+	add.l	d6,a1
+	add.l	#CL_MENU,a4
+	move.l	(a6)+,d0
+	bsr	Cloud_runs
+.fixes:	move.l	(a6)+,d0
+	bpl.b	.fix
+.done:	movem.l	(sp)+,d0-d7/a0-a5
 	lea	Amiga_register,a6
 	jmp	Intro_h0_EB2
+	ifnd	ZIEL_MONO
 .thalion:
 	movem.l	(sp)+,d0-d7/a0-a5
 	lea	Intro_h4_1BF88,a0
 	jmp	Intro_h0_E40
+	endc
 
-; Cloud_put -- one cloud: d0.w = x (may lie left of or beyond the screen),
-; d1.w = y, a0 = its table, a5 = the screen.
-;   Changes d0-d7/a0-a3.
+; Cloud_put -- a cloud, upper and lower: d0.w = x (may lie left of or beyond
+; the screen), a6 = its lists, d5.w = 0 or -1: its first column from that of
+; x, d6 = line 0 of the screen, d7 and a5 as Cloud_runs wants them.
+;   Changes d0-d5/a0-a4/a6.
 Cloud_put:
-	moveq	#15,d2
-	and.w	d0,d2			; shift
-	asr.w	#4,d0			; first group on the screen, may be < 0
-	moveq	#0,d3			; first group of the cloud
-	tst.w	d0
-	bpl.b	.left
-	move.w	d0,d3
-	neg.w	d3
-.left:	moveq	#AMIGA_ROW/2-1,d4	; last group of the cloud
-	sub.w	d0,d4
-	cmp.w	#CL_GROUPS-1,d4
-	ble.b	.right
-	moveq	#CL_GROUPS-1,d4
-.right:	sub.w	d3,d4			; groups - 1
-	bmi.b	.out
-	move.w	SC_ROWS(a5),d7		; rows in the target
-	sub.w	d1,d7
-	ble.b	.out
-	cmp.w	#CL_ROWS,d7
-	bls.b	.rows
-	move.w	#CL_ROWS,d7
-.rows:	subq.w	#1,d7
-	mulu.w	#CL_SHIFT,d2
-	add.l	d2,a0
-	move.w	d3,d2
-	mulu.w	#CL_GROUP,d2
-	add.l	d2,a0
-	move.l	SC_TARGET(a5),a1
-	mulu.w	#ST_LINE,d1
-	add.l	d1,a1
-	add.w	d3,d0
-	lsl.w	#3,d0			; 8 bytes a group
-	add.w	d0,a1
-	moveq	#-1,d5			; ~mask of a free group
-.row:	move.l	a0,a2
-	move.l	a1,a3
-	move.w	d4,d6
-.group:	move.l	(a2)+,d0
-	beq.b	.full
-	cmp.l	d5,d0
-	beq.b	.free
-	move.l	(a3),d1			; planes 0-1
-	and.l	d0,d1
-	or.l	(a2)+,d1
-	move.l	d1,(a3)+
-	move.l	(a3),d1			; planes 2-3
-	and.l	d0,d1
-	or.l	(a2)+,d1
-	move.l	d1,(a3)+
-	dbf	d6,.group
-	bra.b	.next
-.full:	move.l	(a2)+,(a3)+
-	move.l	(a2)+,(a3)+
-	dbf	d6,.group
-	bra.b	.next
-.free:	addq.l	#8,a2
-	addq.l	#8,a3
-	dbf	d6,.group
-.next:	lea	CL_LINE(a0),a0
-	lea	ST_LINE(a1),a1
-	dbf	d7,.row
-.out:	rts
+	moveq	#15,d1
+	and.w	d0,d1			; shift
+	mulu.w	#CL_LISTS,d1
+	add.l	d1,a6
+	asr.w	#4,d0
+	add.w	d0,d5			; column on the screen, may be < 0
+	move.w	d5,d0
+	muls.w	#CL_GROUP,d0
+	move.l	d0,a1
+	move.l	d0,a4
+	add.l	d6,a1
+	add.l	#CL_MENU,a4
+	moveq	#CL_COLUMNS-1,d4
+.column:
+	cmp.w	#AMIGA_ROW/2,d5
+	bhs.b	.next			; beside the screen
+	ifd	ZIEL_MONO
+	move.l	4(a6),d0		; the parts the window shows
+	bsr.b	Cloud_runs
+	move.l	8(a6),d0
+	bsr.b	Cloud_runs
+	lea	CL_LOWER(a1),a1
+	lea	CL_LOWER(a4),a4
+	move.l	(a6),d0
+	bsr.b	Cloud_runs
+	move.l	4(a6),d0
+	bsr.b	Cloud_runs
+	else
+	move.l	(a6),d0
+	bsr.b	Cloud_runs
+	move.l	4(a6),d0		; rows 120-127: only the upper cloud
+	bsr.b	Cloud_runs
+	lea	CL_LOWER(a1),a1
+	lea	CL_LOWER(a4),a4
+	move.l	(a6),d0
+	bsr.b	Cloud_runs
+	endc
+	lea	-CL_LOWER(a1),a1
+	lea	-CL_LOWER(a4),a4
+.next:	addq.l	#CL_GROUP,a1
+	addq.l	#CL_GROUP,a4
+	addq.w	#1,d5
+	lea	CLOUD_PARTS*4(a6),a6
+	dbf	d4,.column
+	rts
 
+; ***************************************************************************
+; Cloud_runs -- the runs of the list d0.l (offset in Cloud_data): a1 = the
+; group in row 0 on the screen, a4 = the same in the menu picture, a5 =
+; Cloud_end, d7.l = CL_SOLID.  A run: a word, the place in the code below
+; (0: the end); a word, what its first row's address needs; the data.
+; The code of a kind is unrolled for 128 rows and entered so that the run's
+; last row is the 128th.  Its size is the tool's (CODE, UNROLLED, CL_BIAS in
+; intro_clouds.py); the displacements begin at CL_BIAS, never 0, so that
+; every row's code has the same length.
+;   Changes d0-d3/a0/a2-a3.
+; ***************************************************************************
+CL_BIAS		equ	2
+
+Cloud_runs:
+	lea	Cloud_data,a0
+	add.l	d0,a0
+Cloud_next:
+	move.w	(a0)+,d0
+	move.w	(a0)+,d1
+	lea	0(a1,d1.w),a2
+	lea	0(a4,d1.w),a3
+	jmp	0(a5,d0.w)
+
+Cloud_end:
+	rts
+Cloud_full:				; two longs a row
+CL_AT	set	CL_BIAS
+	rept	128
+	move.l	(a0)+,CL_AT(a2)
+	move.l	(a0)+,CL_AT+CL_HALF(a2)
+CL_AT	set	CL_AT+ST_LINE
+	endr
+	bra.w	Cloud_next
+Cloud_edge:				; ~mask, two longs, over the menu picture
+CL_AT	set	CL_BIAS
+	rept	128
+	move.l	(a0)+,d2
+	move.l	CL_AT(a3),d3
+	and.l	d2,d3
+	or.l	(a0)+,d3
+	move.l	d3,CL_AT(a2)
+	and.l	CL_AT+CL_HALF(a3),d2
+	or.l	(a0)+,d2
+	move.l	d2,CL_AT+CL_HALF(a2)
+CL_AT	set	CL_AT+ST_LINE
+	endr
+	bra.w	Cloud_next
+Cloud_menu:				; the menu picture
+CL_AT	set	CL_BIAS
+	rept	128
+	move.l	CL_AT(a3),CL_AT(a2)
+	move.l	CL_AT+CL_HALF(a3),CL_AT+CL_HALF(a2)
+CL_AT	set	CL_AT+ST_LINE
+	endr
+	bra.w	Cloud_next
+Cloud_solid:				; colour 15
+CL_AT	set	CL_BIAS
+	rept	128
+	move.l	d7,CL_AT(a2)
+	move.l	d7,CL_AT+CL_HALF(a2)
+CL_AT	set	CL_AT+ST_LINE
+	endr
+	bra.w	Cloud_next
+Cloud_code_end:
+	; the sizes the tool reckons with (its jump())
+	ifne	(Cloud_edge-Cloud_full)-(128*8+4)
+	fail	"Cloud_full: not the size intro_clouds.py reckons with"
+	endc
+	ifne	(Cloud_menu-Cloud_edge)-(128*24+4)
+	fail	"Cloud_edge: not the size intro_clouds.py reckons with"
+	endc
+	ifne	(Cloud_solid-Cloud_menu)-(128*12+4)
+	fail	"Cloud_menu: not the size intro_clouds.py reckons with"
+	endc
+	ifne	(Cloud_code_end-Cloud_solid)-(128*8+4)
+	fail	"Cloud_solid: not the size intro_clouds.py reckons with"
+	endc
+
+	ifnd	ZIEL_MONO
 ; ***************************************************************************
 ; Menu_st_convert -- the unpacked menu picture (Intro_h5_12206, Thalion's
 ; format, 4 planes row by row) into Menu_st in ST format, ST_LINES rows,
@@ -252,3 +261,4 @@ Menu_st_convert:
 	st	Menu_st_ready
 	movem.l	(sp)+,d6-d7/a0-a3
 	rts
+	endc				; ZIEL_MONO

@@ -1,7 +1,9 @@
 #!/bin/sh
 # The one build: the Falcon (tools/build_falcon.sh), the ST
-# (tools/build_st.sh) and the TT (tools/build_tt.sh) into the shared folder
-# ATARI/ (tools/build_common.sh).
+# (tools/build_st.sh), the TT (tools/build_tt.sh) and the SM124's mono
+# program (tools/build_mono.sh) into the shared folder ATARI/
+# (tools/build_common.sh).  The mono build joins in as soon as ST's
+# engine/src/HULL/MONO.S is there (E48, phase M2).
 #
 #   sh tools/build_all.sh
 #   sh tools/build_all.sh ambermoone.zip                   these game files
@@ -22,4 +24,5 @@ step_done
 sh tools/build_falcon.sh
 sh tools/build_st.sh
 sh tools/build_tt.sh
+[ ! -f engine/src/HULL/MONO.S ] || sh tools/build_mono.sh
 summary

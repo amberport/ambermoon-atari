@@ -28,7 +28,10 @@ python3 tools/fantasy_st_data.py
 
 vasmm68k_mot -m68000 -Fvobj -quiet -I"$SOURCE" -Ifantasy_st -Iamiga -I$OUT -Ibuild \
 	$VASM_EXTRA -o $OUT/FANTSYST.o fantasy_st/fantasy_st_main.s
-vlink -b ataritos -s -N Fee_code .text -N Fee_daten .data -N Fee_bss .bss \
+# -tos-flags 1, fastload: at Pexec TOS clears only the BSS, not all free
+# memory (1.2 s a start on a 4 MB STE).  Nothing here counts on zeroed
+# Malloc memory (checked 2026-12-12).
+vlink -b ataritos -s -tos-flags 1 -N Fee_code .text -N Fee_daten .data -N Fee_bss .bss \
 	-M -o $OUT/FANTSYST.TOS $OUT/FANTSYST.o > $OUT/FANTSYST.map
 python3 tools/fairy_umbiegen.py $OUT/FANTSYST.TOS $OUT/FANTSYST.map
 ls -l $OUT/FANTSYST.TOS

@@ -2,7 +2,7 @@ import sys; import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file
 from svgkit import Pic
 p=Pic(960,408,"The tools in seven groups (tools/)")
 G=[(24,"1 · Paths and build",'plain',["paths.py: where things lie","build_all.sh, build_falcon.sh, build_st.sh,","build_common.sh, build_engine.sh","einheiten_verbinden.py, doku_listen.py","make_packages.py, install.py"]),
-(340,"2 · Build-time extracts",'am2cpu',["am2cpu_extract.py, am2cpu_code.py,","am2cpu_read.py, am2cpu_places.py,","text_labels.py, thalion_prepare.py,","amiga_programm.py, amiga_places.py,","fantasy_auszug.py, ym_extract.py …"]),
+(340,"2 · Build-time extracts",'am2cpu',["am2cpu_extract.py, am2cpu_code.py,","am2cpu_read.py, am2cpu_places.py,","text_labels.py, text_places.py,","amiga_programm.py, amiga_places.py,","fantasy_auszug.py, ym_extract.py …"]),
 (656,"3 · Reading the game data",'files',["ambtool.py: containers, JH, LOB,","hunks, palettes, graphics","ambmap.py, ambchest.py, sa_auszug.py","save_editor/, ussref.py"])]
 for x,t,k,l in G:
     p.box(x,60,280,124,k,t,l,size=12,tsize=13)

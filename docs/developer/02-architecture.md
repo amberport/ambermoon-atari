@@ -20,7 +20,10 @@ game feels like the Amiga original.
 interaction. There our own routines may replace Thalion's at bottlenecks
 (zooms, the logo build-up), with graphics in Atari format and
 precomputation, so that they run smoothly. Sequence, texts, colours and
-timing stay Thalion's. The game itself has no such exception.
+timing stay Thalion's. The game itself has no such exception, except
+one: errors of the original that crash the game or corrupt it are
+corrected in copies of Thalion's files at build time (D16, chapter 13);
+a switch turns that off.
 
 **`AM2_CPU` only at build time.** What the library
 needs from Thalion's compiled library (palettes, icons, pointers, tables,
@@ -234,10 +237,11 @@ placeholder in `*_STUBS.S` locks every key.
 
 ## Three targets
 
-One source tree builds the Falcon030, the ST family and the TT.
-`build_all.sh` builds all three, so a change for one machine that breaks
-another shows at once; `build_falcon.sh`, `build_st.sh` and
-`build_tt.sh` build one each. All deliver into the shared `ATARI/`.
+One source tree builds the Falcon030, the ST family and the TT, and a
+black and white version of the ST's for the SM124 (below).
+`build_all.sh` builds them all, so a change for one machine that breaks
+another shows at once; `build_falcon.sh`, `build_st.sh`, `build_tt.sh` and
+`build_mono.sh` build one each. All deliver into the shared `ATARI/`.
 
 | | Falcon030 | ST/STE | TT |
 |---|---|---|---|
@@ -250,20 +254,32 @@ another shows at once; `build_falcon.sh`, `build_st.sh` and
 | Gradients (`R_range`) | one slot per line in banks 3–7 | the sky of 3D cities in 8 Timer B steps; other gradients flat | as the Falcon |
 | 3D walls and objects | our loops on Thalion's blocks | our loops on the ST's colour copies; walls from the renderer's forms once they are made (chapter 7) | as the Falcon |
 | 3D floors and ceilings | yes (Thalion's 68020 code, chosen by `_CPU`; its texel loop ours, D9) | no | yes, as the Falcon |
-| Music | Paula emulated, mixed on the DSP or the CPU; or YM | YM (Big Alec's arrangement) | YM, as the ST |
-| Intros and extro | `FANTASY.TOS`, `INTRO.TOS`, `EXTRO.TOS` | `FANTSYST.TOS`, `INTROST.TOS`, `EXTROST.TOS` | none; the loader starts the engine with its own start menu |
+| Music | Paula emulated, mixed on the DSP or the CPU; or YM | YM (Big Alec's arrangement) | Paula emulated, mixed by the CPU onto the STE/TT DMA sound; or YM |
+| Intros and extro | `FANTASY.TOS`, `INTRO.TOS`, `EXTRO.TOS` | `FANTSYST.TOS`, `INTROST.TOS`, `EXTROST.TOS` | `FANTSYTT.TOS`, `INTROTT.TOS`, `EXTROTT.TOS`, the Falcon's built for TT low |
 | Machine detection | cookies `_CPU`, `_SND` | cookies `_MCH`, `_VDO`; STE colours and fine scrolling when present | cookie `_CPU` |
 
-**The TT shares the drawing with the Falcon and the music with the
-ST.** TT low has the Falcon's screen format (320 pixels, eight
+**The TT shares the drawing and the music's code with the Falcon.** TT low has the Falcon's screen format (320 pixels, eight
 interleaved planes, 256 colours), so `FALCON_LIB.S` draws it unchanged,
 with its colour banks; the 68030 takes the Falcon's 3D path, floors
 included. What is the TT's own is the edge to the hardware: `TT.S` in
 place of `FALCON.S` (the screen mode, the 480 lines, the palette), and
 `FALCON_LIB.S` hands its colours to `TT.S` (`Colours_write`,
-`Colours_vbl`) instead of writing the Videl's registers. The YM player
-is the ST's (`MACHINE_YM_ONLY` in `vorspann.i`). The engine has been run
-in Hatari as a TT, not yet on a real TT.
+`Colours_vbl`) instead of writing the Videl's registers. Its
+music is the Falcon's processor mixer with an output of its own
+(chapter 8). The engine has been run in Hatari as a TT, not yet on a real
+TT.
+
+**The SM124** is not a fourth machine but a second screen for the ST
+family. `ENGINEMO.TOS` is built from the ST's sources with `-DZIEL_ST=1
+-DZIEL_MONO=1`; `engine.s` includes `MONO.S` and `MONO_LIB.S` in place
+of `ST.S` and `ST_LIB.S`; both bring the ST's file along and add mono's own
+parts. It draws straight into the 640×400 screen: where the ST maps a
+colour to a register, mono maps it to a pattern of 2×2 dots, again four
+bits per point. A line of the game keeps its 160 bytes, now two rows of 80,
+so Thalion's code needs no change. There is no Timer B
+and no palette in the hardware; whole-screen fades become cuts.
+`FANTSYMO.TOS`, `INTROMO.TOS` and `EXTROMO.TOS` go with it. How colours
+become patterns, and where: [C9](concepts-9-mono.md).
 
 Where the machines differ inside a shared routine, `LIBRARY.S` calls the
 machine part under a neutral name that `FALCON_LIB.S` and `ST_LIB.S` both

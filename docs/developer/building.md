@@ -59,10 +59,12 @@ to where you call the build, else to `ambermoon_gamedata/`.
 
 ### The game files
 
-**Versions.** The build reads 1.01 German, 1.07 English, 1.20 German and
-1.21 German, English and French, and finds out by itself which one it
-has. No switch is needed. Polish and Czech 1.21 stop at the intro: their
-intro is a different program.
+**Versions.** The build reads 1.01 German, 1.07 English, 1.20 German,
+1.21 German, English and French, and 1.22 German, English, French, Czech
+and Polish, and finds out by itself which one it has. No switch is needed.
+Czech and Polish 1.22 bring an intro and an extro that are not Thalion's
+program; the build makes none for them, and the loader goes on without
+them.
 
 **Forms.** Whatever names the game files (`FILE` or `AMBER_DATEN`) may be:
 
@@ -87,8 +89,8 @@ them the same way: `paths.amberfiles()` and `paths.daten()` in
 or disk images into `build/game_files/` of the working tree they run in.
 
 **A build fits the game files it was built from.** The engine compares
-the version lines of the `Text.amb` it loads with those it was built for.
-If they differ, it says on the text screen what it was built for and what
+the version lines of the `Text.amb` it loads with those it was built for:
+version and date; the language may differ. If they differ, it says on the text screen what it was built for and what
 it found, waits for a key and goes back to the desktop.
 
 Without the YM file the build goes on; the YM stays silent, and the ST
@@ -126,7 +128,7 @@ Thalion's source and vasm and vlink.
 | a POSIX shell (`sh`) and the usual command-line tools | the build scripts | `dash`, `bash` |
 | optional: `xdms` | only DMS images packed with QUICK, MEDIUM, DEEP or encryption; the English 1.07 disks are read without it | Ubuntu package `xdms` |
 | optional: `a56`, the DSP56001 assembler | only if you change the Falcon's music mixer | Ubuntu package `a56` |
-| optional: `node` (Node.js) | only the ST build's check that the palette editor's page `build/palette_editor/index.html` groups the colours as `STPAL.DAT` does. Without it the ST build gives one warning and writes the page unchecked; the game files are the same | Ubuntu package `nodejs` |
+| optional: `node` (Node.js) | only the ST build's check that the palette editor's page `build/palette_editor/index.html` groups and searches the colours as `STPAL.DAT` does. Without it the ST build gives one warning and writes the page unchecked; the game files are the same | Ubuntu package `nodejs` |
 
 **vasm 2.0f does not build this project.** It reports warning 40 for
 Thalion's label `Touch:` and warning 53 for our macros `rseven` and
@@ -252,7 +254,7 @@ their own package names.
    `node`, its one warning) and `Built: Ambermoon Atari …` with the version
    of your game files,
    `ATARI/AMBER.TOS` exists, and `ATARI/AMBFILES/` holds `ENGINE.TOS`,
-   `ENGINEST.TOS` and `ENGINETT.TOS`.
+   `ENGINEST.TOS`, `ENGINETT.TOS` and `ENGINEMO.TOS`.
 
 ## macOS
 
@@ -319,7 +321,7 @@ is not planned.
 
 ```
 ATARI/AMBER.TOS           the loader: start this, on the Falcon, the ST or the TT
-ATARI/AMBFILES/           the programs of all three machines, the game files
+ATARI/AMBFILES/           the programs of every machine, the game files
                           under 8.3 names, the save games, AMBER.INF,
                           BUILD.TXT (the build's name)
 build/                    everything intermediate; never part of the repository
@@ -331,8 +333,9 @@ folder starts a new game with the character editor, as on the Amiga.
 Settings, such as `MUSIC=OFF`, go into `ATARI/AMBFILES/AMBER.INF`
 (chapter 1).
 
-`sh tools/build_falcon.sh`, `sh tools/build_st.sh` or
-`sh tools/build_tt.sh` builds one machine only; each writes into the same
+`sh tools/build_falcon.sh`, `sh tools/build_st.sh`,
+`sh tools/build_tt.sh` or `sh tools/build_mono.sh` (the SM124) builds one
+machine only; each writes into the same
 `ATARI/` and takes the game files on the command line too. `TESTBUILDS=1 sh tools/build_all.sh` also builds
 the test versions of the intros and the extro (chapter 9).
 
@@ -363,7 +366,8 @@ The step that failed is marked `✗ FAILED`, and below it come the last
   key the build does not know, or no `=`.
 - **A version the tables do not know**: the extract from `AM2_CPU` or
   the intro's table stops the build, and the message names the tool that
-  makes the table. This is what Polish and Czech 1.21 do at the intro.
+  makes the table. An intro or extro that is not Thalion's program at all
+  is no such case: the build leaves it out and says so.
 - **The step "Engine" stops with a second message from `opt t-`**: probably
   a vasm other than 1.9a. The first step has warned about it.
 - **`musik/musik_dsp.dsp is not what a56 makes`**: you changed the mixer.

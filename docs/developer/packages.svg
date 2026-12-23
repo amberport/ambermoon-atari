@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="560" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">Release packages: make_packages.py here, install.py on the player's PC</text>
+  <text x="24" y="74" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">on our side</text>
+  <rect x="24" y="84" width="216" height="74" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="36" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">release checkout</text>
+  <text x="36" y="121" font-size="12" fill="#333" xml:space="preserve">one commit, cloned clean;</text>
+  <text x="36" y="138" font-size="12" fill="#333" xml:space="preserve">BUILD.TXT names it</text>
+  <rect x="272" y="84" width="216" height="74" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="284" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">build_all.sh per language</text>
+  <text x="284" y="121" font-size="12" fill="#333" xml:space="preserve">no build.cfg, no YM SNDH, no test</text>
+  <text x="284" y="138" font-size="12" fill="#333" xml:space="preserve">builds; grouped by version</text>
+  <rect x="520" y="84" width="416" height="74" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="532" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">the zip: one per version</text>
+  <text x="532" y="121" font-size="12" fill="#333" xml:space="preserve">README.TXT, PACKAGE.TXT, install.py, tools/,</text>
+  <text x="532" y="138" font-size="12" fill="#333" xml:space="preserve">ATARI/ (programs), languages/&lt;code&gt;/ (intro, extro)</text>
+  <path d="M240,121 L270,121" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M488,121 L518,121" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="520" y="172" width="416" height="58" rx="6" fill="#fffbe6" stroke="#c9b458"/>
+  <text x="532" y="192" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">self-test</text>
+  <text x="532" y="209" font-size="12" fill="#333" xml:space="preserve">unpack, run install.py once per language:</text>
+  <text x="532" y="226" font-size="12" fill="#333" xml:space="preserve">the result must equal its build byte for byte</text>
+  <path d="M728,158 L728,170" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="24" y="262" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">on the player's PC: python3 install.py GAME_FILES [--ym FILE] [--saves OLD_ATARI]</text>
+  <text x="24" y="282" font-size="12" fill="#b04a3a" xml:space="preserve">every check first, then the copies: a FAIL changes nothing</text>
+  <rect x="24" y="296" width="216" height="70" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="36" y="316" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">1 · Programs</text>
+  <text x="36" y="333" font-size="12" fill="#333" xml:space="preserve">BUILD.TXT there;</text>
+  <text x="36" y="350" font-size="12" fill="#333" xml:space="preserve">engines → machines</text>
+  <rect x="256" y="296" width="216" height="70" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="268" y="316" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">2 · Game files</text>
+  <text x="268" y="333" font-size="12" fill="#333" xml:space="preserve">folder, zip, ADF/DMS/IPF;</text>
+  <text x="268" y="350" font-size="12" fill="#333" xml:space="preserve">1.0x: thalion_prepare</text>
+  <rect x="488" y="296" width="216" height="70" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="500" y="316" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">3 · Version</text>
+  <text x="500" y="333" font-size="12" fill="#333" xml:space="preserve">PACKAGE.TXT: version, AM2_CPU,</text>
+  <text x="500" y="350" font-size="12" fill="#333" xml:space="preserve">language → its intro, extro</text>
+  <rect x="720" y="296" width="216" height="70" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="732" y="316" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">4 · Names</text>
+  <text x="732" y="333" font-size="12" fill="#333" xml:space="preserve">game_names.py: Amiga</text>
+  <text x="732" y="350" font-size="12" fill="#333" xml:space="preserve">names → 8.3, SAVE.nn</text>
+  <path d="M240,331 L254,331" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M472,331 L486,331" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M704,331 L718,331" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="388" width="216" height="70" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="36" y="408" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">5 · YM music</text>
+  <text x="36" y="425" font-size="12" fill="#333" xml:space="preserve">--ym, or *.snd/*.sndh naming</text>
+  <text x="36" y="442" font-size="12" fill="#333" xml:space="preserve">Ambermoon → ym_extract.py</text>
+  <rect x="256" y="388" width="216" height="70" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="268" y="408" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">6 · Your files</text>
+  <text x="268" y="425" font-size="12" fill="#333" xml:space="preserve">--saves; a backup to</text>
+  <text x="268" y="442" font-size="12" fill="#333" xml:space="preserve">saves-DATE-TIME first</text>
+  <rect x="488" y="388" width="216" height="70" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="500" y="408" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">7 · Copy</text>
+  <text x="500" y="425" font-size="12" fill="#333" xml:space="preserve">into ATARI/AMBFILES/</text>
+  <rect x="720" y="388" width="216" height="70" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="732" y="408" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Report</text>
+  <text x="732" y="425" font-size="12" fill="#333" xml:space="preserve">ok, missing, kept, new, taken,</text>
+  <text x="732" y="442" font-size="12" fill="#333" xml:space="preserve">backup, FAIL; what you have</text>
+  <path d="M240,423 L254,423" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M472,423 L486,423" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M704,423 L718,423" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M832,366 L832,376 L132,376 L132,386" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="480" width="912" height="52" rx="6" fill="#ececec" stroke="#666666"/>
+  <text x="36" y="500" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">ATARI/ · copy it to the Atari and start AMBER.TOS</text>
+  <text x="36" y="516" font-size="12" fill="#333" xml:space="preserve">the programs of the package, the game files under 8.3 names, MUSIK_YM.BIN if the SNDH was found, the save games</text>
+  <path d="M596,458 L596,478" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+</svg>

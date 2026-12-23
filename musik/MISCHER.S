@@ -46,9 +46,12 @@
 ;
 ; **Two ways:** the DSP mixes (MUSIK_DSP.A56, md_*), or, when it is taken or
 ; wahl says so, the processor with DMA sound (mk_*).  Both give 16 bit
-; stereo at 12 292 Hz, channels 0 and 3 left, 1 and 2 right.
+; stereo at 12 292 Hz, channels 0 and 3 left, 1 and 2 right.  The TT
+; (-DZIEL_TT=1) has only the processor's way, 8 bit stereo at 12 517 Hz
+; through the STE/TT DMA sound registers (below, MX_FRAME).
 ;
-; All 68000 code.  Only the sound hardware is Falcon.  docs/13 4b-4e, E14.
+; All 68000 code.  Only the sound hardware is the Falcon's (or the TT's).
+; docs/13 4b-4e, E14.
 ; ***************************************************************************
 
 ; ---------------------------------------------------------------------------
@@ -91,16 +94,35 @@ Mx_gemdos	MACRO
 	movem.l	mx_rette,d1-d2/a0-a2
 	ENDM
 
-MUSIK_VORTEILER	equ	7		; 12 292 Hz
+; **The TT** (-DZIEL_TT=1): no DSP, no 16-bit sound, no sound XBIOS.  The
+; processor mixes, and the ring goes straight to the STE/TT DMA sound
+; registers ($FF8900-$FF8921), 8 bit stereo at 12 517 Hz: one byte per side
+; and sample, so a frame is 2 bytes, channels 0 and 3 left, 1 and 2 right
+; as on the Falcon.  The volume table then holds bytes, (b signed) * v / 128
+; (-64..63): two channels per side stay within a byte, no clipping.  The
+; DSP code stays in the TT's programs but never runs (md_dsp stays 0).
+MUSIK_VORTEILER	equ	7		; the Falcon: 12 292 Hz
+	IFD	ZIEL_TT
+MUSIK_STUECK	equ	250		; samples per tick (12 517 / 50)
+MX_FRAME	equ	2		; bytes per frame: 8 bit stereo
+MX_RECHTS	equ	1		; the right byte of a frame
+; step = Paula clock / period / output rate, 16.16 fixed point:
+; 3 546 895 * 65536 / 12 517 = 18 570 688 = $011B_5DC0.
+PAULA_K_HI	equ	$011B
+PAULA_K_LO	equ	$5DC0
+	ELSE
 MUSIK_STUECK	equ	246		; samples per tick (12 292 / 50)
-MUSIK_STUECK_B	equ	MUSIK_STUECK*4	; 16 bit stereo
-MUSIK_STUECKE	equ	8		; ring size
-MUSIK_RING_B	equ	MUSIK_STUECKE*MUSIK_STUECK_B
-MUSIK_VORAUS	equ	3		; pieces ahead of playback
+MX_FRAME	equ	4		; bytes per frame: 16 bit stereo
+MX_RECHTS	equ	2		; the right word of a frame
 ; step = Paula clock / period / output rate, 16.16 fixed point:
 ; 3 546 895 * 65536 / 12 292 = 18 910 618 = $0120_8D9A.
 PAULA_K_HI	equ	$0120
 PAULA_K_LO	equ	$8D9A
+	ENDC
+MUSIK_STUECK_B	equ	MUSIK_STUECK*MX_FRAME
+MUSIK_STUECKE	equ	8		; ring size
+MUSIK_RING_B	equ	MUSIK_STUECKE*MUSIK_STUECK_B
+MUSIK_VORAUS	equ	3		; pieces ahead of playback
 PAULA_PER_MIN	equ	113		; smallest Paula period (DMA)
 
 ; XBIOS, Falcon sound
@@ -180,12 +202,18 @@ Mischer_install:
 	beq	.raus			; no ring (no ST-RAM): silent too
 	bsr	Mischer_snd
 	move.b	d0,mx_snd
+	IFD	ZIEL_TT
+	btst	#1,d0			; 8-bit DMA sound (STE/TT)
+	beq	.raus
+	ELSE
 	btst	#2,d0			; 16-bit sound
 	beq	.raus
 	btst	#4,d0			; matrix (Devconnect)
 	beq	.raus
+	ENDC
 	; volume table: row v (0..64), column b (unsigned byte)
 	; = (b signed) * v.  Two channels per side stay within 16 bits.
+	; The TT: bytes, (b signed) * v / 128, two channels within a byte.
 	lea	Musik_lautst,a0
 	moveq	#0,d1			; v
 .zeile:	moveq	#0,d2			; b
@@ -193,7 +221,12 @@ Mischer_install:
 	move.b	d2,d0
 	ext.w	d0
 	muls	d1,d0
+	IFD	ZIEL_TT
+	asr.w	#7,d0
+	move.b	d0,(a0)+
+	ELSE
 	move.w	d0,(a0)+
+	ENDC
 	addq.w	#1,d2
 	cmp.w	#256,d2
 	blo.s	.spalte
@@ -210,6 +243,10 @@ Mischer_install:
 	clr.l	md_s_ende
 	clr.w	md_s_nr
 	sf	md_syn_gueltig
+	IFD	ZIEL_TT
+	bsr	mx_tt_dma
+	bra	.bereit
+	ENDC
 	move.w	#xb_Locksnd,-(sp)
 	Mx_xbios
 	addq.l	#2,sp
@@ -296,6 +333,11 @@ Mischer_remove:
 	tst.b	mk_bereit
 	beq	.raus
 	sf	mk_bereit
+	IFD	ZIEL_TT
+	clr.b	$FFFF8901.w		; DMA sound off
+	move.b	mx_register,$FFFF8921.w	; the mode as TOS left it
+	rts
+	ENDC
 	movem.l	d0-d2/a0-a2,-(sp)
 	tst.b	md_dsp
 	beq.s	.dma
@@ -327,6 +369,39 @@ Mischer_remove:
 	addq.l	#2,sp
 	movem.l	(sp)+,d0-d2/a0-a2
 .raus:	rts
+
+	IFD	ZIEL_TT
+; ---------------------------------------------------------------------------
+; mx_tt_dma -- the TT: the ring straight through the STE/TT DMA sound, 8 bit
+; stereo at 12 517 Hz, repeating; the mode TOS left is kept in mx_register
+; for Mischer_remove.  The sound DMA reads only ST-RAM (MS_RING).  All
+; registers stay.
+mx_tt_dma:
+	movem.l	d0-d2,-(sp)
+	clr.b	$FFFF8901.w		; stop
+	move.b	$FFFF8921.w,mx_register	; the mode as it was
+	move.l	mx_satz+MS_RING,d0
+	move.l	d0,d1
+	add.l	#MUSIK_RING_B,d1
+	move.l	d0,d2
+	swap	d2
+	move.b	d2,$FFFF8903.w		; start: high, middle, low
+	move.l	d0,d2
+	lsr.w	#8,d2
+	move.b	d2,$FFFF8905.w
+	move.b	d0,$FFFF8907.w
+	move.l	d1,d2
+	swap	d2
+	move.b	d2,$FFFF890F.w		; end
+	move.l	d1,d2
+	lsr.w	#8,d2
+	move.b	d2,$FFFF8911.w
+	move.b	d1,$FFFF8913.w
+	move.b	#1,$FFFF8921.w		; stereo, 12 517 Hz
+	move.b	#3,$FFFF8901.w		; play, repeat
+	movem.l	(sp)+,d0-d2
+	rts
+	ENDC
 
 ; ---------------------------------------------------------------------------
 ; mx_sichern, mx_zurueck -- the sound registers of the Falcon that the mixer
@@ -439,11 +514,11 @@ mk_stueck:
 	bsr	mk_kanal
 	lea	$B0(a6),a3		; channel 1: set right
 	lea	mk_groesse(a4),a4
-	lea	2(a2),a5
+	lea	MX_RECHTS(a2),a5
 	bsr	mk_kanal
 	lea	$C0(a6),a3		; channel 2: add right
 	lea	mk_groesse(a4),a4
-	lea	2(a2),a5
+	lea	MX_RECHTS(a2),a5
 	moveq	#1,d7
 	bsr	mk_kanal
 	lea	$D0(a6),a3		; channel 3: add left
@@ -522,16 +597,20 @@ mk_holen:
 	moveq	#2,d2
 .gut:	rts
 
-; mk_kanal -- MUSIK_STUECK samples of channel a4 (shadow a3) to a5, step 4
-; bytes.  d7 = 0 set, 1 add.
+; mk_kanal -- MUSIK_STUECK samples of channel a4 (shadow a3) to a5, step
+; MX_FRAME bytes (the TT: bytes, else words).  d7 = 0 set, 1 add.
 mk_kanal:
 	tst.b	mk_an(a4)
 	bne.s	.an
 	tst.w	d7
 	bne.s	.raus
 	move.w	#MUSIK_STUECK-1,d1	; off and first: set silence
+	IFD	ZIEL_TT
+.null:	clr.b	(a5)
+	ELSE
 .null:	clr.w	(a5)
-	addq.l	#4,a5
+	ENDC
+	addq.l	#MX_FRAME,a5
 	dbf	d1,.null
 .raus:	rts
 .an:	move.w	6(a3),d0		; AUDxPER
@@ -551,8 +630,10 @@ mk_kanal:
 	cmp.w	#64,d0
 	bls.s	.vol
 	moveq	#64,d0
-.vol:	lsl.l	#8,d0
+.vol:	lsl.l	#8,d0			; * 256 (the TT's bytes)
+	IFND	ZIEL_TT
 	add.l	d0,d0			; * 512
+	ENDC
 	lea	Musik_lautst,a1
 	add.l	d0,a1
 	move.l	mk_zeiger(a4),a0
@@ -565,9 +646,13 @@ mk_kanal:
 .setzen:
 	move.b	0(a0,d6.l),d0
 	and.w	#$FF,d0
+	IFD	ZIEL_TT
+	move.b	0(a1,d0.w),(a5)
+	ELSE
 	add.w	d0,d0
 	move.w	0(a1,d0.w),(a5)
-	addq.l	#4,a5
+	ENDC
+	addq.l	#MX_FRAME,a5
 	add.w	d4,d5
 	addx.l	d3,d6
 	cmp.l	d2,d6
@@ -580,10 +665,15 @@ mk_kanal:
 .dazu:
 	move.b	0(a0,d6.l),d0
 	and.w	#$FF,d0
+	IFD	ZIEL_TT
+	move.b	0(a1,d0.w),d0
+	add.b	d0,(a5)
+	ELSE
 	add.w	d0,d0
 	move.w	0(a1,d0.w),d0
 	add.w	d0,(a5)
-	addq.l	#4,a5
+	ENDC
+	addq.l	#MX_FRAME,a5
 	add.w	d4,d5
 	addx.l	d3,d6
 	cmp.l	d2,d6

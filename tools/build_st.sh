@@ -69,17 +69,27 @@ note "FANTSYST.TOS"
 step "Intro"
 # Thalion's Ambermoon_intro rebound for the 68000, scenes in ST format
 # (docs/05c-ST.md, "ST intro"); AMBER.TOS starts it on the ST.
-sh tools/intro_st_build.sh
-deliver build/st_intro/INTROST.TOS "$DATA"
-note "INTROST.TOS"
+if thalions_program intro; then
+	sh tools/intro_st_build.sh
+	deliver build/st_intro/INTROST.TOS "$DATA"
+	note "INTROST.TOS"
+else
+	rm -f build/st_intro/INTROST.TOS
+	note "no INTROST.TOS: $THALIONS_WHY"
+fi
 
 step "Extro"
 # Thalion's Ambermoon_extro rebound for the 68000, pictures and scroll text
 # in ST format, no music (docs/05c-ST.md, "ST extro"); AMBER.TOS starts it
 # on the ST when the game ends.
-sh tools/extro_st_build.sh
-deliver build/st_extro/EXTROST.TOS "$DATA"
-note "EXTROST.TOS"
+if thalions_program extro; then
+	sh tools/extro_st_build.sh
+	deliver build/st_extro/EXTROST.TOS "$DATA"
+	note "EXTROST.TOS"
+else
+	rm -f build/st_extro/EXTROST.TOS
+	note "no EXTROST.TOS: $THALIONS_WHY"
+fi
 
 step "Loader and tools"
 build_loader

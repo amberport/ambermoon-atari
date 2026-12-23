@@ -6,22 +6,24 @@
 *An unofficial fan project. It is not affiliated with Thalion or with the current rights holders.*
 
 <p align="center">
-  <a href="SCREENSHOTS.md"><img src="docs/screenshots/falcon-spannenberg.png" width="24%" alt="Falcon030: the city of Spannenberg in 3D"></a>
-  <a href="SCREENSHOTS.md"><img src="docs/screenshots/st-spannenberg.png" width="24%" alt="ST/STE: the same place"></a>
-  <a href="SCREENSHOTS.md"><img src="docs/screenshots/falcon-lyramion.png" width="24%" alt="Falcon030: the Lyramionic Isles in 2D"></a>
-  <a href="SCREENSHOTS.md"><img src="docs/screenshots/st-lyramion.png" width="24%" alt="ST/STE: the same place"></a>
+  <a href="docs/screenshots/falcon-fantasy.png"><img src="docs/screenshots/falcon-fantasy.png" width="32%" align="top" alt="Falcon030: the fantasy intro"></a>
+  <a href="docs/screenshots/st-fantasy.png"><img src="docs/screenshots/st-fantasy.png" width="32%" align="top" alt="ST/STE: the fantasy intro"></a>
+  <a href="docs/screenshots/mono-fantasy.png"><img src="docs/screenshots/mono-fantasy.png" width="32%" align="top" alt="ST with the SM124: the fantasy intro"></a>
   <br>
-  <a href="SCREENSHOTS.md"><img src="docs/screenshots/falcon-house.png" width="24%" alt="Falcon030: Grandfather's house in 2D"></a>
-  <a href="SCREENSHOTS.md"><img src="docs/screenshots/st-house.png" width="24%" alt="ST/STE: the same place"></a>
-  <a href="SCREENSHOTS.md"><img src="docs/screenshots/falcon-combat-crypt.png" width="24%" alt="Falcon030: combat in the Old Crypt"></a>
-  <a href="SCREENSHOTS.md"><img src="docs/screenshots/st-combat-crypt.png" width="24%" alt="ST/STE: the same combat"></a>
+  <a href="docs/screenshots/falcon-lyramion.png"><img src="docs/screenshots/falcon-lyramion.png" width="32%" align="top" alt="Falcon030: the Lyramionic Isles in 2D"></a>
+  <a href="docs/screenshots/st-lyramion.png"><img src="docs/screenshots/st-lyramion.png" width="32%" align="top" alt="ST/STE: the Lyramionic Isles in 2D"></a>
+  <a href="docs/screenshots/mono-lyramion.png"><img src="docs/screenshots/mono-lyramion.png" width="32%" align="top" alt="ST with the SM124: the Lyramionic Isles in 2D"></a>
   <br>
-  <sub>Falcon030 and ST/STE at the same places. More in the <a href="SCREENSHOTS.md">screenshots</a>.</sub>
+  <a href="docs/screenshots/falcon-spannenberg.png"><img src="docs/screenshots/falcon-spannenberg.png" width="32%" align="top" alt="Falcon030: the city of Spannenberg in 3D"></a>
+  <a href="docs/screenshots/st-spannenberg.png"><img src="docs/screenshots/st-spannenberg.png" width="32%" align="top" alt="ST/STE: the city of Spannenberg in 3D"></a>
+  <a href="docs/screenshots/mono-spannenberg.png"><img src="docs/screenshots/mono-spannenberg.png" width="32%" align="top" alt="ST with the SM124: the city of Spannenberg in 3D"></a>
+  <br>
+  <sub>From left to right: Falcon030 (the TT030 shows nearly the same picture), ST/STE, ST with the monochrome SM124. More in the <a href="SCREENSHOTS.md">screenshots</a>.</sub>
 </p>
 
 **Play:** [prebuilt binaries](https://github.com/amberport/ambermoon-atari-packages) · **Build:** [Quickstart](QUICKSTART.md) · [Release notes](RELEASE-NOTES.md) · [Guide for players](docs/testers/playing.md) · [Screenshots](SCREENSHOTS.md)
 
-New in 0.9.7: the Atari TT with the Falcon's picture (tried in an emulator only); on a Falcon or a TT, `AMBERCFG.PRG` now chooses between the machine's own version and the ST version; faster combat on the ST, the combat pace on fast Falcons, see the [release notes](RELEASE-NOTES.md).
+> **New in 0.9.8:** monochrome on the SM124 (experimental) · a faster, steadier ST version with new palettes · Thalion's music on the TT · a few known bugs of the original corrected · 1.22 in five languages. More in the [release notes](RELEASE-NOTES.md).
 
 To me, *Ambermoon* is more than one of the great role-playing games of the 16-bit era. The game has stayed with me for many years and helped shape my enthusiasm for that era, its technology and the particular way games were made back then.
 
@@ -34,15 +36,15 @@ That is how this project began.
 ## Features
 
 **Faithful to the original**
-- **Thalion's original source code, assembled unchanged:** 38 of its 39 files. Only the library layer, which was never released, is written anew. Game flow, rules and layout are Thalion's, not a remake.
-- **The original game files, read at run time:** containers, encryption and compression are unpacked by the game itself; nothing is converted in advance.
+- **Thalion's original source code:** 38 of its 39 files, taken as they are; the build corrects some known bugs in copies of them ([known limitations](#known-limitations)). Only the library layer, which was never released, is written anew. Game flow, rules and layout are Thalion's, not a remake.
+- **The original game files, read at run time:** containers, encryption and compression are unpacked by the game itself; maps, graphics and texts are not converted into Atari formats first. A few things are prepared when the port is built: the ST's palettes, parts of the intros and the extro, the YM music, and for 1.01 and 1.07 some text, item and button data.
 - **50 Hz, as on the Amiga:** on an RGB monitor the game runs in PAL, because Thalion's game time and animations count frames.
 
 **Atari Falcon030**
 - **32 colours per screen area**, as the Amiga's Copper palettes give them, in the Falcon's 256-colour mode.
 - **Floor and ceiling textures in 3D**, as Thalion's code draws them on an Amiga with a 68020 or faster.
 - **The original music, played by Thalion's own player routine**, mixed by the DSP; optionally by the CPU, or Big Alec's YM version instead.
-- **Fantasy intro, intro and extro**, with music.
+- **Fantasy intro, intro and extro**; the intro and the extro with music.
 - **RGB and VGA monitors.**
 - **Accelerators with TT-RAM (Alt-RAM):** where the TOS knows Alt-RAM, the game loads itself there and keeps its data there; only the screens and the sound buffer stay in ST-RAM. One `ENGINE.TOS` for every Falcon. Tested on a CT60 (68060), where 3D runs smoothly.
 
@@ -54,10 +56,18 @@ That is how this project began.
 - **Mega STE at 16 MHz:** the game runs at the clock you set; the fantasy intro and the intro switch to 8 MHz for their timing and set the clock back at the end.
 - **Big Alec's YM music**, the fantasy intro, the intro with its start menu, and the extro (without music).
 
+**Atari ST/STE with the SM124** (monochrome, new and experimental)
+- **ST high, 640x400:** a version of its own, not a converted colour picture. Each colour gets a pattern of 2x2 dots by its brightness; floor, ceiling and sky in 3D are gradients.
+- **Fantasy intro, the intro with its start menu, the game and the extro**; `AMBER.TOS` starts them when the desktop runs in monochrome.
+- **On a Falcon with the SM124** `AMBER.TOS` starts this version too (tried in the Hatari emulator only).
+- **Big Alec's YM music**, as on the colour ST; fades are cuts in the game.
+
 **Atari TT030** (new, tried in the Hatari emulator only)
-- **The Falcon's picture:** 32 colours per screen area in TT low's 256-colour mode, the game's 200 lines shown line-doubled.
-- **Floor and ceiling textures in 3D**, as on the Falcon.
-- **Big Alec's YM music**; the fantasy intro, the intro and the extro still silent.
+- **32 colours per screen area**, as the Amiga's Copper palettes give them, in TT low's 256-colour mode; the game's 200 lines are shown line-doubled.
+- **Floor and ceiling textures in 3D**, as Thalion's code draws them on an Amiga with a 68020 or faster.
+- **The original music, played by Thalion's own player routine** and mixed by the processor on the TT's DMA sound, in the game, the intro and the extro; Big Alec's YM version instead with `MUSIC=YM`.
+- **Fantasy intro, intro and extro.**
+- **TT-RAM:** the game loads itself there and keeps its data there; the screens stay in ST-RAM.
 
 **On every machine**
 - **One folder for the Falcon, the TT and the ST:** one `AMBER.TOS` detects the machine. On the Falcon and the TT, `AMBERCFG.PRG` chooses the game variant: the machine's own version (the default) or the ST version, which runs the ST's programs as on an STE (16 colours, YM music).
@@ -73,14 +83,15 @@ That is how this project began.
 
 ### Known limitations
 
-State: 2026-12-07.
+State: 2026-12-22.
 
-- **STE at 8 MHz against an Amiga 500:** 3D and 2D maps run about as fast; combat was up to a quarter slower while the monsters animate (measured in Hatari and FS-UAE before 0.9.7, which draws combat faster).
-- **The TT is tried in the Hatari emulator only**, its intros and extro are silent, and the game variant `VARIANT=ST` on a TT is untested.
+- **STE at 8 MHz against an Amiga 500:** 3D and 2D maps run about as fast (measured in Hatari and FS-UAE).
+- **The TT is tried in the Hatari emulator only**, and the game variant `VARIANT=ST` on a TT is untested.
 - **YM music: 18 pieces instead of 32.** Big Alec's YM version covers 18 of Thalion's pieces; with YM, the other places stay silent, intro and extro too. Grandfather's house, where the game starts, is one of them. `AMBFILES\MUSIK_YM.INF` says which YM piece plays for which of Thalion's pieces and can be changed. YM music for the intro and the extro is being worked on: first tests went well, but not well enough.
 - **ST: the palettes are not fine-tuned everywhere yet.**
-- **ST/STE with a 68020/68030 accelerator:** the game takes the processor from the `_CPU` cookie. A card whose driver sets no `_CPU` (for example under TOS 1.04) is taken for a 68000, and the game may crash there.
-- **Not tested yet:** a whole game played through (the end itself runs: from a save game near it into the extro); the party's own spells in combat (the monsters' spells, flight, victory and the death of a party member are tested); the smallest memory it runs with (4 MB on a real Falcon).
+- **ST/STE with a 68020/68030 accelerator and no `_CPU` cookie** (for example under TOS 1.04): the programs now find out the processor themselves. That is tried in the Hatari emulator only; if you have such a card, please report what happens.
+- **Bug fixes and save games:** the Atari build corrects some known bugs of the original (a conversation left without taking the offered items, the giant eagle running out of handles, the airship's automap, gold over 32767, random rewards, the parade skill, which worked the wrong way round, and more; [docs/developer/13-deviations.md](docs/developer/13-deviations.md), D16). Most of these corrections follow Pyrdacor's work on the Amiga version. No data structure changes. With the game files of 1.01 and 1.07 the fixes that would change what a save game means (skill and attribute records, ageing) are left out, so save games move between the Amiga original and the Atari without a difference. With 1.21 and 1.22 all are in; the Amiga's 1.20 and later correct these places themselves (read from its source, not tried with a real Amiga save game). `THALION_FIXES=NO` in the environment builds without the corrections.
+- **Not tested yet:** a whole game played through (the end itself runs: from a save game near it into the extro); the party's own spells in combat (the monsters' spells, flight, victory and the death of a party member are tested); the smallest memory it runs with (4 MB: run in the Hatari emulator, not on a real Falcon).
 
 Bug reports and reproducible test cases are welcome.
 
@@ -126,11 +137,13 @@ The most important principle is to include as much of Thalion's original code as
 
 The surviving source code of *Ambermoon* is largely 68000 assembly and in many areas independent of the specific Amiga hardware.
 
-Since the Atari ST and Falcon are also based on the Motorola 68000 family, roughly 90 percent of the original code base can be included and reused directly.
+Since the Atari ST and Falcon are also based on the Motorola 68000 family, 38 of the 39 published source files can be included and reused directly.
 
 What is newly written or adapted are mainly the parts where *Ambermoon* talks directly to the Amiga hardware – graphics, sound, input and other hardware-specific functions.
 
 This is exactly what makes the project so appealing: the Atari does not run a mere reimplementation of *Ambermoon*, but to a large extent the actual original program code.
+
+There is one exception in these files: the build corrects some known bugs of the original, in copies; Thalion's files themselves stay untouched ([known limitations](#known-limitations)).
 
 ### 2. Use the original game data directly
 
@@ -142,7 +155,7 @@ Graphics, maps, texts and other data are, as a rule, not converted into special 
 
 This way not only large parts of the code but also the original data structures remain part of the running game.
 
-Only where performance leaves no sensible alternative – possibly in the intro or extro – do I reserve the right to targeted changes or precomputed data.
+Only where performance leaves no sensible alternative do I use targeted changes or precomputed data: for the ST's palettes, and in the intros and the extro.
 
 ---
 
@@ -158,7 +171,7 @@ Where optimisations become necessary, however, they should stay as targeted and 
 
 The original program and its architecture should remain the recognisable foundation. Only where the ST's hardware really requires it should deeper changes be made.
 
-No changes to Thalion's code remains the principle. Where playability is at stake, I reserve the right to depart from it: **Better playable and changed than unplayable and faithful.**
+No changes to Thalion's code remains the principle; so far only known bugs are corrected in it. Where playability is at stake, I reserve the right to depart from it: **Better playable and changed than unplayable and faithful.**
 
 Thalion, too, would have changed their own code if the ST had demanded it.
 
@@ -186,9 +199,13 @@ Thanks to the Falcon's 68030, the extended texture mapping can also be used, whi
 
 On the Falcon, *Ambermoon* can thus be shown in essential areas with the graphical quality and the extended 3D features of a correspondingly equipped Amiga.
 
+### Atari TT
+
+The TT is new and has only been tried in the Hatari emulator so far. It shows the same picture as the Falcon, with 32 colours per screen area and the extended texture mapping, and plays the original music through its DMA sound.
+
 ### Atari ST
 
-The actual game already runs on the classic Atari ST as well.
+The whole game runs on the classic Atari ST as well, from the fantasy intro to the extro.
 
 Currently required:
 
@@ -207,6 +224,10 @@ Not finished yet are in particular:
 - fine-tuning of individual hardware-specific routines
 
 Performance on an 8 MHz ST without a blitter remains one of the biggest technical challenges.
+
+### Atari ST with the SM124
+
+The monochrome version is new and still experimental. It runs in ST high, 640x400, on an ST, STE or Mega STE with 4 MB, and has its own fantasy intro, intro and extro. A Falcon with the SM124 runs it as well; so far this was tried in the Hatari emulator only.
 
 ---
 
@@ -262,13 +283,13 @@ Converting the actual game data beforehand is, as a rule, not necessary.
 
 ## Music
 
-The original music by Matthias Steinwachs is supported. It is in Sonic Arranger format and is played by Thalion's own player routine; on the Falcon, the DSP does the mixing.
+The original music by Matthias Steinwachs is supported. It is in Sonic Arranger format and is played by Thalion's own player routine; on the Falcon the DSP does the mixing, on the TT the processor.
 
 Optionally, **Big Alec's YM version** can be provided as well: the file `big_alec/ambermon.snd` from the SNDH archive, entry [Big Alec: Ambermoon](https://sndh.atari.org/?ID=5364) (236 KiB, 18 subtunes).
 
 If it is present, the YM music can be used too.
 
-On the Falcon you can choose between **original and YM music**.
+On the Falcon and the TT you can choose between **original and YM music**; the ST always plays the YM version.
 
 This file is likewise **not part of this repository** and is not supplied.
 
@@ -298,9 +319,9 @@ The port was developed as a private project over several months, in collaboratio
 
 Without this development, the project would not have been manageable for me alongside everything else.
 
-AI wrote most of the new code: the library layer for the Falcon and ST that takes the place of Thalion's never-published hardware layer in **AM2_CPU**, the build tools and the start program. Many of the analyses also came from AI, for example how Thalion's code works in particular places and what it expects from the missing layer.
+AI wrote most of the new code: the library layer for the Falcon, TT and ST that takes the place of Thalion's never-published hardware layer in **AM2_CPU**, the build tools and the start program. Many of the analyses also came from AI, for example how Thalion's code works in particular places and what it expects from the missing layer.
 
-The direction and the decisions were mine: the two guiding principles and the rules the work followed, the scaffold, the structure and architectural descisions, the review of every step, and all tests on real hardware, on a Falcon030 an STE and Mega STE.
+The direction and the decisions were mine: the two guiding principles and the rules the work followed, the scaffold, the structure and architectural decisions, the review of every step, and all tests on real hardware, on a Falcon030, an STE and a Mega STE.
 
 My own understanding of the hardware helped a great deal; I write demos for the Atari STE myself. It let me follow what Claude implemented, bring in my own ideas and question proposals. In several places, that is exactly what made things work in the end.
 

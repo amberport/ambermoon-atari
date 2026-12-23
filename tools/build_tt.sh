@@ -5,8 +5,8 @@
 #   sh tools/build_tt.sh
 #   sh tools/build_tt.sh ambermoone.zip    these game files
 #
-# The goal (user, 2026-12-02): the TT with 256 colours, the music through the
-# YM.  The same sources as the Falcon build with -DZIEL_TT=1: the Falcon's
+# The goal (user, 2026-12-02): the TT with 256 colours; since 2026-12-17
+# Thalion's music on its DMA sound (docs/13 4g).  The same sources as the Falcon build with -DZIEL_TT=1: the Falcon's
 # drawing library (FALCON_LIB.S, eight planes, colour banks) and the TT's
 # screen and palette (HULL/TT.S) instead of FALCON.S; the switch block in
 # vorspann.i ("The TT").  68030, TT-RAM flags as on the Falcon.  The
@@ -43,13 +43,28 @@ note "$DELIVERED_DATA"
 
 step "Intros"
 # Fantasy intro, intro and extro from the Falcon's sources with -DZIEL_TT=1
-# (tools/tt_intros.sh, amiga/AMIGA_TT.S): TT low, 256 colours, silent
-# until the TT's DMA sound.
-sh tools/tt_intros.sh
-for p in FANTSYTT INTROTT EXTROTT; do
-	deliver build/$p.TOS "$DATA"
+# (tools/tt_intros.sh, amiga/AMIGA_TT.S): TT low, 256 colours; intro and
+# extro with Thalion's music on the DMA sound (docs/13 4g), the fantasy
+# intro has none on any machine.
+# Not Thalion's intro or extro (Czech, Polish 1.22): none (thalions_program).
+TT_PROGRAMS=FANTSYTT
+TT_SKIP=""
+for p in intro extro; do
+	if thalions_program $p; then
+		TT_PROGRAMS="$TT_PROGRAMS ${p}"
+	else
+		TT_SKIP="$TT_SKIP; no $(echo $p | tr a-z A-Z)TT.TOS: $THALIONS_WHY"
+	fi
 done
-note "FANTSYTT.TOS, INTROTT.TOS, EXTROTT.TOS (silent)"
+rm -f build/INTROTT.TOS build/EXTROTT.TOS
+sh tools/tt_intros.sh $TT_PROGRAMS
+TT_DONE=""
+for p in FANTSYTT INTROTT EXTROTT; do
+	[ -f build/$p.TOS ] || continue
+	deliver build/$p.TOS "$DATA"
+	TT_DONE="$TT_DONE${TT_DONE:+, }$p.TOS"
+done
+note "$TT_DONE$TT_SKIP"
 
 step "Loader and tools"
 build_loader

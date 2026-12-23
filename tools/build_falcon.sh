@@ -92,6 +92,11 @@ fi
 
 step "Intro"
 # Thalion's Ambermoon_intro, taken over at build time (docs/11-Intro-Extro.md, 4).
+# Not Thalion's (Czech, Polish 1.22): none (thalions_program).
+if ! thalions_program intro; then
+	rm -f build/INTRO.TOS
+	note "no INTRO.TOS: $THALIONS_WHY"
+else
 sh tools/amiga_bauen.sh intro
 deliver build/INTRO.TOS "$DATA"
 note "INTRO.TOS"
@@ -110,9 +115,14 @@ if [ -n "$TESTBUILDS" ]; then
 	deliver build/INTROPRF.TOS "$DATA"
 	note "INTRO.TOS + 3 test builds"
 fi
+fi
 
 step "Extro"
 # Thalion's Ambermoon_extro, likewise (docs/11-Intro-Extro.md, 5).
+if ! thalions_program extro; then
+	rm -f build/EXTRO.TOS
+	note "no EXTRO.TOS: $THALIONS_WHY"
+else
 sh tools/amiga_bauen.sh extro
 deliver build/EXTRO.TOS "$DATA"
 note "EXTRO.TOS"
@@ -128,6 +138,7 @@ if [ -n "$TESTBUILDS" ]; then
 	deliver build/EXTRDIAG.TOS "$DATA"
 	deliver build/EXTROPRF.TOS "$DATA"
 	note "EXTRO.TOS + 2 test builds"
+fi
 fi
 
 step "Loader and tools"

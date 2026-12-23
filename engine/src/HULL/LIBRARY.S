@@ -59,6 +59,7 @@
 ; einhalten (Zeilenfarbe).
 ; ***************************************************************************
 Put_unmasked_block:
+	STAGE_BACKGROUND		; (ST_STAGE.S) may only record the call
 	movem.l	d0-d7/a0-a4,-(sp)
 	and.w	#-16,d0			; wie das Original: auf den Block
 	bsr	Block_beschneiden
@@ -107,7 +108,7 @@ pub_q_amiga:
 	add.l	d1,a1
 	asr.w	#4,d0
 	add.w	d2,d0
-	muls.w	#TROW,d0
+	muls.w	#SCREEN_GROUP,d0
 	add.l	d0,a1			; a1 = erster sichtbarer Block im Puffer
 	subq.w	#1,d7
 	bmi	pub_out
@@ -135,6 +136,11 @@ pub_q_amiga:
 
 	; ---- Quelle schon im Schirmformat: blockweise durchreichen ----
 pub_schlicht:
+	; Mono leaf (docs/12a 10.4), left through pub_out: a0 = the source's
+	; first visible block, a1 = the first visible block on the screen (the
+	; first line), d6 = the source's width in blocks, bl_anzahl = the
+	; visible blocks, d7 = lines - 1; the registers are saved.
+	LAYOUT_LEAF	Mono_put_unmasked
 	move.w	d6,d0			; eine Quellzeile: d6 Bloecke zu TROW
 	mulu.w	#TROW,d0
 pub_szeile:
@@ -345,6 +351,7 @@ bls_nein:
 ; Routine; sie behandelt die Schiebeweite 0 ohnehin gesondert.
 ; ***************************************************************************
 Put_masked_block:
+	STAGE_CALL	Stage_masked
 	bra	Put_masked_block2
 
 Put_masked_block2:
@@ -371,6 +378,10 @@ pm2_nichts:
 ; Ebenen, schon beschnitten (bl_links/bl_rechts).  Alle Register bleiben.
 Maskiert_setzen:
 	movem.l	d0-d7/a0-a4,-(sp)
+	; Mono leaf (docs/12a 10.4), left through pm2_ende: the inputs as
+	; documented above (d0 = x, d1 = y, a0 = the source of d6 columns, d7 =
+	; lines, bl_links/bl_rechts the visible columns); the registers are saved.
+	LAYOUT_LEAF	Mono_maskiert_setzen
 	move.w	d0,d5			; Schiebeweite
 	and.w	#15,d5
 	asr.w	#4,d0			; Blocknummer (X darf links herausragen)
@@ -448,6 +459,7 @@ pm2_spalte:
 	dbf	d4,pm2_col
 	lea	SCRROW(a1),a1
 	dbf	d7,pm2_row
+pm2_ende:
 	movem.l	(sp)+,d0-d7/a0-a4
 	jmp	Bloecke_nacharbeiten	; machine part: R_range afterwork
 
@@ -829,15 +841,21 @@ pp_oben:
 	mulu.w	#SCRROW,d0
 	move.w	txt_x(a5),d1
 	lsr.w	#4,d1
-	mulu.w	#TROW,d1
+	mulu.w	#SCREEN_GROUP,d1
 	add.l	d1,d0
 	move.l	Work_screen,a0
 	add.l	d0,a0			; a0 = first block of the first row
+	; Mono leaf (docs/12a 10.4), left through pp_aus: a0 = the first block
+	; of the first row, a1 = the character's pattern at its first visible
+	; row, d6 = the row above it (shifted), d2 = its rows left, d3 = shift
+	; and (bits 8, 9) which of the two blocks are written, d4 = row counter
+	; (dbf), v_colour(a5) = the ink; the registers are saved.
+	LAYOUT_LEAF	Mono_char_pair
 	; ---- the colour, the writers ----
 	move.l	d6,-(sp)
 	move.w	txt_y(a5),d0
 	move.w	v_colour(a5),d1
-	bsr	Zeilenfarbe
+	jsr	Zeilenfarbe		; jsr: the machine part lies close to 32 KB away
 	lea	pq_tab,a2
 	move.w	d1,d0
 	and.w	#15,d0
@@ -949,7 +967,7 @@ pa_oben:
 	move.w	txt_x(a5),d1
 	move.w	d1,d2
 	lsr.w	#4,d2
-	mulu.w	#TROW,d2
+	mulu.w	#SCREEN_GROUP,d2
 	add.l	d2,d0
 	move.l	Work_screen,a0
 	add.l	d0,a0			; a0 = erster Block der ersten Zeile
@@ -982,12 +1000,17 @@ pa_b1:	add.w	#16,d7			; zweiter Block
 	blt.b	pa_b2
 	bset	#9,d3			; zweiter Block wird geschrieben
 pa_b2:
+	; Mono leaf (docs/12a 10.4), left through pg_aus: a0 = the first block
+	; of the first row, a1 = the pattern at its first visible row, d3 =
+	; shift and (bits 8, 9) which of the two blocks are written, d4 = row
+	; counter (dbf), txt_y(a5), v_colour(a5) = the colour; registers saved.
+	LAYOUT_LEAF	Mono_char_at
 	; Farbe dieses Durchgangs, in der Bank der obersten Zeile (ein
 	; Zeichen ist sieben Zeilen hoch; eine Bankgrenze mitten hindurch
 	; kommt nicht vor, die Textflaechen liegen innerhalb eines Bereichs)
 	move.w	txt_y(a5),d0
 	move.w	v_colour(a5),d1
-	bsr	Zeilenfarbe
+	jsr	Zeilenfarbe		; jsr: the machine part lies close to 32 KB away
 	; the row writers of this colour: a3 planes 0-3, a4 planes 4-7
 	lea	pz_tab,a2
 	move.w	d1,d0
@@ -1118,6 +1141,246 @@ pq_tab:	dc.l	pq_0,pq_1,pq_2,pq_3,pq_4,pq_5,pq_6,pq_7
 	dc.l	pq_8,pq_9,pq_10,pq_11,pq_12,pq_13,pq_14,pq_15
 
 ; ***************************************************************************
+; The line buffer of Put_text_line (WORDS_SUP.S), for shadow colour 0 or -1.
+;
+; Speed (2026-12-13, round 0.9.8): Put_char_pair shifted every row of a
+; character into a long word and wrote two 16-point blocks per row, so a
+; block of a line was written five times over.  Now Put_text_line only ORs
+; the shifted rows of each character into a buffer of the line's points
+; (pt_puffer in WORDS_SUP.S), and Line_flush writes each block of the line once with the row writers
+; of Put_char_pair, the shadow taken from the row above at that moment
+; (one point right, one row down).  Thalion's Put_text_line in AM2_CPU
+; sets a whole line into a buffer too (finding 259).
+;
+; The result is that of Put_char_pair (shadow 0) or Put_char_at (shadow
+; -1) called character by character, as long as no character has a point
+; in its column 7: the next character starts at column 6 (advance 6), and
+; only from column 7 on can its shadow fall on an earlier character's
+; point.  Thalion's font uses columns 0 to 4; Line_font_check tests the
+; font once (advance 6, at most LB_ROWS-1 rows, column 7 empty), and
+; Put_text_line keeps the old path for any other.  Within
+; that, the colour of a point is: a character point is ink, a shadow
+; point is 0, the rest stays (the same as Put_char_pair's "clear shadow
+; and points, set the points").  Clipping is the same: rows outside Y1..Y2
+; of the top CA drop out, a block is written whole if it touches X1..X2.
+; The afterwork (Zeichen_nacharbeiten) runs for every character after the
+; line, at its old place; it works point by point, so the order does not
+; change the picture.
+;
+; A segment ends (Line_flush) at the end of the line, before an ~INK~
+; command, and when the buffer is full.  Another shadow colour (31, in
+; MAGIC.S and ACTIONS.S) keeps the old path of Put_char.
+; ***************************************************************************
+LB_WORDS	= 24			; words per row, the first one stays 0
+LB_STRIDE	= LB_WORDS*2
+LB_ROWS		= 8			; character rows plus the shadow row
+LB_CHARS	= 64			; characters per segment (afterwork list)
+	IFGT	(LB_WORDS-1)*16/6+1-LB_CHARS
+	FAIL	"line buffer: LB_CHARS too small for LB_WORDS"
+	ENDC
+
+; Line_font_check -- may the font at a4 use the line buffer?
+;   OUT: lb_font = a4, lb_wide = 0 if the advance is 6, the rows at most
+;        LB_ROWS-1, and no character has a point in column 7.  All
+;        registers preserved.
+Line_font_check:
+	movem.l	d0-d2/a0,-(sp)
+	move.l	a4,lb_font
+	st	lb_wide
+	cmp.w	#6,4(a4)		; advance
+	bne.b	lfc_aus
+	cmp.w	#LB_ROWS-1,2(a4)	; rows
+	bhi.b	lfc_aus
+	lea	FONT_GLY(a4),a0
+	move.w	(a4),d0			; characters
+	mulu.w	2(a4),d0		; times bytes per character
+	moveq	#0,d1
+	bra.b	lfc_dbf
+lfc_or:	or.b	(a0)+,d1
+lfc_dbf:
+	subq.l	#1,d0
+	bpl.b	lfc_or
+	and.b	#1,d1			; column 7
+	move.b	d1,lb_wide
+lfc_aus:
+	movem.l	(sp)+,d0-d2/a0
+	rts
+
+; Line_flush -- write the line buffer to Work_screen in Ink_colour, then
+; the afterwork of each character; empties the buffer.  Nothing to do
+; without a character.  IN: a5 = vars.  All registers preserved.
+Line_flush:
+	tst.w	lb_n
+	bne.b	lf_los
+	rts
+lf_los:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.w	Ink_colour,v_colour(a5)
+	move.l	CA_Sp,a2
+	move.l	(a2),a2			; top CA
+	; ---- across: the first and last word whose block touches X1..X2 ----
+	move.w	CA_X1(a2),d5
+	bpl.b	lf_x1
+	moveq	#0,d5
+lf_x1:	move.w	CA_X2(a2),d6
+	cmp.w	#SCRW-1,d6
+	ble.b	lf_x2
+	move.w	#SCRW-1,d6
+lf_x2:	moveq	#-1,d2			; first word, none yet
+	moveq	#-1,d3			; last word
+	moveq	#0,d0			; word
+	move.w	lb_x0,d1		; its block
+lf_w:	cmp.w	d6,d1
+	bgt.b	lf_wn
+	move.w	d1,d4
+	add.w	#15,d4
+	cmp.w	d5,d4
+	blt.b	lf_wn
+	tst.w	d2
+	bpl.b	lf_wl
+	move.w	d0,d2
+lf_wl:	move.w	d0,d3
+lf_wn:	add.w	#16,d1
+	addq.w	#1,d0
+	move.w	d0,d4
+	add.w	d4,d4
+	cmp.w	lb_hi,d4
+	blo.b	lf_w
+	tst.w	d2
+	bmi	lf_nach			; no block inside the CA
+	sub.w	d2,d3			; blocks - 1
+	; ---- down: rows y .. y+rows (the last one is shadow only) ----
+	move.w	CA_Y1(a2),d5
+	bpl.b	lf_y1
+	moveq	#0,d5
+lf_y1:	move.w	CA_Y2(a2),d0
+	cmp.w	#SCRH-1,d0
+	ble.b	lf_y2
+	move.w	#SCRH-1,d0
+lf_y2:	move.w	lb_y,d7			; first row
+	move.w	d7,d4
+	add.w	lb_rows,d4		; last row
+	cmp.w	d0,d4
+	ble.b	lf_unten
+	move.w	d0,d4			; cut at the bottom
+lf_unten:
+	lea	lb_ink+2,a1
+	add.w	d2,d2
+	adda.w	d2,a1			; the first word
+	sub.w	d7,d5			; rows above Y1
+	ble.b	lf_oben
+	add.w	d5,d7			; cut at the top
+	mulu.w	#LB_STRIDE,d5
+	adda.l	d5,a1
+lf_oben:
+	sub.w	d7,d4			; row counter
+	bmi	lf_nach			; nothing visible
+	move.w	d7,d0
+	mulu.w	#SCRROW,d0
+	move.l	Work_screen,a0
+	add.l	d0,a0
+	lsr.w	#1,d2			; the first word
+	move.w	lb_x0,d0
+	lsr.w	#4,d0
+	add.w	d2,d0			; its block on the screen
+	mulu.w	#SCREEN_GROUP,d0
+	add.l	d0,a0			; a0 = first block of the first row
+	; Mono leaf (docs/12a 10.4), left through lf_nach: a0 = the first block
+	; of the first row, a1 = the line buffer's first word at the first
+	; visible row (LB_STRIDE a row; the row above is at -LB_STRIDE), d3 =
+	; blocks - 1, d4 = row counter (dbf), v_colour(a5) = the ink,
+	; Shadow_colour; the registers are saved.
+	LAYOUT_LEAF	Mono_line_flush
+	; ---- the colour, the writers, the shadow ----
+	move.w	lb_y,d0
+	move.w	v_colour(a5),d1
+	jsr	Zeilenfarbe		; jsr: the machine part lies close to 32 KB away
+	lea	pq_tab,a2
+	move.w	d1,d0
+	and.w	#15,d0
+	lsl.w	#2,d0
+	move.l	(a2,d0.w),a3
+	IFGT	PLANES-4
+	move.w	d1,d0
+	lsr.w	#2,d0
+	and.w	#15<<2,d0
+	move.l	(a2,d0.w),a4
+	ENDC
+	moveq	#-1,d6			; shadow mask: all, or none at -1
+	tst.w	Shadow_colour
+	beq.b	lf_row
+	moveq	#0,d6
+lf_row:
+	move.l	a0,a2			; the writers move a2 on by one block
+	move.l	a1,a6
+	move.w	d3,d2
+lf_blk:	move.l	-LB_STRIDE-2(a6),d7	; the row above: the word before, this one
+	lsr.l	#1,d7			; the shadow, in the low word
+	and.w	d6,d7
+	move.w	(a6)+,d5		; the points
+	or.w	d5,d7			; every point written
+	beq.b	lf_leer
+	not.w	d7
+	jsr	(a3)
+	IFGT	PLANES-4
+	jsr	(a4)
+	ENDC
+	dbf	d2,lf_blk
+	bra.b	lf_zeile
+lf_leer:
+	lea	TROW(a2),a2
+	dbf	d2,lf_blk
+lf_zeile:
+	lea	SCRROW(a0),a0
+	lea	LB_STRIDE(a1),a1
+	dbf	d4,lf_row
+	; ---- the afterwork of each character, at its place ----
+lf_nach:
+	move.w	txt_x(a5),-(sp)
+	move.w	txt_y(a5),-(sp)
+	move.w	lb_y,txt_y(a5)
+	move.w	lb_rows,d6
+	lea	lb_xs,a0
+	move.w	lb_n,d0
+	subq.w	#1,d0
+lf_nz:	move.w	(a0)+,txt_x(a5)
+	jsr	Zeichen_nacharbeiten	; machine part: R_range afterwork
+	dbf	d0,lf_nz
+	move.w	(sp)+,txt_y(a5)
+	move.w	(sp)+,txt_x(a5)
+	; ---- empty the rows written ----
+	lea	lb_ink+2,a1
+	move.w	lb_rows,d1
+	subq.w	#1,d1
+lf_lz:	move.l	a1,a0
+	move.w	lb_hi,d0
+	lsr.w	#1,d0
+	subq.w	#1,d0
+lf_lw:	clr.w	(a0)+
+	dbf	d0,lf_lw
+	lea	LB_STRIDE(a1),a1
+	dbf	d1,lf_lz
+	clr.w	lb_n
+	clr.w	lb_hi
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+	SECTION	Fast_BSS,bss
+	even
+lb_oben:	ds.b	LB_STRIDE	; the row above the first: always 0
+lb_ink:		ds.b	LB_ROWS*LB_STRIDE	; the points of the line
+lb_xs:		ds.w	LB_CHARS	; places of the characters (afterwork)
+lb_font:	ds.l	1		; the font Line_font_check tested
+lb_n:		ds.w	1		; characters in the buffer
+lb_hi:		ds.w	1		; bytes in use per row
+lb_x0:		ds.w	1		; the point of word 1 (a block border)
+lb_y:		ds.w	1		; the line's first row
+lb_rows:	ds.w	1		; character rows
+lb_wide:	ds.b	1		; the font has points in column 7
+	even
+	SECTION	Program,code
+
+; ***************************************************************************
 ; Draw_box -- fill a rectangle with one colour.
 ;   IN : d0.w/d1.w = one corner, d2.w/d3.w = the opposite corner (both
 ;        inclusive, any order: two corners, not position and size),
@@ -1188,7 +1451,7 @@ fb_y2k:	cmp.w	d0,d2
 	add.l	d1,a0
 	move.w	d0,d5
 	lsr.w	#4,d5
-	mulu.w	#TROW,d5
+	mulu.w	#SCREEN_GROUP,d5
 	add.l	d5,a0			; erster Block
 	and.w	#15,d0			; Versatz im Block
 	subq.w	#1,d3
@@ -1264,7 +1527,9 @@ Switch_screens:
 	tst.l	Schirm_vorn
 	beq.b	ss_ende
 	bsr	Schirmwechsel
+	STEP_BEGIN			; (ST_STEPS.S)
 	jsr	ScrQ_handler
+	STEP_END
 	IFD	ABSTURZTEST
 	bsr	Absturz_pruefen		; Diagnose: Bomben fuer den Notausgang (MAIN.S)
 	ENDC
@@ -1579,11 +1844,19 @@ Copy_screen:
 	beq.b	cs_ende
 	move.l	d0,a0
 	move.l	Off_screen,a1
-	move.w	#SCRSZ/32-1,d7
-cs_l:	movem.l	(a0)+,d0-d6/a2
-	movem.l	d0-d6/a2,(a1)
-	lea	32(a1),a1
+	; 48 bytes a loop (12 registers, a5 too), the rest long by long
+	move.w	#SCRSZ/48-1,d7
+cs_l:	movem.l	(a0)+,d0-d6/a2-a6
+	movem.l	d0-d6/a2-a6,(a1)
+	lea	48(a1),a1
 	dbf	d7,cs_l
+	REPT	(SCRSZ-SCRSZ/48*48)/4
+	move.l	(a0)+,(a1)+
+	ENDR
+	IFNE	SCRSZ&3
+	FAIL	"Copy_screen copies whole longs"
+	ENDC
+	lea	vars,a5
 	; Umgekehrt zum Zeichnen: erst der Zeiger, dann die HDOBs (Schirmwechsel).
 	bsr	Zeiger_satz_vorn	; Zeiger mit dem Hintergrund von vorn
 	tst.b	ZS_DA(a2)
@@ -1617,6 +1890,7 @@ cs_ende:
 ; Alle Register bleiben.
 ; ***************************************************************************
 Duplicate_block:
+	STEP_DUPLICATE			; (ST_STEPS.S)
 	movem.l	d0-d7/a0-a6,-(sp)
 	lea	vars,a5
 	addq.b	#1,zeiger_sperre	; der Zeiger vorn bleibt, wo er ist
@@ -1681,11 +1955,16 @@ db_b:	tst.w	d7
 	add.l	d2,a0
 	add.l	d2,a1
 	move.w	d0,d2
-	mulu.w	#TROW,d2
+	mulu.w	#SCREEN_GROUP,d2
 	add.l	d2,a0
 	add.l	d2,a1
 	move.w	d7,d3
 	subq.w	#1,d3			; Zeilen - 1
+	; Mono leaf (docs/12a 10.4), left through db_zeiger: a0 = the shown
+	; screen's first block of the first row, a1 = the same in Off_screen,
+	; d6 = blocks, d3 = lines - 1; d4, d5, d7 and the pointer part below
+	; stay as they are.
+	LAYOUT_LEAF	Mono_duplicate
 db_z:	move.l	a0,a2
 	move.l	a1,a3
 	move.w	d6,d2
@@ -1699,6 +1978,7 @@ db_bl:
 	lea	SCRROW(a1),a1
 	dbf	d3,db_z
 	; ---- Zeigerabdruck im Rechteck wieder heraus ----
+db_zeiger:
 	bsr	Zeiger_satz_vorn
 	tst.b	ZS_DA(a2)
 	beq.b	db_ende
@@ -2004,6 +2284,10 @@ FM_KOPIE	macro			; one block, \1 -> \2
 	endm
 
 Fleck_mischen:
+	; Mono leaf (docs/12a 10.4): replaces the whole routine, same contract
+	; as documented here, returns with rts; the spot's blocks are
+	; SCREEN_GROUP apart (Fleck_adresse).
+	LAYOUT_LEAF	Mono_fleck_mischen
 	movem.l	d0-d7/a0-a4,-(sp)
 	bsr	fm_vorab
 fm_zeile:
@@ -2037,6 +2321,10 @@ fm_weiter:
 	rts
 
 Fleck_ausser:
+	; Mono leaf (docs/12a 10.4): replaces the whole routine, same contract
+	; as documented here, returns with rts; the spot's blocks are
+	; SCREEN_GROUP apart (Fleck_adresse).
+	LAYOUT_LEAF	Mono_fleck_ausser
 	movem.l	d0-d7/a0-a4,-(sp)
 	bsr	fm_vorab
 	move.l	a0,a1			; B's background, block by block
@@ -2313,6 +2601,10 @@ ZP_BLOCK	macro
 ; werden sie nur, wo die Bank ihr Bit hat (Erkenntnis 266, Set_mouse_ptr).
 ; ***************************************************************************
 Zeiger_in_puffer:
+	; Mono leaf (docs/12a 10.4): replaces the whole routine, same contract
+	; as documented here, returns with rts; the spot's blocks are
+	; SCREEN_GROUP apart (Fleck_adresse).
+	LAYOUT_LEAF	Mono_zeiger_in_puffer
 	movem.l	d0-d7/a0-a4,-(sp)
 	bsr	Fleck_adresse		; a1 = Stelle im Schirm
 	move.l	zg_bg,a0		; ---- Hintergrund sichern ----
@@ -2329,6 +2621,10 @@ zp_s:	move.l	a2,a3
 ; Zeiger_zeichnen -- the same without saving: zg_bg already holds the
 ; background of the spot (Zeiger_nachfuehren composes it, finding 281).
 Zeiger_zeichnen:
+	; Mono leaf (docs/12a 10.4): replaces the whole routine, same contract
+	; as documented here, returns with rts; the spot's blocks are
+	; SCREEN_GROUP apart (Fleck_adresse).
+	LAYOUT_LEAF	Mono_zeiger_zeichnen
 	movem.l	d0-d7/a0-a4,-(sp)
 	bsr	Fleck_adresse
 zp_zeichnen:
@@ -2561,6 +2857,10 @@ zp_f_gilt:
 ; (Zeiger_vbild, ST_LIB.S) and only the mask is made here.
 ; ***************************************************************************
 Zeiger_position:
+	; Mono leaf (docs/12a 10.4): replaces the whole routine, same contract
+	; as documented here, returns with rts; the spot's blocks are
+	; SCREEN_GROUP apart (Fleck_adresse).
+	LAYOUT_LEAF	Mono_zeiger_position
 	movem.l	d0-d1/d6-d7/a0-a1,-(sp)
 	move.w	d0,d1
 	mulu.w	#MPTR_H*8,d1
@@ -2633,6 +2933,10 @@ zg_vbild:	ds.b	16*MPTR_H*2*TROW	; the image in its sixteen positions
 ; Stelle wie beim Sichern; zg_schirm und zg_bg wie dort.
 ; ***************************************************************************
 Zeiger_aus_puffer:
+	; Mono leaf (docs/12a 10.4): replaces the whole routine, same contract
+	; as documented here, returns with rts; the spot's blocks are
+	; SCREEN_GROUP apart (Fleck_adresse).
+	LAYOUT_LEAF	Mono_zeiger_aus_puffer
 	movem.l	d0-d6/a0-a3,-(sp)
 	bsr	Fleck_adresse
 	move.l	zg_bg,a0
@@ -2655,6 +2959,10 @@ za_row:	move.l	a1,a3
 ; hinteren Schirm schon Neueres.  zg_schirm und zg_bg wie beim Sichern.
 ; ***************************************************************************
 Zeiger_aus_rechteck:
+	; Mono leaf (docs/12a 10.4): replaces the whole routine, same contract
+	; as documented here, returns with rts; the spot's blocks are
+	; SCREEN_GROUP apart (Fleck_adresse).
+	LAYOUT_LEAF	Mono_zeiger_aus_rechteck
 	movem.l	d0-d7/a0-a3,-(sp)
 	move.w	d2,d6			; Blockbereich nach d6/d7
 	move.w	d3,d7
@@ -2749,7 +3057,7 @@ fa_x1:	move.l	zg_schirm,a1
 	add.l	d2,a1
 	move.w	d0,d2
 	lsr.w	#4,d2
-	mulu.w	#TROW,d2
+	mulu.w	#SCREEN_GROUP,d2
 	add.l	d2,a1
 	movem.l	(sp)+,d0-d2
 	rts
@@ -2875,10 +3183,14 @@ gb_schirm:
 	move.l	Work_screen,a1
 	mulu.w	#SCRROW,d1
 	add.l	d1,a1
-	mulu.w	#TROW,d0
+	mulu.w	#SCREEN_GROUP,d0
 	add.l	d0,a1
 	subq.w	#1,d7
 	bmi.b	gb_out
+	; Mono leaf (docs/12a 10.4), left through gb_out: a1 = the screen's
+	; first block of the first row, a0 = the buffer (written on), d6 =
+	; blocks, d7 = lines - 1; the registers are saved.
+	LAYOUT_LEAF	Mono_get_block
 gb_row:
 	move.l	a1,a2
 	move.w	d6,d4
@@ -2931,9 +3243,14 @@ gb_out:
 ; rechter Teil in zwei Bloecken, die TROW auseinanderliegen.
 ; ***************************************************************************
 Put_masked_silhouette:
+	STAGE_CALL	Stage_silhouette
 	movem.l	d0-d7/a0-a4,-(sp)
 	bsr	Block_beschneiden	; wie das Original: gegen die CA
 	bcs	pms_out
+	; Mono leaf (docs/12a 10.4), left through pms_out: the inputs as
+	; documented above, clipped by Block_beschneiden (bl_links/bl_rechts,
+	; d1/d7/a0 cut at the top and bottom); the registers are saved.
+	LAYOUT_LEAF	Mono_silhouette
 	move.w	d5,pms_ebenen
 	move.w	d1,d2			; Bildzeile, fuer die Farbbank
 	swap	d4			; Thalions Farbe ins obere Wort; das untere
@@ -2947,11 +3264,114 @@ Put_masked_silhouette:
 	muls.w	#TROW,d0
 	add.l	d0,a1
 	subq.w	#1,d7
+	; ---- fast path: one source plane, X on a block border.  Thalion's
+	; cross-hatch over the map (ACTIONS.S, 81 tiles in 3D, colour 0), the
+	; chequered control icons (CONTROLS.S) and the automap's floor
+	; (AUTOMAPP.S, cut by Automap_CA) come this way.  The same picture as
+	; the general loop below: a source word is the mask itself, no shift;
+	; only the visible columns bl_links..bl_rechts are drawn, so a cut
+	; costs nothing per column.  Colour 0 only clears; any other colour
+	; sets its plane words (pmf_c, made once per colour) under the mask,
+	; a pair of planes per longword. ----
+	tst.w	d5
+	bne	pms_row			; X not on a block border
+	cmp.w	#1,pms_ebenen
+	bne	pms_row
+	IFNE	PLANES&1
+	FAIL	"pmf_null and pmf_farbe work the planes in pairs"
+	ENDC
+	move.w	bl_links,d0		; first visible column
+	bpl.b	pmf_links
+	moveq	#0,d0
+pmf_links:
+	move.w	bl_rechts,d3		; last visible column
+	move.w	d6,d1
+	subq.w	#1,d1
+	cmp.w	d1,d3
+	ble.b	pmf_rechts
+	move.w	d1,d3
+pmf_rechts:
+	sub.w	d0,d3			; visible columns - 1
+	bmi	pms_out
+	move.w	d3,pmf_spalten
+	move.w	d6,d1
+	sub.w	d3,d1
+	subq.w	#1,d1
+	add.w	d1,d1
+	move.w	d1,pmf_sprung		; source bytes behind the last visible column
+	add.w	d0,a0
+	add.w	d0,a0			; source: first visible column
+	mulu.w	#TROW,d0
+	add.l	d0,a1			; screen: first visible column
+	move.w	#-1,pmf_farbe_alt	; no plane words made yet
+pmf_row:
+	move.l	d4,d1			; colour of this row (Zeilenfarbe)
+	swap	d1
+	move.w	d2,d0
+	jsr	Zeilenfarbe		; jsr: the machine part lies close to 32 KB away
+	addq.w	#1,d2
+	move.l	a1,a3
+	move.w	pmf_spalten,d3
+	tst.w	d1
+	bne.b	pmf_farbe_neu
+pmf_null:
+	move.w	(a0)+,d1		; colour 0: clear where the mask is set
+	beq.b	pmf_n_weiter
+	not.w	d1
+	move.w	d1,d0
+	swap	d1
+	move.w	d0,d1
+ZN	SET	0
+	REPT	PLANES/2
+	and.l	d1,ZN(a3)
+ZN	SET	ZN+4
+	ENDR
+pmf_n_weiter:
+	lea	TROW(a3),a3
+	dbf	d3,pmf_null
+	bra.b	pmf_weiter
+pmf_farbe_neu:
+	cmp.w	pmf_farbe_alt,d1
+	beq.b	pmf_farbe
+	move.w	d1,pmf_farbe_alt	; the colour's plane words: $FFFF where
+	lea	pmf_c,a4		;  its bit is set, else 0
+	moveq	#0,d0
+pmf_ebene:
+	btst	d0,d1
+	sne	(a4)+
+	sne	(a4)+
+	addq.w	#1,d0
+	cmp.w	#PLANES,d0
+	bne.b	pmf_ebene
+pmf_farbe:
+	move.w	(a0)+,d1		; the mask
+	beq.b	pmf_f_weiter
+	move.w	d1,d0
+	swap	d1
+	move.w	d0,d1
+	lea	pmf_c,a4
+ZN	SET	0
+	REPT	PLANES/2
+	move.l	ZN(a3),d0		; screen ^= (screen ^ colour) & mask
+	move.l	(a4)+,d5
+	eor.l	d5,d0
+	and.l	d1,d0
+	eor.l	d0,ZN(a3)
+ZN	SET	ZN+4
+	ENDR
+pmf_f_weiter:
+	lea	TROW(a3),a3
+	dbf	d3,pmf_farbe
+pmf_weiter:
+	add.w	pmf_sprung,a0
+	add.l	#SCRROW,a1
+	dbf	d7,pmf_row
+	bra	pms_out
 pms_row:
 	move.l	d4,d1			; Farbe dieser Zeile (Zeilenfarbe)
 	swap	d1
 	move.w	d2,d0
-	bsr	Zeilenfarbe
+	jsr	Zeilenfarbe		; jsr: the machine part lies close to 32 KB away
 	move.w	d1,d4
 	addq.w	#1,d2
 	move.l	a1,a2
@@ -3010,6 +3430,10 @@ pms_out:
 	SECTION	Fast_BSS,bss
 	even
 pms_ebenen:	ds.w	1		; d5 des Aufrufers
+pmf_spalten:	ds.w	1		; fast path: visible columns - 1
+pmf_sprung:	ds.w	1		;  source bytes behind them in a row
+pmf_farbe_alt:	ds.w	1		;  the colour pmf_c was made for
+pmf_c:		ds.w	PLANES		;  its plane words, $FFFF or 0
 	SECTION	Program,code
 
 ; d1.w = Maske, a3 = Blockanfang, d4 = Farbe.  Acht Ebenen setzen.
@@ -3329,7 +3753,7 @@ Maustasten:	ds.b	1		; gehalten, roh (Mouse_int)
 ; go; FALCON_LIB.S: nothing yet, straight back.
 ; ***************************************************************************
 Put_unmasked_icon:
-	bra	Unmasked_icon
+	jmp	Unmasked_icon		; jmp: from ST_LIB.S more than 32 KB away (vasm 2047)
 pui_allgemein:
 	movem.l	d6-d7,-(sp)
 	moveq	#1,d6
@@ -3384,5 +3808,5 @@ pui_allgemein:
 ; sechzehn weiter.
 ; ***************************************************************************
 Put_masked_icon:
-	bra	Masked_icon		; machine part
+	jmp	Masked_icon		; jmp: from ST_LIB.S close to 32 KB away (vasm 2047 in CCMESS builds)
 

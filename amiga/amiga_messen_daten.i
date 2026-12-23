@@ -32,7 +32,7 @@ Text_mess_ungeprueft:	dc.b	", ungeprueft: ",0
 Text_mess_faecher:	dc.b	13,10,"Vollste Faecher (Versatz ab start):",13,10,0
 Text_mess_datei_ok:	dc.b	13,10,"Datei geschrieben: ",0
 Text_mess_datei_fehler:	dc.b	13,10,"Datei NICHT geschrieben.",0
-Text_mess_ende:		dc.b	13,10,"Taste druecken.",13,10,0
+Text_mess_ende:		dc.b	13,10,"Press a key.",13,10,0
 	IFD	STRAHL
 Text_st_kopf:		dc.b	13,10,"Strahl (Videl-Zaehler vor/nach dem Schreiben):",0
 Text_st_aufrufe:	dc.b	": ",0

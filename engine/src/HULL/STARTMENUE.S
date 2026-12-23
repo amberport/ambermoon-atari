@@ -3,8 +3,7 @@
 ; QUIT.  Einheit "bibliothek" (engine.s).
 ;
 ; DEVIATION (goals 1 and 2) D4: our own menu instead
-; of Thalion's, only when ENGINE.TOS runs alone; texts from Ambermoon_intro
-; at build time.
+; of Thalion's, only when ENGINE.TOS runs alone; fixed English texts.
 ;
 ; Im Original steht das Menue nicht in AM2_CPU, sondern im eigenen Programm
 ; Ambermoon_intro (Quelltext nicht freigegeben).  Es uebergibt seine Wahl in
@@ -15,10 +14,13 @@
 ;     ... Saves laden, letzter Platz -> Initial_save ...
 ;     .New: Push Module,Chared_Mod            ; sonst: Charaktereditor
 ;
-; **Schlicht, vorerst** (Nutzer, 2026-09-28): die vier Texte kommen beim Bau
-; aus Ambermoon_intro (tools/intro_auszug.py -> build/intro_daten.i), mit
-; der Hoehe des Originals; gezeichnet wird mit unserem Zeichensatz auf
-; schwarzem Grund.  Bild und Zierschrift des Originals kommen mit dem Intro.
+; **Fixed English texts** (user, 2026-12-10): ENGINE.TOS started alone is
+; for us; a player starts AMBER.TOS, and Thalion's intro shows the menu in
+; the game's language.  So the menu here is always English, whatever the
+; language of the game files, and nothing is loaded for it.  The four texts
+; and their heights y are those of Thalion's English Ambermoon_intro; x is
+; computed anew for our font, drawn on black.  Picture and ornate font of
+; the original come with the intro.
 ;
 ; Die Wahl geht wie im Original ueber Intro_menu_choice (Erkenntnis 261):
 ;   WEITERSPIELEN      0: Init_program laedt den letzten Platz aus Saves
@@ -39,13 +41,14 @@
 
 SM_ZEILE_OBEN	equ	3		; Trefferfeld um die Textzeile
 SM_ZEILE_UNTEN	equ	8
-SM_WEITER	equ	0		; Nummern der Eintraege (intro_daten.i)
+SM_WEITER	equ	0		; Nummern der Eintraege, wie im Intro
 SM_NEU		equ	1
 SM_INTRO	equ	2
 SM_QUIT		equ	3
 SM_FARBE	equ	Red		; wie im Original: rote Schrift
 SM_FARBE_WAHL	equ	Yellow
 SM_FARBE_AUS	equ	27		; Grau aus Main_pal (Layoutfarben)
+SM_EINTRAEGE	equ	4
 
 ; ***************************************************************************
 ; Startmenue -- zeigen, waehlen lassen, Intro_menu_choice setzen.  Kehrt zurueck,
@@ -196,7 +199,7 @@ sz_l:	move.w	(a0)+,d2
 	ble.b	sz_out
 sz_next:
 	addq.w	#1,d0
-	cmp.w	Menue_anzahl,d0
+	cmp.w	#SM_EINTRAEGE,d0
 	blo.b	sz_l
 	moveq	#-1,d0
 sz_out:	movem.l	(sp)+,d2/a0
@@ -236,14 +239,12 @@ szn_an:	cmp.w	sm_wahl,d3
 	move.w	#SM_FARBE_WAHL,d4
 szn_farbe:
 	move.w	d4,Ink_colour
-	move.l	(a1)+,a0		; Text
-	moveq	#0,d0			; Laenge
+	move.l	a1,a0			; Text
+	moveq	#-1,d0			; Laenge
 szn_len:
-	tst.b	(a0,d0.w)
-	beq.b	szn_mitte
 	addq.w	#1,d0
-	bra.b	szn_len
-szn_mitte:
+	tst.b	(a1)+			; a1 to the next text
+	bne.b	szn_len
 	mulu.w	#6,d0			; Vorschub des Zeichensatzes
 	neg.w	d0
 	add.w	#SCRW,d0
@@ -251,7 +252,7 @@ szn_mitte:
 	move.w	(a2)+,d1
 	jsr	Put_text_line
 	addq.w	#1,d3
-	cmp.w	Menue_anzahl,d3
+	cmp.w	#SM_EINTRAEGE,d3
 	blo.b	szn_l
 	bsr	Update_screen
 	movem.l	(sp)+,d0-d4/a0-a2
@@ -260,6 +261,9 @@ szn_mitte:
 	SECTION	Fast_DATA,data
 	even
 sm_schwarz:	dcb.w	32,0
+Menue_y:	dc.w	70,100,130,160	; y as in Thalion's menu
+Menue_texte:	dc.b	"CONTINUE",0,"START NEW QUEST",0,"VIEW INTRO",0,"QUIT",0
+	even
 	SECTION	Fast_BSS,bss
 	even
 sm_wahl:	ds.w	1		; gewaehlter Eintrag

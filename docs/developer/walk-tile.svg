@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 742" width="960" height="742" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="742" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">One tile, from the file to the screen</text>
+  <rect x="24" y="62" width="912" height="132" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="86" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">once</text>
+  <text x="36" y="102" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">per map</text>
+  <rect x="24" y="204" width="912" height="128" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="228" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">every</text>
+  <text x="36" y="244" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">frame</text>
+  <rect x="24" y="342" width="912" height="148" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="366" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">once per</text>
+  <text x="36" y="382" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">tile and colour</text>
+  <rect x="24" y="500" width="912" height="100" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="524" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">every</text>
+  <text x="36" y="540" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">frame</text>
+  <rect x="24" y="610" width="912" height="84" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="634" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">at the</text>
+  <text x="36" y="650" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">swap</text>
+  <rect x="150" y="76" width="340" height="104" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="162" y="96" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">2Icon_gfx.amb, entry 4</text>
+  <text x="162" y="113" font-size="11" fill="#333" xml:space="preserve">111 460 bytes, JH-encrypted and packed</text>
+  <text x="162" y="129" font-size="11" fill="#333" xml:space="preserve"></text>
+  <text x="162" y="145" font-size="11" fill="#333" xml:space="preserve">Icon_data.amb, entry 4</text>
+  <text x="162" y="161" font-size="11" fill="#333" xml:space="preserve">2 500 records of 8 bytes, one per icon</text>
+  <rect x="580" y="76" width="340" height="104" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="592" y="96" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Load_subfile (our library)</text>
+  <text x="592" y="113" font-size="11" fill="#333" xml:space="preserve">decrypts and unpacks; gives a handle</text>
+  <text x="592" y="129" font-size="11" fill="#333" xml:space="preserve">Icongfx_handle: 190 720 bytes = 1 192 frames</text>
+  <text x="592" y="145" font-size="11" fill="#333" xml:space="preserve">of 16 lines × 5 plane words (160 bytes)</text>
+  <text x="592" y="161" font-size="11" fill="#333" xml:space="preserve">exactly as the Amiga has them</text>
+  <path d="M490,128 L576,128" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="150" y="218" width="340" height="100" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="162" y="238" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Display_2D_map</text>
+  <text x="162" y="255" font-size="11" fill="#333" xml:space="preserve">place 14/2 of the map: underlay 62, overlay 654</text>
+  <text x="162" y="271" font-size="11" fill="#333" xml:space="preserve">Get_icon_frame_address: which frame now?</text>
+  <text x="162" y="287" font-size="11" fill="#333" xml:space="preserve">a0 = block + (frame − 1) × 160</text>
+  <rect x="580" y="218" width="340" height="100" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="592" y="238" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">the two calls</text>
+  <text x="592" y="255" font-size="11" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">Put_unmasked_icon  frame 62</text>
+  <text x="592" y="271" font-size="11" font-family="Menlo, Consolas, monospace" fill="#333" xml:space="preserve">Put_masked_icon    frame 636 to 639</text>
+  <text x="592" y="287" font-size="11" fill="#333" xml:space="preserve">at (96, 65), d4 = 0, d5 = 5</text>
+  <path d="M490,268 L576,268" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M750,180 L750,200 L320,200 L320,215" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="150" y="356" width="340" height="120" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="162" y="376" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Falcon, TT: Kachel_holen</text>
+  <text x="162" y="393" font-size="11" fill="#333" xml:space="preserve">key: address, colour, planes + all source bytes</text>
+  <text x="162" y="409" font-size="11" fill="#333" xml:space="preserve">miss: 5 planes widened to 8, mask kept</text>
+  <text x="162" y="425" font-size="11" fill="#333" xml:space="preserve">entry: copy 160 + mask 32 + picture 256 bytes</text>
+  <text x="162" y="441" font-size="11" fill="#333" xml:space="preserve">1 024 entries</text>
+  <rect x="580" y="356" width="340" height="120" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="592" y="376" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">ST: St_kachel</text>
+  <text x="592" y="393" font-size="11" fill="#333" xml:space="preserve">key: address, colour table, planes, load count</text>
+  <text x="592" y="409" font-size="11" fill="#333" xml:space="preserve">miss: 5 planes through the table to 4, mask kept</text>
+  <text x="592" y="425" font-size="11" fill="#333" xml:space="preserve">entry: picture 128 + mask 32 bytes</text>
+  <text x="592" y="441" font-size="11" fill="#333" xml:space="preserve">1 024 entries; then the pair of both tiles</text>
+  <path d="M660,318 L660,336 L320,336 L320,353" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M750,318 L750,353" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="150" y="514" width="340" height="72" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="162" y="534" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">underlay copied, overlay mixed</text>
+  <text x="162" y="551" font-size="11" fill="#333" xml:space="preserve">16 lines × 16 bytes; overlay:</text>
+  <text x="162" y="567" font-size="11" fill="#333" xml:space="preserve">(screen and not mask) or picture</text>
+  <rect x="580" y="514" width="340" height="72" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="592" y="534" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">the pair copied</text>
+  <text x="592" y="551" font-size="11" fill="#333" xml:space="preserve">16 lines × 8 bytes, once for both tiles;</text>
+  <text x="592" y="567" font-size="11" fill="#333" xml:space="preserve">the underlay alone is not written</text>
+  <path d="M320,476 L320,511" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M750,476 L750,511" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="150" y="624" width="770" height="56" rx="6" fill="#ececec" stroke="#666666"/>
+  <text x="162" y="644" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Switch_screens</text>
+  <text x="162" y="661" font-size="11" fill="#333" xml:space="preserve">pointer and dragged item into the back screen, screens swapped, wait for the VBL, both taken out of the new back screen</text>
+  <path d="M320,586 L320,621" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M750,586 L750,621" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="710" width="16" height="16" rx="3" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="48" y="723" font-size="12" fill="#333" xml:space="preserve">game file</text>
+  <rect x="131.4" y="710" width="16" height="16" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="155.4" y="723" font-size="12" fill="#333" xml:space="preserve">Thalion's code</text>
+  <rect x="271.79999999999995" y="710" width="16" height="16" rx="3" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="295.79999999999995" y="723" font-size="12" fill="#333" xml:space="preserve">our library</text>
+  <rect x="392.4" y="710" width="16" height="16" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="416.4" y="723" font-size="12" fill="#333" xml:space="preserve">its machine part</text>
+  <rect x="546.0" y="710" width="16" height="16" rx="3" fill="#ececec" stroke="#666666"/>
+  <text x="570.0" y="723" font-size="12" fill="#333" xml:space="preserve">screen</text>
+</svg>

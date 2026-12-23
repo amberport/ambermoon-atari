@@ -62,7 +62,7 @@ behind its back. The banks work without any of that, so
 the Falcon stays with them (`RASTER_VERFAHREN` =
 `RASTER_RAUM` in `engine/src/FALCON_OFF.S`). The TT has 256 registers
 too and takes the banks as they are. The ST has only 16
-registers and no room for banks; it has to go in time (chapter 6).
+registers and no room for banks; it has to go in time ([C6](concepts-6-st-colours.md)).
 
 ### The bank belongs to the place, not to the palette
 

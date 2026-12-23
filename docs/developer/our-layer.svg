@@ -94,6 +94,6 @@
   <text x="632.0" y="572" font-size="12" fill="#333" xml:space="preserve">placeholders (none)</text>
   <rect x="24" y="604" width="16" height="16" rx="3" fill="#e9f5ec" stroke="#4f9a63"/>
   <text x="48" y="617" font-size="12" fill="#333" xml:space="preserve">shared by all machines</text>
-  <rect x="223.79999999999998" y="604" width="16" height="16" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
-  <text x="247.79999999999998" y="617" font-size="12" fill="#333" xml:space="preserve">machine part only</text>
+  <rect x="217.2" y="604" width="16" height="16" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="241.2" y="617" font-size="12" fill="#333" xml:space="preserve">machine part only</text>
 </svg>

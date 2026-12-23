@@ -40,10 +40,12 @@
 ; it reads the cookie _MCH: high word 3 is a Falcon, which starts FANTASY,
 ; INTRO, ENGINE and EXTRO; high word 2 is a TT, which starts FANTSYTT,
 ; INTROTT, ENGINETT and EXTROTT (256 colours, user 2026-12-02; the TT's
-; intros since 2026-12-06, Falcon Tempo's, silent until the TT's DMA
-; sound: user "intros erstmal ohne ton"); anything else, or no cookie jar at all (old ST TOS), is an ST, which
-; starts FANTSYST, INTROST, ENGINEST and EXTROST.  A name 0 in the table
-; is skipped like a missing file (Starten).
+; intros since 2026-12-06, Falcon Tempo's); anything else, or no cookie jar at all (old ST TOS), is an ST, which
+; starts FANTSYST, INTROST, ENGINEST and EXTROST.  An ST, STE or Mega STE in
+; ST high (XBIOS Getrez = 2, the SM124) starts FANTSYMO, INTROMO,
+; ENGINEMO and EXTROMO (E48), and so does a Falcon with the SM124 (user,
+; 2026-12-22), whatever VARIANT says.  A name 0 in the table is skipped like
+; a missing file (Starten).
 ; 68000 instructions only.
 ;
 ; **The game variant VARIANT** (user, 2026-12-03; named PROGRAMS until
@@ -85,6 +87,8 @@ WAHL_NEU	equ	1
 WAHL_QUIT	equ	3
 SPIELENDE	equ	-5000		; GAME_COMPLETED; -5001, -5002 die anderen
 Crawcin		equ	7
+Cconis		equ	11
+ENSMEM		equ	-39		; Pexec: not enough memory
 Supexec		equ	38		; XBIOS
 Cookie_jar	equ	$5A0
 MCH_FALCON	equ	3		; high word of _MCH
@@ -92,6 +96,8 @@ MCH_TT		equ	2
 Physbase	equ	2		; XBIOS
 Logbase		equ	3
 Setscreen	equ	5
+Getrez		equ	4		; XBIOS
+VgetMonitor	equ	89		; XBIOS, Falcon: 0 SM124, 1 RGB, 2 VGA, 3 TV
 Setcolor	equ	7		; XBIOS
 EsetPalette	equ	84		; XBIOS, TT and Falcon
 EgetPalette	equ	85
@@ -192,6 +198,7 @@ start:
 	bsr	Starten
 	tst.l	d0
 	bmi.b	.ende			; fehlt oder geht nicht: keine Frage
+	bsr	Tasten_leeren		; a key from the extro answers nothing
 	pea	Text_nochmal
 	move.w	#Cconws,-(sp)
 	trap	#1
@@ -200,7 +207,7 @@ start:
 	trap	#1
 	addq.l	#2,sp
 	and.b	#$DF,d0			; gross
-	cmp.b	#'J',d0
+	cmp.b	#'Y',d0
 	beq.b	.extro
 .ende:
 	bsr	Farben_zurueck
@@ -225,9 +232,15 @@ Rechner_waehlen:
 	bra.b	.schalter
 .kein_tt:
 	cmp.w	#MCH_FALCON,Mch_wert
-	bne.b	.aus
+	bne.b	.st_hoch
 	move.l	#Namen_falcon,Namen
 	st	Ist_falcon
+	; The SM124 shows no colour: the mono row, whatever VARIANT says.
+	move.w	#VgetMonitor,-(sp)
+	trap	#14
+	addq.l	#2,sp
+	tst.w	d0
+	beq.b	.mono
 .schalter:
 	move.l	a4,-(sp)
 	lea	Name_inf,a4
@@ -243,6 +256,18 @@ Rechner_waehlen:
 	bne.b	.aus
 	move.l	#Namen_st,Namen		; the player switch: the ST's row
 .aus:	rts
+; An ST, STE or Mega STE in ST high (Getrez 2, the SM124), and a Falcon with
+; the SM124 (VgetMonitor 0; Getrez gives 2 there in colour modes too): the
+; mono row, ST's programs for the SM124 (E48, docs/12a).  Colour screens and
+; the TT keep the rows above.
+.st_hoch:
+	move.w	#Getrez,-(sp)
+	trap	#14
+	addq.l	#2,sp
+	cmp.w	#2,d0
+	bne.b	.aus
+.mono:	move.l	#Namen_mono,Namen
+	rts
 
 ; In supervisor mode (Supexec): the value of _MCH -> Mch_wert, or 0.
 Cookie_lesen:
@@ -416,6 +441,23 @@ Schirm_leeren:
 	rts
 
 ; ***************************************************************************
+; Tasten_leeren -- drop the keys still waiting (a key that ended an intro
+; or the extro), so that a question waits for a new one.
+;   Changes d0-d2/a0-a2 (GEMDOS).
+; ***************************************************************************
+Tasten_leeren:
+	move.w	#Cconis,-(sp)
+	trap	#1
+	addq.l	#2,sp
+	tst.w	d0
+	beq.b	.aus
+	move.w	#Crawcin,-(sp)
+	trap	#1
+	addq.l	#2,sp
+	bra.b	Tasten_leeren
+.aus:	rts
+
+; ***************************************************************************
 ; Merker_lesen -- Thalions Regel: Merker = erstes Wort von SAVES <> 0.
 ; Fehlt SAVES oder ist es zu kurz, bleibt der Merker 0.
 ;   Veraendert d0-d2/a0-a2/a4.
@@ -510,10 +552,21 @@ Starten:
 	move.w	#Cconws,-(sp)
 	trap	#1
 	addq.l	#6,sp
-	pea	Text_zeilenende
+	; The reason in a player's words, then wait: the next program would
+	; clear the screen before anyone could read it.
+	lea	Text_kaputt,a0
+	cmp.l	#ENSMEM,(sp)
+	bne.b	.grund
+	lea	Text_speicher,a0
+.grund:	move.l	a0,-(sp)
 	move.w	#Cconws,-(sp)
 	trap	#1
 	addq.l	#6,sp
+	bsr	Tasten_leeren
+	move.w	#Crawcin,-(sp)
+	trap	#1
+	addq.l	#2,sp
+	bsr	Schirm_leeren
 	move.l	(sp)+,d0
 .aus:	rts
 ; a0 = Pfad, a5 = Befehlszeile -> d0
@@ -589,6 +642,8 @@ Modus_zurueck:
 Namen_falcon:	dc.l	Name_fantasy,Name_intro,Name_engine,Name_extro
 Namen_st:	dc.l	Name_fantasy_st,Name_intro_st,Name_engine_st,Name_extro_st
 Namen_tt:	dc.l	Name_fantasy_tt,Name_intro_tt,Name_engine_tt,Name_extro_tt
+; ST high, the SM124.
+Namen_mono:	dc.l	Name_fantasy_mono,Name_intro_mono,Name_engine_mono,Name_extro_mono
 Name_fantasy:	dc.b	"FANTASY.TOS",0
 Name_intro:	dc.b	"INTRO.TOS",0
 Name_engine:	dc.b	"ENGINE.TOS",0
@@ -599,6 +654,10 @@ Name_engine_st:	dc.b	"ENGINEST.TOS",0
 Name_fantasy_tt:	dc.b	"FANTSYTT.TOS",0
 Name_intro_tt:	dc.b	"INTROTT.TOS",0
 Name_engine_tt:	dc.b	"ENGINETT.TOS",0
+Name_engine_mono:	dc.b	"ENGINEMO.TOS",0
+Name_extro_mono:	dc.b	"EXTROMO.TOS",0
+Name_intro_mono:	dc.b	"INTROMO.TOS",0
+Name_fantasy_mono:	dc.b	"FANTSYMO.TOS",0
 Name_extro_tt:	dc.b	"EXTROTT.TOS",0
 Name_extro_st:	dc.b	"EXTROST.TOS",0
 Name_saves:	dc.b	"SAVES",0
@@ -610,9 +669,14 @@ Zeile_engine:	dc.b	1,"0",0
 Zeile_seite:	dc.b	1,"P",0		; the engine's start page alone
 Zeile_ohne_wahl:	dc.b	1,"-",0		; the engine with its own start menu
 Zeile_extro:	dc.b	1,"0",0
-Text_nochmal:	dc.b	27,"E",13,10,"Das Ende noch einmal sehen? (J/N) ",0
-Text_fehler:	dc.b	13,10,"AMBER: Fehler beim Start von ",0
-Text_zeilenende:	dc.b	13,10,0
+; For players, in English; at most 38 characters a line (the ST's 40 columns).
+Text_nochmal:	dc.b	27,"E",13,10,"See the ending again? (Y/N) ",0
+Text_fehler:	dc.b	13,10,"Could not start ",0
+Text_speicher:	dc.b	".",13,10,"There is not enough free memory.",13,10
+		dc.b	"Press a key.",13,10,0
+Text_kaputt:	dc.b	".",13,10,"The file may be damaged: copy the",13,10
+		dc.b	"ATARI folder from the package again.",13,10
+		dc.b	"Press a key.",13,10,0
 Text_leeren:	dc.b	27,"E",27,"f",0	; clear, cursor off
 Text_cursor_an:	dc.b	27,"e",0
 Text_cursor_aus:	dc.b	27,"f",0

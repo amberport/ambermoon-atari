@@ -176,10 +176,10 @@ The original distinguishes two cases, and so does the library:
 
 ### Where goal 2 gives way
 
-Two things are computed at build time, both deviations
-listed with the way back in [chapter 13](13-deviations.md): the ST palettes
-(D1, `STPAL.DAT`), and where in `Text.amb` each of the library's
-texts lies (D5). The ST palettes cost about a second per new palette on
+One thing is computed at build time, a deviation listed with the way
+back in [chapter 13](13-deviations.md): the ST palettes (D1,
+`STPAL.DAT`). Where in `Text.amb` each of the library's texts lies is
+worked out at start, for any language. The ST palettes cost about a second per new palette on
 8 MHz, at every map change, combat and event picture, and could not be
 corrected by hand; a precomputed file can do both. The game files
 themselves are still read as they ship, `Palettes.amb` included: the
@@ -191,7 +191,7 @@ All of it is in `engine/src/HULL/FILES_SUP.S`, except where noted.
 
 | Routine | What it does |
 |---|---|
-| `Load_subfile`, `Load_unique_subfile` | Thalion's names: one entry of a container, plain; the two are the same with us, because our memory never shares a block |
+| `Load_subfile`, `Load_unique_subfile` | Thalion's names: one entry of a container, plain. The first gives an entry that is still in memory again, the second makes a copy of its own |
 | `Teildatei_waehlen` | which part of a split file, by `Map_nr` |
 | `Datei_name`, `Ordner_suchen` | file number → 8.3 name; `AMBFILES\` in front when the folder is there |
 | `Eintrag_lesen`, `Eintrag_suchen` | read the head and lengths, seek, read the entry; `Eintrag_aus_datei` is the fallback |

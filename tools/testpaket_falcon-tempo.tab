@@ -23,7 +23,13 @@
 # passed (user, 2026-12-05, STE 4 MB): T178	beide	build/t178/T178S.TOS	T178S.TOS
 # T179 done (user, 2026-12-06), its part passed round 1 (main, T200).
 
-# T181: the round's look-closer row, the TT intros (main's wish,
-# 2026-12-06); no file of its own, the round's build (testpaket.py since
-# main ea55a98).
-T181	tt	-	-
+# T181 passed (release round 0.9.7, main 060cb3f): the TT intros, the
+# round's look-closer row without a file of its own.
+
+# T184 passed in round 0.9.8 (user, 2026-12-13, STE 8 MHz and Falcon:
+# "alle Ts bis auf T186 (DMA STE) sind bestanden").
+
+# T188: round 0.9.8, third hardware date (2026-12-18), the look-closer row
+# (the ST's combat zoom after the COMBAT_ST.S split, the TT's DMA music,
+# Cpu_probe on old TOS); the round's whole ATARI/, no file of its own.
+T188	beide	-	-

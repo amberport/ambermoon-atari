@@ -58,6 +58,8 @@ AUSNAHMEN = {
     "Gegenprobe_karte": {"d0"},   # 0 = Originalkarte stimmt, -1 nicht
     "Packkopf_aufloesen": {"d6"}, # Handle der ausgepackten Daten (Load_subfile)
     "Eintrag_holen":    {"d0"},   # Container-Teil von Load_subfile: das Handle
+    "Parse_text_amb":   {"d0"},   # 0 = Text.amb taken apart, -1 not (WORDS_SUP.S)
+    "Text_befehl":      {"d0", "d2"},  # d0 = ink or -1, d2 = 0 at the end zero (WORDS_SUP.S)
     "Ereignisbild_aufweiten": {"d0"},  # Handle des aufgeweiteten Bildes
     # Bruecke zu Thalions Feedback: d0 = 0 ausfuehren, -1 verworfen
     # (Erkenntnis 167).  Beide Namen, weil das Werkzeug nach dem ersten

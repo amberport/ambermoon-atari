@@ -129,7 +129,7 @@
 ; HULL/VARIOUS.S (below) and Lob_core from am2cpu_code.i.
 	INCLUDE	"src/HULL/FILES_SUP.S"
 	INCLUDE	"src/HULL/SPIELSTAND.S"	; Get/Put_saved_game, Save_file ...
-	INCLUDE	"src/HULL/STARTMENUE.S"	; Startmenue (Texte aus Ambermoon_intro)
+	INCLUDE	"src/HULL/STARTMENUE.S"	; start menu (texts from INTRO.TOS at run time)
 	INCLUDE	"src/HULL/LIBRARY.S"
 ; The machine (library split phase 3, 2026-10-24): with -DZIEL_ST=1
 ; (tools/build_st.sh) the ST/STE with the colour table instead of the
@@ -140,8 +140,15 @@
 ; other with bsr.  The ST part, ST_LIB.S, is further down.
 ; With -DZIEL_TT=1 (tools/build_tt.sh) the TT: the Falcon's drawing library
 ; with its colour banks, the screen and the palette from TT.S.
+; With -DZIEL_ST=1 -DZIEL_MONO=1 (tools/build_mono.sh) the SM124 in ST high:
+; MONO.S and MONO_LIB.S take the place of ST.S and ST_LIB.S (user,
+; 2026-12-17, E48, docs/12a section 10); the rest is the ST's code.
 	IFD	ZIEL_ST
+	IFD	ZIEL_MONO
+	INCLUDE	"src/HULL/MONO.S"	; the SM124 (ST high), MONO_LIB.S further down
+	ELSE
 	INCLUDE	"src/HULL/ST.S"		; ST_LIB.S steht weiter hinten
+	ENDC
 	ELSE
 	INCLUDE	"src/HULL/FALCON_LIB.S"
 	IFD	ZIEL_TT
@@ -223,7 +230,6 @@
 ; Textdaten, den Lade_texte zur Laufzeit mit Text.amb fuellt; die Versaetze
 ; schreibt tools/text_labels.py beim Bau.
 	INCLUDE	"textmarken.i"
-	INCLUDE	"intro_daten.i"		; Startmenue aus Ambermoon_intro (intro_auszug.py)
 	INCLUDE	"build_name.i"		; the build's name and its game files' version (build_name.py)
 	SECTION	Program,code
 	INCLUDE	"am2cpu_code.i"		; Thalions Rasterer, beim Bau (docs/02 A7); DEVIATION (goals 1 and 2) D2
@@ -235,7 +241,11 @@
 ; Die Farbtabelle des ST erst hier: vorn waere sie zwischen MAIN.S und
 ; D3_SUP.S gewachsen, und MAIN.S erreicht D3_einrichten mit bsr.
 	IFD	ZIEL_ST
+	IFD	ZIEL_MONO
+	INCLUDE	"src/HULL/MONO_LIB.S"
+	ELSE
 	INCLUDE	"src/HULL/ST_LIB.S"
+	ENDC
 	SECTION	Program,code
 	ENDC
 ; The 3D walls behind ST_LIB.S: in front, they pushed ST_LIB.S out of the

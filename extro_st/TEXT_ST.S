@@ -102,6 +102,9 @@ Step_wait:
 	jsr	Extro_h1_F62		; Thalion's pause (right button)
 	jmp	Extro_h1_44A
 
+	ifd	ZIEL_MONO
+	include	"TEXT_MO.S"		; EXTROMO.TOS: its mixing, the fades
+	else
 ; ***************************************************************************
 ; Text_scroll -- K3 at $450, instead of Thalion's $450-$524 (the five
 ; picture blits, the mask blit, the clear of row 277; $44A has set a6):
@@ -205,6 +208,8 @@ Text_scroll:
 	endc
 	movem.l	(sp)+,d0-d7/a0-a6
 	jmp	Extro_h1_526
+
+	endc				; ZIEL_MONO
 
 ; Ring_up -- the mask a row up: Ring_top a row on (back to the start when
 ; the window would leave the ring, with the rows' Row_text), then row 277

@@ -239,8 +239,10 @@ through `Bank_setzen`. `Open_screen` saves the desktop's mode and all
 
 ## The ST: 32 colours on 16 registers
 
+Why the ST takes this way: [C6](concepts-6-st-colours.md).
+
 The ST has 16 colour registers and no banks. **The picture data stays;
-the palette is reduced** (`ST_LIB.S`):
+the palette is reduced** (`ST_SETS.S`):
 
 1. Per place of the raster list the library computes 16 replacement
    colours and a table colour number → register: k-means over the 31
@@ -253,10 +255,11 @@ the palette is reduced** (`ST_LIB.S`):
    after all; with 16 colours there is no other way. TOS's own MFP
    handlers (Timer C, keyboard) let Timer B in, so a border is never a
    line late (`St_tos_vor_an`; switch `TOS_IPL6` keeps TOS's
-   vectors). Where ST low is shown with doubled lines, on the Falcon at
-   VGA and always on the TT (31 kHz monitors), Timer B is taken to count
-   each line twice, and `Open_screen` (`ST.S`) doubles the counts
-   (`St_zfaktor`); assumed, not measured.
+   vectors). Where ST low is shown with doubled lines, the count differs
+   by machine (`St_zfaktor`, set in `Open_screen`, `ST.S`): the Falcon at
+   VGA counts each doubled pair once, as at RGB (measured), so the factor
+   is 1; the TT (31 kHz monitors) is taken to count each line twice,
+   factor 2, assumed, not measured.
 4. Back through `Get_block` goes through a representative: register *r*
    becomes a colour whose table entry is *r* again.
 5. Gradients stay flat, except the sky of 3D
@@ -281,6 +284,15 @@ the palette is reduced** (`ST_LIB.S`):
    palette instead put ceiling and floor of Grandfather's cellar into one
    near-black register; the Amiga shows them in two browns. This is
    deviation D1 from goal 2 ([chapter 13](13-deviations.md)).
+   On the palettes of 3D maps no register holds a colour of 1..15
+   together with one of 16..31: Thalion dims only colours 0..15, and a
+   register holding both shows one value for both (a map colour in a
+   ramp register stayed bright at night). There the UI ramp 26..31 keeps
+   its registers, colours 16..25 share one register around colour 17
+   (the input prompt's ink, seen over the 3D view) or join the nearest
+   ramp register, and 1..15 are grouped among themselves in the
+   registers left (`st_split` in `tools/st_palettes.py`). A register of
+   1..15 then dims with its colours, one of 16..31 stays.
 8. **Per palette, `tools/st_palettes.txt` can steer the build's grouping**
    (format in its head):
    - `method`: `unweighted` (as `St_bauen`, the default) or `weighted N`
@@ -289,22 +301,44 @@ the palette is reduced** (`ST_LIB.S`):
      ` oklab`: the distance of two colours is measured in OKLab, hue and
      saturation counting double, instead of RGB; the register values stay
      the RGB means. Build time only, `St_bauen` stays RGB.
+   - `weighted oklab contrast` and `weighted oklab contrast accent`: a
+     search instead of a grouping (`tools/st_contrast.py`). It starts from
+     five of the groupings above, sets the register values of the STE and
+     the plain ST in OKLab, and moves colours that are free to move from
+     one register to another, so that the colours the game shows most, and
+     the neighbours that meet often in its pictures (joints, shadows,
+     outlines), keep their difference. `accent` lets rare saturated
+     colours weigh more and keeps the RGB mean of an own group with a
+     vivid colour (a red mushroom, a fire). Own, `ramp` and hand lines
+     steer it as with the other methods; it needs no hand values of its
+     own. The statistics it reads are those of the palette editor's
+     pictures, which the build computes from the game files.
    - `own C …`: these colours (1..25) form a register of their own, which
      no other colour joins (e.g. a bridge's brown that a method puts with
-     the meadow's green).
+     the meadow's green). On a 3D map's palette only colours 1..15.
    - `ramp N`: Thalion's UI ramp 26..31 takes at most N registers (1..5,
      default 5); the rest go to the map colours.
    - `colour`, `ste`, `st`: a colour into a register, a register's value
-     by hand.
+     by hand. On a 3D map's palette a `colour` line that puts a colour of
+     1..15 together with one of 16..31 stops the build.
 
    The palette editor (`build/palette_editor/index.html`, chapter 11)
    sets these lines by click and recomputes the palette at once in the
    browser; the ST build checks that its computation gives what
-   `STPAL.DAT` holds.
+   `STPAL.DAT` holds. Its tab "Compare with T133" sets the current
+   settings beside a fixed hand-tuned file that was tested on the
+   hardware.
 
-   Without an `st` line the plain ST shows the upper three bits of the
-   STE value. Where the channels of a colour differ by one Amiga step,
-   that step becomes nothing or two: Thalion's UI ramp is a warm grey
+   Without an `st` line the plain ST shows the one of its 512 colours
+   that lies nearest in OKLab (L ×100, a and b ×145) to the register's
+   Thalion colours, weighted as for the STE value; with an `ste` line,
+   the one nearest to that value. It is not cut from the STE value: per
+   channel the cut is the nearest level, but as a whole colour about one
+   in six of Thalion's colours has a nearer ST colour (`EDC` shows as
+   `666`, not `766`). Palettes dimmed or faded at run time still take the
+   upper three bits of the STE value. Where the channels of a colour
+   differ by one Amiga step, that step becomes nothing or two, and no ST
+   colour lies nearer: Thalion's UI ramp is a warm grey
    (`main`: `222 443 665 887 AA9 CCB`, red and green equal, blue one step
    lower), which turns olive on the ST (`221 332 443`). The editor's
    button "UI ramp neutral on the ST" writes `st` lines with grey of the
@@ -333,7 +367,7 @@ graphics, the renderer's wall forms).
 Every cache below holds converted graphics: Thalion's data (five planes,
 32 colours) turned into the ST's (four planes, 16 registers through the
 register set of a screen area), so that the same conversion does not run
-again every frame. All of them are in `ST_LIB.S` except the wall forms
+again every frame. All of them are in the `ST_*.S` files (`ST_VARS.S` holds the variables) except the wall forms
 (`D3_TEX.S`) and the kept file blocks (`MEMORY.S`).
 
 | Cache | Variable (routine) | What it holds, with examples | Size | Kind |
@@ -341,7 +375,7 @@ again every frame. All of them are in `ST_LIB.S` except the wall forms
 | Tile cache | `st_kachel` (`St_kachel`) | a 16×16 map cell, converted from five planes to four with the register set of its line, plus its mask: Lyramion's grass; each frame of the water animation as an entry of its own; a tree as an overlay. Found by source address; valid only under the `Data_change_count` it was built with | 192 KB, 1024 places | fixed |
 | Tile pairs | `st_paare` (`st_paar`) | one finished cell: underlay and overlay of a place in Thalion's map loop, mixed: grass with a tree, a path with a fence | 34 KB, 256 places | fixed |
 | Memo list | `st_merk` (`St_block`) | one converted row of 16 points (five source words, four screen words): rows of a window frame, of the status bar, of a text window's background | 32 KB, 1024 places | fixed |
-| Central cache | `st_cpool`, `cc_stuecke`, directory `st_cdir` (`St_block_cache`, `St_cache_take`) | large converted blocks and finished zoom rows: the combat background (320×96, 35 KB); each zoom step of a monster (about 18 KB for the desert lizards); monster animation frames; the layout picture at a map change (46 KB, rarely found again) | 256 KB fixed, plus up to 8 pieces of 64 KB | base fixed, pieces from TOS, TT-RAM first |
+| Central cache | `st_cpool`, `cc_stuecke`, directory `st_cdir` (`St_block_cache`, `St_cache_take`) | large converted blocks, finished zoom rows and whole zoomed monsters ([C8](concepts-8-caches.md)): the combat background (320×96, 35 KB); each zoom step of a monster (about 18 KB for the desert lizards); monster animation frames; the layout picture at a map change (46 KB, rarely found again) | 256 KB fixed, plus up to 8 pieces of 64 KB | base fixed, pieces from TOS, TT-RAM first |
 | Colour copies | `sab_tab`, `sab_block` (`St_abschrift_bild`, `St_abschrift_zeiger`) | a coloured copy of each 3D graphic Thalion claims, in the current map's register set, indexed by Thalion's handle: Spannenberg's half-timbered wall, a barrel, a lamp | per map, up to 4 pieces | from TOS, TT-RAM first |
 | Parks | `sab_parks` (`sab_parken`, `sab_park_nehmen`, `sab_aus_park`) | the copies of a map left, indexed by file entry (or checksums) and register set: Spannenberg's walls while the party is in the tavern | up to 6 maps | from TOS, TT-RAM first |
 | Wall forms | `tex_form`, `tex_all` (`D3_TEX.S`) | a wall in the renderer's own format: four quarters and two halves, coloured, for drawing columns fast (chapter 7). Made one per frame while the view stands | 30 KB each, up to 64 | from TOS, TT-RAM first |

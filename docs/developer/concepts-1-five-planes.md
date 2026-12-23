@@ -39,6 +39,36 @@ On the Amiga each line holds all words of plane 0, then all words of
 plane 1, and so on. On the Atari the eight words of one group of 16
 pixels stand side by side.
 
+### The same 16 pixels in all three layouts
+
+![One row of 16 pixels as the Amiga stores it, as the ST and as the Falcon get it](pixel-row.svg)
+
+The picture follows one row of 16 pixels. The pixel values and the
+colour table are made up; they only show the layout. The top row holds
+the colour numbers, 0 to 31. Under it:
+
+- **Amiga.** Each of the five planes gives one 16-bit word. Bit 15 is the
+  leftmost pixel, so a column of the five words, read downward, is one
+  pixel's number: the fifth pixel from the left has the bits 0, 0, 1, 1, 0
+  in planes 0 to 4, which is 4 + 8 = 12. The five words are not
+  neighbours. In memory they lie one plane after the other, a whole plane
+  row apart.
+- **Falcon.** The same five words, plus the bank: the pixel value becomes
+  `colour + bank` (bank 2 here, so +64), and colour 0 stays 0. That puts
+  zeros into planes 5 and 7 and ones into plane 6, except where the pixel
+  is colour 0. The eight words sit side by side. The library does this
+  while it draws, with the bank of the screen line (C2).
+- **ST.** There is no bank, and there are four planes, not five. The
+  library looks each colour number up in the table of the line's screen
+  area, which gives a register from 0 to 15 (C6), and writes its four
+  bits. Colours 26 and 27 of the example, which differ on the Amiga, are
+  both register 12 here; that is the price of 16 registers. The four
+  words sit side by side.
+
+Every pixel of the row is taken apart on the way: five bits read, a bank
+added or a table looked up, four or eight bits written. Doing that for
+every pixel in every frame is what the tile cache (below) avoids.
+
 ## The idea
 
 **Thalion's graphics stay in memory exactly as they are: five planes,

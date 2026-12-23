@@ -9,7 +9,7 @@
 | What | Where it comes from | Key (default below `ambermoon_gamedata/` next to the repository) |
 |---|---|---|
 | Thalion's released 68000 source, its `src/` folder with `GAME_OFF.S`, `HULL/`, `MAP/` … | [jhorneman/ambermoon](https://github.com/jhorneman/ambermoon); if it is missing at its default place, the build fetches it (`tools/fetch_source.py`) | `AMBER_URCODE` (`ambermoon-main-asm/src`) |
-| The game files of one version: 1.01 German, 1.07 English, 1.20 German, 1.21 German, English or French. A folder, a zip or disk images (ADF, IPF, DMS) | your own copy of the game | `AMBER_DATEN`, for a folder the one *above* `Amberfiles/` (`ambermoon_german_1.20_extracted`), or on the command line; unset and missing, the one set in `ambermoon_gamedata/` |
+| The game files of one version: 1.01 German, 1.07 English, 1.20 German, 1.21 German, English or French, 1.22 German, English, French, Czech or Polish. A folder, a zip or disk images (ADF, IPF, DMS) | your own copy of the game | `AMBER_DATEN`, for a folder the one *above* `Amberfiles/` (`ambermoon_german_1.20_extracted`), or on the command line; unset and missing, the one set in `ambermoon_gamedata/` |
 | Optional: Big Alec's YM arrangement as an SNDH file (released by PHF/Nokturnal in 2019 as the *Ambermoon Music Demo*, linked into one file by Grazey) | `big_alec/ambermon.snd` from the SNDH archive | `AMBER_YMSNDH` (`ambermon.snd`); if it is set and the file is missing, the build stops |
 | Optional: a TOS image for Hatari | your own | `AMBER_TOS` (`TOS404.IMG`) |
 
@@ -55,20 +55,24 @@ not by the program. At 16 MHz the intro and the fantasy intro switch to
 8 MHz without cache while they run and give the clock back at the end.
 The ST programs also run on an ST or STE with a 68020/030 accelerator
 (chapter 6). The TT engine (`ENGINETT.TOS`) uses TT low with 256
-colours and plays the YM music; it has run in Hatari as a TT, not yet on a
-real TT. The TT's fantasy intro, intro and extro (`FANTSYTT.TOS`,
-`INTROTT.TOS`, `EXTROTT.TOS`) are the Falcon's, built for TT low, silent
-for now (chapter 10). Minimum memory and other TOS versions are
+colours and plays Thalion's music, which the processor mixes onto the
+STE/TT DMA sound (the YM version by choice); it has run in Hatari as a TT,
+not yet on a real TT. The TT's fantasy intro, intro and extro
+(`FANTSYTT.TOS`, `INTROTT.TOS`, `EXTROTT.TOS`) are the Falcon's, built for
+TT low; intro and extro have the same music (chapter 10). An ST, STE or
+Mega STE with the SM124 has a program row of its own, drawn in black and
+white patterns (chapter 2, "The SM124"). Minimum memory and other TOS versions are
 not measured yet.
 
 ## Build
 
 ```
-sh tools/build_all.sh          all three machines
+sh tools/build_all.sh          all: Falcon, ST, TT and the SM124's programs
 sh tools/build_all.sh FILE     the same, from these game files
 sh tools/build_falcon.sh       the Falcon only
 sh tools/build_st.sh           the ST only
 sh tools/build_tt.sh           the TT only
+sh tools/build_mono.sh         the SM124's programs only
 TESTBUILDS=1 sh tools/build_all.sh   also the test builds (chapter 9)
 ```
 
@@ -89,8 +93,9 @@ ATARI/AMBER.TOS           the loader for all: start this on Falcon, ST/STE or TT
 ATARI/CREDITS.TXT         who did what, 40 columns (tools/credits.txt)
 ATARI/AMBFILES/           ENGINE.TOS, FANTASY.TOS, INTRO.TOS, EXTRO.TOS
                           (Falcon), ENGINEST.TOS, FANTSYST.TOS, INTROST.TOS,
-                          EXTROST.TOS (ST), ENGINETT.TOS (TT), Thalion's game files
-                          under 8.3 names, save games, BUILD.TXT (the build's
+                          EXTROST.TOS (ST), the same four for the TT (ENGINETT.TOS,
+                          FANTSYTT ...) and the SM124 (ENGINEMO.TOS, FANTSYMO ...),
+                          Thalion's game files under 8.3 names, save games, BUILD.TXT (the build's
                           name), MUSIK_YM.BIN (with AMBER_YMSNDH)
 build/                    everything intermediate, never versioned
 ```
@@ -113,7 +118,7 @@ lists them.
 
 | File in `AMBFILES\` | Effect |
 |---|---|
-| `AMBER.INF` | the one settings file (`shared/SETTINGS.S`): `MUSIC=OFF`, `DSP` (default, also without the file), `CPU`, `YM`; on the ST and the TT only `OFF` counts. `PLAIN_ST=YES` (ST build only), a developer test switch: an STE or Mega STE behaves like a plain ST (three bits per channel, so its colours are a little darker than on a real ST); `AMBERCFG.PRG` does not show it. `COARSE_WALLS=YES` (every engine): opaque 3D walls are drawn in pairs of columns while the view moves, sharp again when it stands (chapter 13, D10); `NO` turns it off; no line keeps the built-in value, off unless built with `-DCOARSE_WALLS=1`. `LOWER_BORDER=CLOSED` (ST intros): the intros leave the lower border closed and show 200 lines, for LCD screens such as the STacy's; `OPEN` (default) opens it, 230 lines (chapter 13, D14); from a 68020 on the intros always keep it closed. `VARIANT=ST` (Falcon and TT, read by the loader; the first key): the game variant, the loader starts the ST's programs instead of the machine's own; `OWN` (default) the machine's own. `AMBERCFG.PRG` beside `AMBER.TOS` shows and changes these settings, then starts the game |
+| `AMBER.INF` | the one settings file (`shared/SETTINGS.S`): `MUSIC=OFF`, `DSP` (default, also without the file), `CPU`, `YM`; on the ST only `OFF` counts (it plays YM otherwise), on the TT `DSP` means `CPU`, since it has no DSP. `PLAIN_ST=YES` (ST build only), a developer test switch: an STE or Mega STE behaves like a plain ST (three bits per channel, so its colours are a little darker than on a real ST); `AMBERCFG.PRG` does not show it. `COARSE_WALLS=YES` (every engine): opaque 3D walls are drawn in pairs of columns while the view moves, sharp again when it stands (chapter 13, D10); `NO` turns it off; no line keeps the built-in value, off unless built with `-DCOARSE_WALLS=1`. `LOWER_BORDER=CLOSED` (ST intros): the intros leave the lower border closed and show 200 lines, for LCD screens such as the STacy's; `OPEN` (default) opens it, 230 lines (chapter 13, D14); from a 68020 on the intros always keep it closed. `VARIANT=ST` (Falcon and TT, read by the loader; the first key): the game variant, the loader starts the ST's programs instead of the machine's own; `OWN` (default) the machine's own. `AMBERCFG.PRG` beside `AMBER.TOS` shows and changes these settings, then starts the game |
 | `MUSIK_YM.INF` | which of Thalion's song numbers plays which YM song; delivered as a template when none is there |
 
 ## Where things are
@@ -135,3 +140,7 @@ docs/         this documentation (developer/), install notes for players (tester
 C0 for the big picture, chapter 2 for the architecture, then chapter 4
 (the interface and its traps) before touching any of our routines.
 Chapter 9 says what each check proves and what it does not.
+For a task at hand, H1 to H3 give the steps
+([changes](howto-1-changes.md), [faults](howto-2-faults.md),
+[measuring](howto-3-measuring.md),
+[starting anywhere](howto-4-start-anywhere.md)).

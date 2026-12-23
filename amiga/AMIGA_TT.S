@@ -31,8 +31,9 @@
 ; **The palette.**  256 words from $FFFF8400, $0RGB like the Amiga:
 ; Thalion's values go in unchanged.
 ;
-; **No sound.**  No DSP, no 16-bit sound; the TT's 8-bit DMA sound later
-; (user, 2026-12-06).
+; **Sound.**  No DSP, no 16-bit sound: the mixer (musik/MISCHER.S) mixes
+; with the processor into the STE/TT DMA sound, 8 bit stereo at 12 517 Hz
+; (since 2026-12-17; silent before).  The ring is in the BSS, ST-RAM.
 ; ***************************************************************************
 
 ; ***************************************************************************

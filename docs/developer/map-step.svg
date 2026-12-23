@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" width="960" height="620" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="620" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">One step, from the key to the event</text>
+  <text x="24" y="70" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">The step</text>
+  <rect x="24" y="84" width="336" height="50" rx="6" fill="#f6f6f6" stroke="#888888"/>
+  <text x="36" y="104" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Before_move</text>
+  <text x="36" y="121" font-size="11" fill="#333" xml:space="preserve">remember the square; too much weight: stop</text>
+  <rect x="24" y="152" width="336" height="50" rx="6" fill="#f6f6f6" stroke="#888888"/>
+  <text x="36" y="172" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Movement_check</text>
+  <text x="36" y="189" font-size="11" fill="#333" xml:space="preserve">may this travel mode go there? else "Ouch!"</text>
+  <path d="M192,134 L192,149" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="220" width="336" height="50" rx="6" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="36" y="240" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">the new square</text>
+  <text x="36" y="257" font-size="11" fill="#333" xml:space="preserve">coordinates, view; the world map changes maps</text>
+  <path d="M192,202 L192,217" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="288" width="336" height="50" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="36" y="308" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Time_after_move</text>
+  <text x="36" y="325" font-size="11" fill="#333" xml:space="preserve">every few steps five minutes pass</text>
+  <path d="M192,270 L192,285" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="356" width="336" height="50" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="36" y="376" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Game_after_move</text>
+  <text x="36" y="393" font-size="11" fill="#333" xml:space="preserve">poison, swimming, clairvoyance</text>
+  <path d="M192,338 L192,353" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="424" width="336" height="50" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="36" y="444" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Event_handler</text>
+  <text x="36" y="461" font-size="11" fill="#333" xml:space="preserve">is there something on this square?</text>
+  <path d="M192,406 L192,421" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="430" y="70" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">Other ways to a chain</text>
+  <rect x="430" y="84" width="96" height="46" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="442" y="104" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">the eye</text>
+  <text x="442" y="120" font-size="10" fill="#333" xml:space="preserve">Eye_flag</text>
+  <path d="M478,130 L478,152" fill="none" stroke="#555" stroke-width="1.5"/>
+  <rect x="532.5" y="84" width="96" height="46" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="544.5" y="104" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">the hand</text>
+  <text x="544.5" y="120" font-size="10" fill="#333" xml:space="preserve">Hand_flag</text>
+  <path d="M580.5,130 L580.5,152" fill="none" stroke="#555" stroke-width="1.5"/>
+  <rect x="635.0" y="84" width="96" height="46" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="647.0" y="104" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">the mouth</text>
+  <text x="647.0" y="120" font-size="10" fill="#333" xml:space="preserve">Mouth_flag</text>
+  <path d="M683.0,130 L683.0,152" fill="none" stroke="#555" stroke-width="1.5"/>
+  <rect x="737.5" y="84" width="96" height="46" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="749.5" y="104" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">an item used</text>
+  <text x="749.5" y="120" font-size="10" fill="#333" xml:space="preserve">Using_item</text>
+  <path d="M785.5,130 L785.5,152" fill="none" stroke="#555" stroke-width="1.5"/>
+  <rect x="840.0" y="84" width="96" height="46" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="852.0" y="104" font-size="12" font-weight="bold" fill="#222" xml:space="preserve">levitation</text>
+  <text x="852.0" y="120" font-size="10" fill="#333" xml:space="preserve">Levitation_flag</text>
+  <path d="M888.0,130 L888.0,152" fill="none" stroke="#555" stroke-width="1.5"/>
+  <path d="M478,152 L888,152" fill="none" stroke="#555" stroke-width="1.5"/>
+  <path d="M683,152 L683,173" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="430" y="176" width="506" height="50" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="442" y="196" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Find_event</text>
+  <text x="442" y="213" font-size="11" fill="#333" xml:space="preserve">first a character standing there, then the square's own byte</text>
+  <rect x="430" y="244" width="506" height="50" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="442" y="264" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Check_event_save_status</text>
+  <text x="442" y="281" font-size="11" fill="#333" xml:space="preserve">the chain's bit in the save game is set: nothing happens</text>
+  <path d="M683,226 L683,241" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M360,449 L396,449 L396,201 L426,201" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="430" y="318" width="506" height="218" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="442" y="338" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Handle_event_chain</text>
+  <text x="442" y="355" font-size="11" fill="#333" xml:space="preserve">Success = off</text>
+  <path d="M683,294 L683,315" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="450" y="370" width="220" height="66" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="462" y="390" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Handle_event</text>
+  <text x="462" y="407" font-size="11" fill="#333" xml:space="preserve">the routine of the type;</text>
+  <text x="462" y="423" font-size="11" fill="#333" xml:space="preserve">may put w8 in place of next</text>
+  <rect x="700" y="370" width="216" height="66" rx="6" fill="#ffffff" stroke="#888888"/>
+  <text x="712" y="390" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Chain_to_next_event</text>
+  <text x="712" y="407" font-size="11" fill="#333" xml:space="preserve">fetches event number next;</text>
+  <text x="712" y="423" font-size="11" fill="#333" xml:space="preserve">$FFFF: the chain is over</text>
+  <path d="M670,403 L696,403" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M808,436 L808,458 L560,458 L560,439" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="684" y="474" font-size="11" text-anchor="middle" fill="#333" xml:space="preserve">again</text>
+  <text x="450" y="500" font-size="12" fill="#333" xml:space="preserve">A map exit, or a text whose conditions do not hold, ends the chain at once.</text>
+  <text x="450" y="520" font-size="12" fill="#333" xml:space="preserve">At the end the map is built again, if an event has faded it out.</text>
+  <text x="24" y="520" font-size="12" fill="#333" xml:space="preserve">Ten seconds without a step count as a step</text>
+  <text x="24" y="537" font-size="12" fill="#333" xml:space="preserve">on the spot: the last two boxes run again.</text>
+  <rect x="24" y="580" width="16" height="16" rx="3" fill="#f6f6f6" stroke="#888888"/>
+  <text x="48" y="593" font-size="12" fill="#333" xml:space="preserve">may I?</text>
+  <rect x="111.6" y="580" width="16" height="16" rx="3" fill="#e8eef7" stroke="#5b7bb0"/>
+  <text x="135.6" y="593" font-size="12" fill="#333" xml:space="preserve">the move</text>
+  <rect x="212.39999999999998" y="580" width="16" height="16" rx="3" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="236.39999999999998" y="593" font-size="12" fill="#333" xml:space="preserve">what happens anyway</text>
+  <rect x="385.79999999999995" y="580" width="16" height="16" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="409.79999999999995" y="593" font-size="12" fill="#333" xml:space="preserve">events</text>
+  <rect x="473.4" y="580" width="16" height="16" rx="3" fill="#ffffff" stroke="#888888"/>
+  <text x="497.4" y="593" font-size="12" fill="#333" xml:space="preserve">steps and starts</text>
+</svg>

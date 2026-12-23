@@ -16,7 +16,26 @@ For the palette file each palette is grouped by one of two **methods**
                 sea blue instead of grey, the greens apart), so the worlds
                 take it.  Only main and automap have nothing counted.
 
-Either method can add ` oklab` (user, 2026-11-08): the distance between two
+Two more methods search instead of grouping (user, 2026-12-18; build time
+only, tools/st_contrast.py, the palette editor's contrast.js is its twin):
+
+  weighted oklab contrast         starts from five of the groupings above,
+                                  sets the register values of the STE and
+                                  the plain ST in OKLab and moves free
+                                  colours between registers, so that the
+                                  colours the game shows most and the
+                                  neighbours that meet often in its
+                                  pictures keep their difference
+  weighted oklab contrast accent  the same, rare saturated colours weigh
+                                  more and an own group with a vivid
+                                  colour keeps its RGB mean
+
+They need the picture statistics of the palette editor (the same indexed
+pictures, palette_sheet.picture_statistics), which `build` computes from the
+game files when a palette asks for one of them.  Own, ramp and hand lines
+steer them as before.
+
+Either of the first two methods can add ` oklab` (user, 2026-11-08): the distance between two
 colours is then measured in OKLab with hue and saturation counting double,
 instead of plain RGB, so that colours of the same lightness but another hue
 (dark brown wood, dark green meadow) stay apart.  The register values are
@@ -34,10 +53,18 @@ Two more lines (user, 2026-11-08) steer the grouping of one palette:
                 5); the registers it gives up go to the map colours.  The
                 ST takes the ramp mask from the file's table (st_rmaske), so
                 ST_LIB.S needs no change
+  ignore C C ...  these colours (1..25) count neither in the grouping nor
+                in any register value (STE or ST), for a colour the
+                pictures never show that would only pull a register off
+                (e.g. a vivid ink beside the UI ramp); each is put at the
+                end into the register whose STE value is nearest in OKLab
+                (on a 3D map's palette one of its own side, never the sky's
+                register or an own group's), unless a colour line places it.
+                A colour may not be in an own and an ignore line
 
 The palette editor recomputes all of this in the browser
-(tools/palette_editor/st_group.js); its build compares that with this tool
-for every palette and method.
+(tools/palette_editor/st_group.js and contrast.js); its build compares that
+with this tool for every palette and method.
 
 Unweighted:
 
@@ -49,7 +76,7 @@ colour may share a ramp register but does not count in its value).  In
 Hatari on a plain ST the tables and masks matched this recomputation
 exactly (docs/12).
 
-    st_palettes.py build [-o build/STPAL.DAT]
+    st_palettes.py build [-o build/STPAL.DAT] [--file FILE]
         The palette file of the ST build -- DEVIATION (goal 2) D1: every
         palette the game puts into a raster list -- Palettes.amb, Main_pal,
         Tactic_pal, Automap_pal and the combat palettes -- reduced like
@@ -98,6 +125,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ambmap                                           # noqa: E402
 import ambtool                                          # noqa: E402
 import farbreduktion                                    # noqa: E402
+import st_contrast                                      # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 CORRECTIONS = os.path.join(ROOT, "tools", "st_palettes.txt")
@@ -109,6 +137,7 @@ RAMP_REGS = 5                   # ST_RAMPE_REG in ST_LIB.S
 PENALTY = 1                     # map colour -> ramp register: distance x2
 FLOOR = 0.01                    # "weighted" without a number: every colour at least 1 %
 DEFAULT_METHOD = "unweighted"   # without a method line (user, 2026-10-29)
+CONTRAST_METHODS = st_contrast.METHODS      # need the picture statistics, see Entry
 SHEET_METHODS = ("unweighted", "unweighted oklab", "weighted 1", "weighted 1 oklab",
                  "weighted 3")  # offered by the sheet
 OKLAB_CHROMA = 2                # oklab: a and b count this many times as much as L
@@ -134,6 +163,12 @@ WALL_W, WALL_H = 128, 80                # Wall_width, Wall_size = 80*8*2*planes
 FIRST_WALL = 101                        # map byte: 1..100 object group, from 101 wall
 CITY_BIT = 6                            # City_bit of Map_special
 SKY_COLOUR = 9                          # C3_raster_colour: the sky gradient of 3D cities
+DIMMED = range(1, 16)                   # Set_D3/C3_light_level dim 0..15, leave 16..31
+UI_OTHER = range(16, 26)                # 16..25: text inks, not the ramp
+PROMPT_COLOUR = 17                      # the input prompt's ink (HULL/CONTROLS.S), seen in 3D
+SPLIT_3D = True                         # st_split on 3D maps' palettes; False builds them as
+                                        # before (the palette editor's T133 reference)
+MAP3D = set()                           # names of 3D maps' palettes, filled by Game
 # The 3D view, as the weighting counts it (an estimate, the 3D view itself
 # changes with every step): walls cover half of it, objects a tenth, the
 # rest is sky above the horizon line and floor below; the ST draws no
@@ -332,11 +367,12 @@ def registers(pal, tab, counts=lambda i, r: True, weights=None):
     return regs
 
 
-def ramp_registers(pal, tab, weights=None):
+def ramp_registers(pal, tab, weights=None, ignore=()):
     """Like registers, with SE_RMASKE: into a ramp register only ramp
-    colours count."""
+    colours count; the colours of ignore lines count nowhere."""
     mask = {tab[i] for i in RAMP}
-    return registers(pal, tab, lambda i, r: r not in mask or i in RAMP, weights)
+    return registers(pal, tab, lambda i, r: (r not in mask or i in RAMP) and i not in ignore,
+                     weights)
 
 
 def unique(pal, numbers, without=()):
@@ -357,7 +393,8 @@ def st_plain(pal):
     return tab, registers(pal, tab)
 
 
-def st_ramp(pal, k=RAMP_REGS, penalty=PENALTY, weights=None, space="rgb", own=()):
+def st_ramp(pal, k=RAMP_REGS, penalty=PENALTY, weights=None, space="rgb", own=(),
+            split=False, ignore=(), fixed=None):
     """Ramp protection: 26..31 in at most k registers of their own, only
     among themselves.  A map colour may share a ramp register; the distance
     there counts 2**penalty times, else the ramp takes the register from
@@ -374,37 +411,173 @@ def st_ramp(pal, k=RAMP_REGS, penalty=PENALTY, weights=None, space="rgb", own=()
     own: groups of colour numbers 1..25 (the file's own lines), each a
     register of its own after the ramp registers, which no other colour
     joins; a colour 1..25 of the same value goes with its group.  The other
-    colours share what is left.  Too many registers: ValueError (own_error)."""
+    colours share what is left.  Too many registers: ValueError (own_error).
+
+    split (palettes of 3D maps): see st_split.
+
+    ignore: colour numbers 1..25 (the file's ignore lines) that neither give a
+    value to group nor a weight; they are put here like the others and
+    moved at the end by Entry (st_contrast.place_ignored).
+
+    fixed (a combat palette, see tactic_ramp): the groups of 26..31 as
+    tactic has them, in registers 1, 2, ... in this order, instead of k
+    registers grouped here; no map colour joins them (only one of the same
+    value as a ramp colour, which shows that value anyway)."""
+    if split:
+        if fixed:
+            raise ValueError("a 3D map's palette cannot take tactic's ramp")
+        return st_split(pal, k, weights, space, own, ignore)
     keep = rounded if space == "rgb" else list
     ramp = unique(pal, RAMP)
-    rm = keep(kmeans(ramp, min(k, len(ramp)), space=space))
+    group_ramp = {}                     # combat: ramp colour (number) -> register
+    if fixed:
+        rm = []
+        for g, cs in enumerate(fixed):
+            for c in cs:
+                group_ramp[c] = g + 1
+        by_value = {}
+        for c in RAMP:
+            by_value.setdefault(pal[c] & 0xFFF, group_ramp[c])
+        nr = len(fixed)
+    else:
+        rm = keep(kmeans(ramp, min(k, len(ramp)), space=space))
+        nr = len(rm)
     group_of = {}                       # value -> number of its own group
     for g, cs in enumerate(own):
         for c in cs:
             group_of[pal[c] & 0xFFF] = g
-    rest = unique(pal, range(1, 26), without=ramp + list(group_of))
-    n = 15 - len(rm) - len(own)
+    rest = unique(pal, [i for i in range(1, 26) if i not in ignore],
+                  without=ramp + list(group_of))
+    n = 15 - nr - len(own)
     if n < 0 or (rest and n < 1):
         raise ValueError("%d ramp registers and %d own groups leave no register for "
-                         "the other colours" % (len(rm), len(own)))
+                         "the other colours" % (nr, len(own)))
     if weights is None:
         centres = keep(kmeans(rest, n, fixed=rm, penalty=penalty, space=space))
     else:
         wv = collections.Counter()
         for i in range(1, 26):
-            wv[pal[i] & 0xFFF] += weights[i]
+            if i not in ignore:
+                wv[pal[i] & 0xFFF] += weights[i]
         centres = keep(wkmeans(rest, wv, n, fixed=rm, penalty=penalty, space=space))
     tab = [0]
     for i in range(1, 32):
         w = pal[i] & 0xFFF
         if i < RAMP[0] and w in group_of:
-            tab.append(len(rm) + group_of[w] + 1)
+            tab.append(nr + group_of[w] + 1)
+        elif fixed and i in RAMP:
+            tab.append(group_ramp[i])
+        elif fixed and w in ramp:
+            tab.append(by_value[w])
         elif w in ramp:
             tab.append(nearest(w, rm, space=space)[1] + 1)
         else:
             j = nearest(w, centres, len(rm), penalty, space)[1]
-            tab.append(j + 1 if j < len(rm) else j + 1 + len(own))
-    return tab, ramp_registers(pal, tab, weights)
+            tab.append(j + 1 if j < len(rm) else j + 1 + len(own) + (nr if fixed else 0))
+    return tab, ramp_registers(pal, tab, weights, ignore)
+
+
+def tactic_ramp(e):
+    """What a combat palette takes of tactic's Entry e: the groups of the UI
+    ramp 26..31 in register order, each (colours, STE value, ST value).  The
+    combat picture lies above the tactic field and Timer B switches between
+    the two palettes; a window over the border (the load dialog, the options)
+    is drawn with one ramp, so both palettes must show it alike (user,
+    2026-12-20)."""
+    out = []
+    for r in range(1, 16):
+        cs = tuple(i for i in RAMP if e.tab[i] == r)
+        if cs:
+            out.append((cs, e.ste[r], e.st[r]))
+    return out
+
+
+def ramp_hand(hand, fixed):
+    """The hand lines a combat palette keeps (fixed: tactic_ramp): none for a
+    colour of the ramp or into a ramp register, no ste or st line on a ramp
+    register.  Returns ((colours, ste, st), the lines dropped as text)."""
+    colours, ste, st = hand
+    if not fixed:
+        return (dict(colours), dict(ste), dict(st)), []
+    nr, dropped = len(fixed), []
+    keep_c = {}
+    for c, r in sorted(colours.items()):
+        if c in RAMP or r <= nr:
+            dropped.append("colour %d %d" % (c, r))
+        else:
+            keep_c[c] = r
+    kept = [keep_c]
+    for kind, d in (("ste", ste), ("st", st)):
+        k = {}
+        for r, v in sorted(d.items()):
+            if r <= nr:
+                dropped.append("%s %d %03X" % (kind, r, v))
+            else:
+                k[r] = v
+        kept.append(k)
+    return tuple(kept), dropped
+
+
+def st_split(pal, k=RAMP_REGS, weights=None, space="rgb", own=(), ignore=()):
+    """The grouping of a 3D map's palette (user, 2026-12-19: "Nacht:
+    Variante A").  Thalion dims colours 0..15 by the light level
+    (Set_D3_light_level, Set_C3_light_level: night, dusk, dark dungeons) and
+    leaves 16..31.  A register holding both shows one value for both: with
+    the ramp protection a map colour in a ramp register kept the ramp's
+    bright value at night (Spannenberg's plaster as bright specks).  So here
+    no register holds a colour of 1..15 together with one of 16..31:
+
+      the ramp 26..31   at most k registers, only among themselves, as
+                        st_ramp;
+      16..25            one register of their own, around PROMPT_COLOUR (the
+                        input prompt's ink, the one of them seen over a 3D
+                        map); each of 16..25 joins it or the nearest ramp
+                        register, which counts only the ramp (SE_RMASKE);
+                        none, if that colour has a ramp value;
+      1..15             own groups (only of 1..15), then the registers left,
+                        grouped among themselves (weighted, if weights).
+
+    The values follow at run time per register (srp_hand), so a register of
+    1..15 dims with them and one of 16..31 stays."""
+    keep = rounded if space == "rgb" else list
+    point = SPACES[space]
+    ramp = unique(pal, RAMP)
+    rm = keep(kmeans(ramp, min(k, len(ramp)), space=space))
+    for g in own:
+        if any(c not in DIMMED for c in g):
+            raise ValueError("own group %s: on a 3D map only colours %d..%d"
+                             % (" ".join(map(str, g)), DIMMED[0], DIMMED[-1]))
+    group_of = {}
+    for g, cs in enumerate(own):
+        for c in cs:
+            group_of[pal[c] & 0xFFF] = g
+    prompt = pal[PROMPT_COLOUR] & 0xFFF
+    uc = rm + ([] if prompt in ramp or PROMPT_COLOUR in ignore else keep([point(prompt)]))
+    rest = unique(pal, [i for i in DIMMED if i not in ignore], without=list(group_of))
+    n = 15 - len(uc) - len(own)
+    if n < 0 or (rest and n < 1):
+        raise ValueError("%d registers of 16..31 and %d own groups leave no register for "
+                         "the colours 1..15" % (len(uc), len(own)))
+    if weights is None:
+        mc = keep(kmeans(rest, n, space=space))
+    else:
+        wv = collections.Counter()
+        for i in DIMMED:
+            if i not in ignore:
+                wv[pal[i] & 0xFFF] += weights[i]
+        mc = keep(wkmeans(rest, wv, n, space=space))
+    first = len(uc) + len(own) + 1
+    tab = [0]
+    for i in range(1, 32):
+        w = pal[i] & 0xFFF
+        if i in DIMMED:
+            tab.append(len(uc) + group_of[w] + 1 if w in group_of
+                       else first + nearest(w, mc, space=space)[1])
+        elif i in RAMP:
+            tab.append(nearest(w, rm, space=space)[1] + 1)
+        else:
+            tab.append(nearest(w, uc, space=space)[1] + 1)
+    return tab, ramp_registers(pal, tab, weights, ignore)
 
 
 # ---------------------------------------------------------------- the palettes of the game
@@ -452,10 +625,14 @@ class Game:
                     self.combat_bg.setdefault(n, b[i])
         self.usage = collections.defaultdict(list)
         self.city = set()               # palettes of 3D cities (the sky gradient)
+        self.map3d = set()              # palettes of 3D maps (dimmed by light level)
         if self.d:
             for nr, m in sorted(self.d.karten.items()):
                 kind = "2D" if m["type"] == ambmap.TYPE_2D else "3D"
                 self.usage["pal %d" % m["palette"]].append("%s map %d" % (kind, nr))
+                if kind == "3D":
+                    self.map3d.add("pal %d" % m["palette"])
+                    MAP3D.add("pal %d" % m["palette"])
                 if m["type"] != ambmap.TYPE_2D and m["flags"] >> CITY_BIT & 1:
                     self.city.add("pal %d" % m["palette"])
         for i, n in enumerate(self.events):
@@ -475,7 +652,9 @@ class Game:
         """How many points of each colour the game shows with a palette, for
         the weighting (st_ramp): the tiles of every 2D map (underlay and
         overlay, each tile as often as it lies on the map), the 3D maps
-        (view3d_counts), the event pictures, the combat backgrounds, the
+        (view3d_counts), the event pictures, the combat pictures (the
+        fights in front of the background and the battle effects over it,
+        as the palette editor's statistics weigh them: combat_counts), the
         tactic field (tactic_counts).  main and automap stay unweighted."""
         d, tile_hist = self.d, {}
         self.d3 = D3(d)
@@ -505,8 +684,9 @@ class Game:
         for i, n in enumerate(self.events):
             if n:
                 self.pixels["pal %d" % n].update(planar_picture("Event_pix.amb", i + 1, 92))
-        for n, bg in self.combat_bg.items():
-            self.pixels["combat %d" % n].update(planar_picture("Combat_background.amb", bg, 95))
+        palette_sheet = editor()
+        for n in self.combat_bg:
+            self.pixels["combat %d" % n].update(palette_sheet.combat_counts(self, n))
         self.pixels["tactic"].update(tactic_counts(d))
 
     def palette(self, name):
@@ -547,6 +727,7 @@ class Corrections:
         self.notes = {}                                 # name -> comment of its method line
         self.own = collections.defaultdict(list)        # name -> [(colour, ...)]
         self.ramp = {}                                  # name -> registers of the ramp
+        self.ignore = collections.defaultdict(set)      # name -> {colour, ...}
         self.lines = []                                 # the file without method, own, ramp
         self.path = path
         if not os.path.exists(path):
@@ -574,6 +755,13 @@ class Corrections:
                             not all(1 <= c < RAMP[0] for c in cs):
                         raise ValueError
                     self.own[name].append(cs)
+                    continue
+                if rest and rest[0] == "ignore":
+                    cs = [int(c) for c in rest[1:]]
+                    if not cs or len(set(cs)) < len(cs) or self.ignore[name] & set(cs) or \
+                            not all(1 <= c < RAMP[0] for c in cs):
+                        raise ValueError
+                    self.ignore[name] |= set(cs)
                     continue
                 if rest and rest[0] == "ramp":
                     n = int(rest[1])
@@ -603,7 +791,8 @@ class Corrections:
 
     def names(self):
         return (set(self.colours) | set(self.ste) | set(self.st) | set(self.methods)
-                | {n for n, g in self.own.items() if g} | set(self.ramp))
+                | {n for n, g in self.own.items() if g} | set(self.ramp)
+                | {n for n, g in self.ignore.items() if g})
 
 
 def method_key(words):
@@ -611,6 +800,8 @@ def method_key(words):
     followed by "oklab" -> the method as the file and the sheet name it:
     "unweighted" or "weighted N" (N % floor, 1 without a number), plus
     " oklab"."""
+    if " ".join(words) in CONTRAST_METHODS:
+        return " ".join(words)
     suffix = ""
     if words and words[-1] == "oklab":
         words, suffix = words[:-1], " oklab"
@@ -624,9 +815,10 @@ def method_key(words):
 
 
 def method_floor(method):
-    """The floor of a method, None = unweighted."""
+    """The floor of a method, None = unweighted or a contrast method (which
+    weighs by itself)."""
     w = method.split()
-    return None if w[0] == "unweighted" else int(w[1]) / 100
+    return None if w[0] == "unweighted" or method in CONTRAST_METHODS else int(w[1]) / 100
 
 
 def method_space(method):
@@ -634,10 +826,67 @@ def method_space(method):
     return "oklab" if method.endswith(" oklab") else "rgb"
 
 
-def st_from_ste(v):
-    """What the plain ST shows of an STE value: the upper three bits of each
-    channel (st_ste_wort)."""
-    return ((v >> 1) & 0x777)
+def grid_lab(w, n):
+    """$0RGB of a grid with n+1 levels per channel (15: Thalion's and the
+    STE's, 7: the plain ST's) -> OKLab, L x 100, a and b x 145: the metric
+    of the palette editor's contrast methods (st_contrast.lab), so that the
+    page can mirror the choice below with the same tables."""
+    r, g, b = (srgb_linear_255(math.floor(((w >> s) & 15) * 255 / n + .5) / 255)
+               for s in (8, 4, 0))
+    l = math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b)
+    m = math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b)
+    s = math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b)
+    return (100 * (.2104542553 * l + .793617785 * m - .0040720468 * s),
+            145 * (1.9779984951 * l - 2.428592205 * m + .4505937099 * s),
+            145 * (.0259040371 * l + .7827717662 * m - .808675766 * s))
+
+
+def srgb_linear_255(x):
+    return x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4
+
+
+ST_GRID = [v for v in range(4096) if not v & 0x888]      # the plain ST's 512
+_LAB_ST = None
+
+
+def st_nearest(members):
+    """The plain ST's value for a register: of the 512 ST colours the one
+    with the least weighted OKLab distance to the colours it shows,
+    members [(Thalion $0RGB, weight)]; on a tie the lower value.  Not cut
+    from the STE value: per channel the cut is the nearest level, but as a
+    whole colour about 100 of Thalion's 586 have a nearer ST colour (Docs'
+    wish, user 2026-12-19: "so nah wie möglich an Thalions Farben")."""
+    global _LAB_ST
+    if _LAB_ST is None:
+        _LAB_ST = [(v, grid_lab(v, 7)) for v in ST_GRID]
+    pts = [(grid_lab(c & 0xFFF, 15), w) for c, w in members]
+    best = None
+    for v, q in _LAB_ST:
+        d = py_sum(w * py_sum((a - b) ** 2 for a, b in zip(p, q)) for p, w in pts)
+        if best is None or d < best[0]:
+            best = (d, v)
+    return best[1]
+
+
+def st_registers(pal, tab, weights=None, hand_ste=None, ignore=()):
+    """The plain ST's sixteen register values: each from the same colours
+    and weights as the STE's mean (ramp_registers: into a ramp register only
+    ramp colours), by st_nearest; a register with a hand STE value takes the
+    ST colour nearest to that value; an empty one 0, register 0 colour 0's."""
+    hand_ste = hand_ste or {}
+    mask = {tab[i] for i in RAMP}
+    out = [st_nearest([(pal[0], 1)])]
+    for r in range(1, 16):
+        if r in hand_ste:
+            out.append(st_nearest([(hand_ste[r], 1)]))
+            continue
+        g = [i for i in range(1, 32) if tab[i] == r and (r not in mask or i in RAMP)
+             and i not in ignore]
+        if not g:
+            out.append(0)
+            continue
+        out.append(st_nearest([(pal[i], 1 if weights is None else weights[i]) for i in g]))
+    return out
 
 
 def st_to_four_bits(v):
@@ -647,7 +896,17 @@ def st_to_four_bits(v):
 
 
 class Entry:
-    def __init__(self, names, pal, corr, counts=None, method=DEFAULT_METHOD, city=False):
+    def __init__(self, names, pal, corr, counts=None, method=DEFAULT_METHOD, city=False,
+                 stats=None, ramp_fixed=None):
+        """stats: (hist, edges) of the palette's pictures, which the contrast
+        methods need (palette_sheet.picture_statistics) and the others ignore.
+        ramp_fixed: for a combat palette, tactic_ramp of tactic's Entry: the
+        ramp 26..31 takes tactic's groups and values in registers 1, 2, ...;
+        no ramp line, and the hand lines on it are dropped (ramp_hand)."""
+        self.ramp_fixed = ramp_fixed
+        if method in CONTRAST_METHODS:
+            self.contrast(names, pal, corr, counts, method, city, stats)
+            return
         self.names = names
         self.pal = pal
         self.counts = counts or collections.Counter()
@@ -662,34 +921,116 @@ class Entry:
         if city and not any(SKY_COLOUR in g for g in self.own):
             self.own.append((SKY_COLOUR,))
         self.ramp = next((corr.ramp[n] for n in names if n in corr.ramp), RAMP_REGS)
+        if ramp_fixed and self.ramp != RAMP_REGS:
+            raise SystemExit("st_palettes: %s: a combat palette takes the UI ramp of tactic; "
+                             "no ramp line" % names[0])
+        # A 3D map's palette: 1..15 apart from 16..31 (st_split).  From MAP3D,
+        # which Game fills, so every caller of Entry gets it.
+        self.d3 = d3 = SPLIT_3D and any(n in MAP3D for n in names)
+        self.ignore = set()
+        for n in names:
+            self.ignore |= corr.ignore.get(n, set())
+        both = sorted(self.ignore & {c for g in self.own for c in g})
+        if both:
+            raise SystemExit("st_palettes: %s: colour %d is in an own (or the city's sky) and "
+                             "an ignore line" % (names[0], both[0]))
         values = [pal[c] & 0xFFF for g in self.own for c in g]
         if len(set(values)) < len(values):
             raise SystemExit("st_palettes: %s: two own groups hold the same colour value"
                              % names[0])
         try:
             tab, _ = st_ramp(pal, k=self.ramp, weights=self.weights,
-                             space=method_space(method), own=self.own)
+                             space=method_space(method), own=self.own, split=d3,
+                             ignore=self.ignore,
+                             fixed=[g for g, _, _ in ramp_fixed] if ramp_fixed else None)
         except ValueError as err:
             raise SystemExit("st_palettes: %s: %s" % (names[0], err))
         self.tab = list(tab)
         self.auto_tab = list(tab)
-        self.hand_colours, self.hand_ste, self.hand_st = {}, {}, {}
-        for n in names:
-            self.hand_colours.update(corr.colours.get(n, {}))
-            self.hand_ste.update(corr.ste.get(n, {}))
-            self.hand_st.update(corr.st.get(n, {}))
+        (self.hand_colours, self.hand_ste, self.hand_st), self.dropped = ramp_hand(
+            self.hand_of(names, corr), ramp_fixed)
+        fixed_ste, fixed_st = self.fixed_values()
         for c, r in self.hand_colours.items():
             self.tab[c] = r
-        self.mean = ramp_registers(pal, self.tab, self.weights)
+        self.mean = ramp_registers(pal, self.tab, self.weights, self.ignore)
         self.ste = list(self.mean)
-        for r, v in self.hand_ste.items():
+        for r, v in list(self.hand_ste.items()) + list(fixed_ste.items()):
             self.ste[r] = v
-        self.st = [st_from_ste(v) for v in self.ste]
-        for r, v in self.hand_st.items():
+        # the ignored colours, by the values the others gave
+        st_contrast.place_ignored(pal, self.tab, self.ste, self.ignore, d3,
+                                  self.tab[SKY_COLOUR] if city else -1, self.hand_colours)
+        mixed = sorted({self.tab[c] for c in DIMMED} & {self.tab[c] for c in range(16, 32)})
+        if d3 and mixed:
+            raise SystemExit("st_palettes: %s is a 3D map's palette; register %s holds colours "
+                             "of 1..15 and of 16..31 (a hand line?)" % (names[0], mixed[0]))
+        self.st = st_registers(pal, self.tab, self.weights, {**self.hand_ste, **fixed_ste},
+                               self.ignore)
+        for r, v in list(self.hand_st.items()) + list(fixed_st.items()):
             self.st[r] = v
-        self.rep = [0]
+        self.rep = self.representatives()
+
+    def fixed_values(self):
+        """The ramp registers' values of a combat palette (ramp_fixed):
+        ({register: STE}, {register: ST}), empty for the others."""
+        fixed = self.ramp_fixed or ()
+        return ({k: v for k, (_, v, _) in enumerate(fixed, 1)},
+                {k: v for k, (_, _, v) in enumerate(fixed, 1)})
+
+    def representatives(self):
+        """Register -> its first colour (ST_REP), one not ignored if it has
+        one."""
+        rep = [0]
         for r in range(1, 16):
-            self.rep.append(next((i for i in range(1, 32) if self.tab[i] == r), 1))
+            cs = [i for i in range(1, 32) if self.tab[i] == r]
+            rep.append(next((i for i in cs if i not in self.ignore), cs[0] if cs else 1))
+        return rep
+
+    def contrast(self, names, pal, corr, counts, method, city, stats):
+        """The two OKLab methods (st_contrast.py): start from the groupings of
+        the other methods, with this palette's own, ramp and hand lines, and
+        improve them.  Everything but tab, ste, st and rep comes from the
+        first start that could be built."""
+        if stats is None:
+            raise SystemExit("st_palettes: %s: method %s needs the picture statistics "
+                             "(palette_sheet.statistics), none given" % (names[0], method))
+        starts = {}
+
+        def start(m):
+            if m not in starts:
+                starts[m] = Entry(names, pal, corr, counts, m, city,
+                                  ramp_fixed=self.ramp_fixed)
+            return starts[m]
+
+        ignore = set()
+        for n in names:
+            ignore |= corr.ignore.get(n, set())
+        # a combat palette's ramp registers are held like hand values
+        (hc, hs, ht), _ = ramp_hand(self.hand_of(names, corr), self.ramp_fixed)
+        fixed_ste, fixed_st = self.fixed_values()
+        tab, ste, st = st_contrast.solve(
+            pal, counts or {}, city, stats, method, start,
+            (hc, {**hs, **fixed_ste}, {**ht, **fixed_st}), ignore)
+        ref = next(iter(starts.values()))
+        self.ignore, self.d3 = ref.ignore, ref.d3
+        self.names, self.pal, self.counts, self.method = names, pal, ref.counts, method
+        self.weights = None
+        self.own, self.city, self.ramp = ref.own, city, ref.ramp
+        self.hand_colours, self.hand_ste, self.hand_st = (
+            ref.hand_colours, ref.hand_ste, ref.hand_st)
+        self.dropped = ref.dropped
+        self.tab, self.auto_tab = list(tab), list(tab)
+        self.mean = ramp_registers(pal, self.tab, None, self.ignore)
+        self.ste, self.st = list(ste), list(st)
+        self.rep = self.representatives()
+
+    @staticmethod
+    def hand_of(names, corr):
+        """The hand corrections of a palette's names: (colours, ste, st)."""
+        out = ({}, {}, {})
+        for n in names:
+            for d, kind in zip(out, ("colours", "ste", "st")):
+                d.update(getattr(corr, kind).get(n, {}))
+        return out
 
     def pack(self):
         b = struct.pack(">32H", *self.pal)
@@ -700,11 +1041,12 @@ class Entry:
         return b
 
 
-def entries(game, corr, method=None):
+def entries(game, corr, method=None, stats=None):
     """One entry per distinct palette content, in the order of names(); a
     palette with the same content as an earlier one only adds its name, and
     its pixels to the weighting.  The method from the corrections file, else
-    DEFAULT_METHOD; method, if given, for every entry (the sheet)."""
+    DEFAULT_METHOD; method, if given, for every entry (the sheet).  stats:
+    slug -> (hist, edges), for the contrast methods."""
     unknown = corr.names() - set(game.names())
     if unknown:
         raise SystemExit("st_palettes: %s names palettes the game does not have: %s"
@@ -712,8 +1054,11 @@ def entries(game, corr, method=None):
     by_content = collections.OrderedDict()
     for n in game.names():
         by_content.setdefault(game.palette(n), []).append(n)
-    out = []
+    out, fixed = [], None
     for pal, names in by_content.items():
+        combat = any(n.startswith("combat ") for n in names)
+        if combat and fixed is None:
+            raise SystemExit("st_palettes: %s before tactic" % names[0])
         counts = collections.Counter()
         for n in names:
             counts.update(game.pixels.get(n, {}))
@@ -723,7 +1068,11 @@ def entries(game, corr, method=None):
                              % " and ".join(n for n in names if n in corr.methods))
         out.append(Entry(names, pal, corr, counts,
                          method or (chosen.pop() if chosen else DEFAULT_METHOD),
-                         city=any(n in game.city for n in names)))
+                         city=any(n in game.city for n in names),
+                         stats=(stats or {}).get(slug(names)),
+                         ramp_fixed=fixed if combat else None))
+        if "tactic" in names:
+            fixed = tactic_ramp(out[-1])
     for e in out:
         moved = [n for n in e.names if n in corr.names()]
         if len(moved) > 1:
@@ -734,14 +1083,39 @@ def entries(game, corr, method=None):
 
 # ---------------------------------------------------------------- build
 
+def editor():
+    """tools/palette_editor/palette_sheet.py, whose pictures the weighting
+    counts (combat_counts, statistics)."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                    "palette_editor"))
+    sys.modules.setdefault("st_palettes", sys.modules[__name__])   # run as a script too
+    import palette_sheet
+    return palette_sheet
+
+
+def picture_statistics(game, corr):
+    """The statistics of the pictures of every palette that uses a contrast
+    method: slug -> (hist, edges).  The pictures are the palette editor's, so
+    the editor page and this build read the same numbers."""
+    wanted = set(n for n, m in corr.methods.items() if m in CONTRAST_METHODS)
+    if not wanted:
+        return None
+    palette_sheet = editor()
+    es = [e for e in entries(game, corr, method=DEFAULT_METHOD)
+          if wanted & set(e.names)]
+    return palette_sheet.statistics(game, es)
+
+
 def cmd_build(a):
     game = Game(maps=True)
-    corr = Corrections()
-    es = entries(game, corr)
+    corr = Corrections(a.file)
+    es = entries(game, corr, stats=picture_statistics(game, corr))
     if len(es) > MAX_ENTRIES:
         raise SystemExit("st_palettes: %d palettes, ST_LIB.S holds STP_MAX = %d"
                          % (len(es), MAX_ENTRIES))
     data = MAGIC + struct.pack(">HH", len(es), ENTRY_SIZE) + b"".join(e.pack() for e in es)
+    import mono_patterns    # ENGINEMO's hand patterns behind the entries (none: nothing)
+    data += mono_patterns.section(es, game.names())
     os.makedirs(os.path.dirname(a.o) or ".", exist_ok=True)
     with open(a.o, "wb") as f:
         f.write(data)
@@ -749,12 +1123,17 @@ def cmd_build(a):
     listing = os.path.join(OUT_DIR, "listing.txt")
     with open(listing, "w") as f:
         f.write(listing_text(game, es))
+    for e in es:
+        if e.dropped:
+            print("  st_palettes: %s: lines on tactic's UI ramp not used: %s"
+                  % (e.names[0], "; ".join(e.dropped)))
     hand = sum(1 for e in es if e.hand_colours or e.hand_ste or e.hand_st)
     weighted = ", ".join("%s (%s)" % (e.names[0], e.method) for e in es if e.weights)
+    contrast = sum(1 for e in es if e.method in CONTRAST_METHODS)
     steered = sum(1 for e in es if e.own or e.ramp != RAMP_REGS)
-    print("  %s: %d palettes, weighted by pixels: %s; %d bytes, "
+    print("  %s: %d palettes, weighted by pixels: %s; %d by contrast search; %d bytes, "
           "%d with hand corrections, %d with own or ramp lines; listing %s"
-          % (a.o, len(es), weighted or "none", len(data), hand, steered, listing))
+          % (a.o, len(es), weighted or "none", contrast, len(data), hand, steered, listing))
 
 
 def hex3(v):
@@ -771,14 +1150,27 @@ def listing_text(game, es):
             for u in game.usage.get(n, []):
                 out.append("    used: " + u)
         total = sum(e.counts.get(i, 0) for i in range(1, 32))
-        out.append("    grouping: %s%s" % ("weighted by %d points, floor %d %%"
-                                           % (total, method_floor(e.method) * 100) if e.weights
-                                           else "unweighted",
-                                           ", OKLab distance" if method_space(e.method) == "oklab"
-                                           else ""))
+        if e.method in CONTRAST_METHODS:
+            out.append("    grouping: %s (st_contrast.py)" % e.method)
+        else:
+            out.append("    grouping: %s%s" % ("weighted by %d points, floor %d %%"
+                                               % (total, method_floor(e.method) * 100)
+                                               if e.weights else "unweighted",
+                                               ", OKLab distance"
+                                               if method_space(e.method) == "oklab" else ""))
         if e.ramp != RAMP_REGS or e.own:
             out.append("    ramp: at most %d registers; own groups: %s" % (
                 e.ramp, "; ".join(" ".join(map(str, g)) for g in e.own) or "none"))
+        if SPLIT_3D and any(n in MAP3D for n in e.names):   # contrast entries have no d3
+            out.append("    3D map: colours 1..15 apart from 16..31 (dimmed by light level)")
+        if e.ramp_fixed:
+            out.append("    UI ramp: tactic's groups and values, registers 1..%d"
+                       % len(e.ramp_fixed))
+        if e.dropped:
+            out.append("    not used (on tactic's ramp): %s" % "; ".join(e.dropped))
+        if e.ignore:
+            out.append("    ignored (no weight, put into the nearest register): %s"
+                       % " ".join(map(str, sorted(e.ignore))))
         out.append("    colour  Thalion  register  pixels")
         for i in range(32):
             share = ("%6.2f%%" % (100 * e.counts.get(i, 0) / total)) if total else ""
@@ -1344,6 +1736,8 @@ def main():
     u = p.add_subparsers(dest="command", required=True)
     q = u.add_parser("build")
     q.add_argument("-o", default="build/STPAL.DAT")
+    q.add_argument("--file", default=CORRECTIONS,
+                   help="the corrections file (default: tools/st_palettes.txt)")
     q = u.add_parser("sheet")
     q.add_argument("names", nargs="*", help='e.g. "pal 12" "combat 39" main')
     for name in ("ramp", "screen", "measure"):

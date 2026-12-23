@@ -90,6 +90,7 @@ Vsync   = 37
 
 ; ---- XBIOS ----
 Physbase = 2
+Supexec = 38			; XBIOS 38: a routine in supervisor mode
 Setscreen = 5			; XBIOS 5: Bildschirmadressen und Modus setzen
 screenpt = $45E			; Systemvariable: neue Videobasis fuer den naechsten VBL
 VIDEO_BASE_H = $FFFF8201	; Videobasis, oberes, mittleres, unteres Byte
@@ -242,6 +243,11 @@ RASTER_VERFAHREN equ RASTER_RAUM
 
 TILE    = 16
 TROW    = TILE*PLANES/8			; 16 Byte je Kachelzeile
+; SCREEN_GROUP (vorspann.i) is the distance of two groups on the screen:
+; TROW, or 4 on the mono screen (the only machine it differs on).
+	IFNE	(SCREEN_GROUP-TROW)*(SCREEN_GROUP-4)
+	FAIL	"SCREEN_GROUP is TROW, or 4 for mono"
+	ENDC
 
 ; One mouse pointer image, widened to our screen depth (AREAS.S).
 MPTR_SIZE = (16/16)*PLANES*2*16		; 256

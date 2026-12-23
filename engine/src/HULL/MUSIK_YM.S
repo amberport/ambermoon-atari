@@ -194,6 +194,12 @@ ym_stop:
 ; geht es ohne Nachholen weiter.  Ist Music_flag aus (Thalion schaltet die
 ; Musik ab), haelt es an.  Alle Register bleiben.
 ym_vbl:
+	IFD	MONO_POC
+	jsr	Mono_vbl		; the SM124 picture after Basis_setzen (MONO_POC.S)
+	ENDC
+	IFD	STE_DMA
+	bra	ste_vbl		; measuring build: DMA sound (MUSIK_STE.S)
+	ENDC
 	tst.b	ym_laeuft
 	beq.s	.raus
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -245,6 +251,9 @@ ym_takt:
 ; (ym_bereit aus), und die Weiche fuehrt zu Thalions Spieler wie bisher.
 ; Alle Register bleiben.
 ym_install:
+	IFD	STE_DMA
+	bra	ste_install	; measuring build: DMA sound (MUSIK_STE.S)
+	ENDC
 	movem.l	d0-d3/a0-a2,-(sp)
 	lea	ym_name_bin,a0
 	moveq	#0,d1
@@ -344,6 +353,9 @@ xb_Soundcmd_ym	equ	130
 ; Speicher_voll, Notausgang): kein GEMDOS, der Block bleibt bis Pterm.
 ; Alle Register bleiben.
 ym_remove:
+	IFD	STE_DMA
+	bra	ste_remove	; measuring build: DMA sound (MUSIK_STE.S)
+	ENDC
 	tst.b	ym_bereit
 	beq.s	.raus
 	bsr	ym_stop
@@ -476,3 +488,7 @@ ym_inf_puffer:
 	even
 
 	SECTION	Program,code
+
+	IFD	STE_DMA
+	INCLUDE	"src/HULL/MUSIK_STE.S"	; measuring build only
+	ENDC

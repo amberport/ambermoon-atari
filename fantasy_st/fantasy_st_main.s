@@ -13,6 +13,9 @@
 
 	SECTION	Fee_code,code
 	include	"FANTASY_ST.S"		; with start, the program entry
+	ifd	ZIEL_MONO
+	include	"DRAW_MO.S"		; the SM124's drawing, fades and VBL
+	endc
 	include	"STARS_ST.S"		; ours for make_magic, make_funkel2
 
 	SECTION	Fee_code,code

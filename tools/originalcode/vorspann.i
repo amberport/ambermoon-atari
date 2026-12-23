@@ -323,6 +323,11 @@ Screen_width	equ	320
 ;
 ; MACHINE_NAME -- the machine on the start page, "Machine: ..." under the
 ; build line (START_PAGE.S).
+; MACHINE_MCH, MACHINE_NEEDS -- the machine the engine runs on, the high
+; word of the cookie _MCH (3 Falcon, 2 TT; -1 any, the ST build), and the
+; line Maschine_pruefen (MAIN.S) shows on any other machine before it ends.
+; The same lines as the intros' (amiga/, fantasy/), so every program says it
+; alike.
 ; MACHINE_PLAIN_ST -- 1: the setting PLAIN_ST counts here (ST.S), so the
 ; start page shows it.
 ; MACHINE_YM_ONLY -- 1: the build plays only YM (MUSIK_SUP.S), so the start
@@ -425,12 +430,35 @@ Screen_width	equ	320
 ; COLOUR0_REG is the hardware register of colour 0 (Farbe0_flackern in
 ; DIAGNOSE_SUP.S); COLOUR0_LONG says it is a Videl long, else an ST/TT word.
 ;---------------------------------------------------------------------------
+; **The mono target** (-DZIEL_ST=1 -DZIEL_MONO=1, tools/build_mono.sh; user,
+; 2026-12-17, E48, docs/12a section 10): ENGINEMO.TOS for the SM124 in ST
+; high, the ST's sources with its own screen layout.  It is an ST build
+; first, so ZIEL_MONO is only ever given together with ZIEL_ST.
+	IFD	ZIEL_MONO
+	IFND	ZIEL_ST
+	FAIL	"ZIEL_MONO is the ST build with a mono screen: give -DZIEL_ST=1 too"
+	ENDC
+	ENDC
 	IFD	ZIEL_ST
 Schirm_ebenen	equ	4
 SCHIRM_RAND	equ	8
+	IFD	ZIEL_MONO
+MACHINE_NAME	macro
+	dc.b	"ST(E) mono"
+	endm
+MACHINE_MCH	equ	-1		; ST, STE, Mega STE, Falcon (the SM124 is the loader's test)
+MACHINE_NEEDS	macro
+	dc.b	"Needs an ST, STE or Falcon with the SM124."
+	endm
+	ELSE
 MACHINE_NAME	macro
 	dc.b	"ST(E)"
 	endm
+MACHINE_MCH	equ	-1		; any machine (Falcon and TT take it as an STE)
+MACHINE_NEEDS	macro
+	dc.b	"Needs an ST, STE, TT or Falcon."
+	endm
+	ENDC
 MACHINE_PLAIN_ST equ	1
 MACHINE_YM_ONLY	equ	1
 COLOUR0_REG	equ	$FFFF8240	; ST/STE palette, word
@@ -487,7 +515,11 @@ SCHIRM_RAND	equ	4
 MACHINE_NAME	macro
 	dc.b	"TT"
 	endm
-MACHINE_YM_ONLY	equ	1
+MACHINE_MCH	equ	2		; high word of the cookie _MCH
+MACHINE_NEEDS	macro
+	dc.b	"Needs a TT with a colour monitor."
+	endm
+MACHINE_YM_ONLY	equ	0		; Thalion's music on the DMA sound (docs/13 4g)
 COLOUR0_REG	equ	$FFFF8400	; TT palette, word
 COLOUR0_LONG	equ	0
 SCREEN_RAM	equ	3
@@ -516,6 +548,10 @@ SCREEN_SAME_HIGH equ	0
 	ELSE
 MACHINE_NAME	macro
 	dc.b	"Falcon"
+	endm
+MACHINE_MCH	equ	3		; high word of the cookie _MCH
+MACHINE_NEEDS	macro
+	dc.b	"Needs a Falcon030 at RGB or VGA."
 	endm
 MACHINE_YM_ONLY	equ	0
 COLOUR0_REG	equ	$FFFF9800	; Videl palette, long
@@ -564,7 +600,134 @@ MEM_OLD_GO_HOOK	macro
 POINTER_PER_LINE equ	0
 MEM_RESERVE	equ	256*1024
 	ENDC
+;---------------------------------------------------------------------------
+; **The screen's layout** (user, 2026-12-17, E48; docs/12a section 10):
+;
+; SCREEN_GROUP -- the bytes between two 16-point groups of a screen line:
+; the machine's tile row TROW (FALCON_OFF.S: Falcon and TT 16, ST 8; one
+; word per plane of the group) and, on the mono screen, 4 (a long of the
+; upper mono row and one of the lower, 80 bytes further on, docs/12a 10.2).
+; LIBRARY.S computes a block's address with it, never with TROW.
+;
+; LAYOUT_LEAF Name -- in LIBRARY.S, where a routine's part that knows the
+; layout starts (after the clipping and the address): with ZIEL_MONO it
+; jumps to the mono leaf Name (MONO_*.S, ST's), which carries on with the
+; registers as they are there and leaves through the label named beside
+; the line; on every other machine it is nothing, so those programs stay
+; byte for byte what they were.
+;---------------------------------------------------------------------------
+	IFD	ZIEL_MONO
+SCREEN_GROUP	equ	4
+LAYOUT_LEAF	macro
+	jmp	\1
+	endm
+	ELSE
+SCREEN_GROUP	equ	Schirm_ebenen*2		; = TROW (FALCON_OFF.S checks)
+LAYOUT_LEAF	macro
+	endm
+	ENDC
 Bytes_per_line	equ	Screen_width*Schirm_ebenen/8
+
+;---------------------------------------------------------------------------
+; The combat window's standing picture (ST_STAGE.S, colour ST only; user,
+; 2026-12-22, E49).  Three macros at the entries of the library; on every
+; other machine, and with NO_STAGE, they are nothing.
+;   STAGE_BACKGROUND  in Put_unmasked_block: Thalion's combat background
+;                     (95 rows high) begins a pass
+;   STAGE_CALL Name   in the other drawing routines of Draw_all_COMOBs: the
+;                     call goes to Name while a pass runs, which may only
+;                     record it (then back to the caller)
+;   STAGE_END         in Pop_CA: the pass ends
+; All registers stay.
+;---------------------------------------------------------------------------
+	IFD	ZIEL_ST
+	IFND	ZIEL_MONO
+	IFND	MONO_POC
+	IFND	NO_STAGE
+STAGE_ON	equ	1
+	ENDC
+	ENDC
+	ENDC
+	ENDC
+	IFD	STAGE_ON
+STAGE_BACKGROUND macro
+	cmp.w	#95,d7			; Thalion's Combat_height
+	bne.b	stbn\@
+	jsr	Stage_background
+	bne.b	stbn\@
+	rts
+stbn\@:
+	endm
+STAGE_CALL	macro
+	tst.b	stg_on
+	beq.b	stcn\@
+	jsr	\1
+	bne.b	stcn\@
+	rts
+stcn\@:
+	endm
+STAGE_END	macro
+	tst.b	stg_on
+	beq.b	sten\@
+	jsr	Stage_end
+sten\@:
+	endm
+	ELSE
+STAGE_BACKGROUND macro
+	endm
+STAGE_CALL	macro
+	endm
+STAGE_END	macro
+	endm
+	ENDC
+
+;---------------------------------------------------------------------------
+; Leaving out a combat step when the one before was late (ST_STEPS.S, colour
+; ST only; docs/17 D17).  Four macros; on every other machine, and with
+; NO_STEPSKIP or NO_STAGE, they are nothing.
+;   STEP_BEGIN      in Switch_screens, before Thalion's screen queue draws
+;                   the next step: is it to be drawn?
+;   STEP_END        behind the queue
+;   STEP_DUPLICATE  in Duplicate_block: after a step left out both screens
+;                   show the same
+;   STEP_CLAIM      in Claim_pointer: Draw_combat_screen has its list of
+;                   changed areas and is about to draw
+; All registers stay.
+;---------------------------------------------------------------------------
+	IFD	STAGE_ON
+	IFND	NO_STEPSKIP
+STEP_ON		equ	1
+	ENDC
+	ENDC
+	IFD	STEP_ON
+STEP_BEGIN	macro
+	jsr	Step_begin
+	endm
+STEP_END	macro
+	jsr	Step_end
+	endm
+STEP_DUPLICATE	macro
+	tst.b	skp_carry
+	beq.b	stdn\@
+	rts
+stdn\@:
+	endm
+STEP_CLAIM	macro
+	tst.b	skp_carry
+	beq.b	stpn\@
+	jsr	Step_claim
+stpn\@:
+	endm
+	ELSE
+STEP_BEGIN	macro
+	endm
+STEP_END	macro
+	endm
+STEP_DUPLICATE	macro
+	endm
+STEP_CLAIM	macro
+	endm
+	ENDC
 
 ;---------------------------------------------------------------------------
 ; Pal_size -- Farben je Palette **in den Daten**: 32, wie beim Amiga.

@@ -27,12 +27,18 @@ Thalion's unchanged `FAIRY.S` (`$AMBER_URCODE`).  Writes to
 Colours (V3, user 2026-10-22): two bands of 16 ST registers, split where
 Thalion's copper splits (Amiga row 134; above it only the background).  Per
 band 16 *representative* Amiga colours are chosen (k-medoids over the
-colours used there); every Amiga colour maps to the nearest one.  Each ST
-register then shows the fade of its representative, so Thalion's fades
-work unchanged.  Lower band weights: background, fairy, logo, stars and
-dust count equally (each one's histogram sums to 1), so the few pixels of
-the fairy are not outvoted by the background.  Amiga colour 0 stays ST
-register 0 (border, and "nothing" for Thalion's plot routines).
+colours used there); every Amiga colour maps to the nearest one, by the
+OKLab distance of the ST palettes (st_contrast.lab).  Each ST register then
+shows the fade of its representative, so Thalion's fades work unchanged.
+Amiga colour 0 stays ST register 0 (border, and "nothing" for Thalion's plot
+routines).
+
+Lower band (user, 2026-12-22, from a comparison sheet): each part's
+histogram sums to 1 and counts by its share in LOWER_SHARES, about what the
+eye sees of it; the single points of the dust, once as heavy as the whole
+background, took four of the 16 registers and turned the violet of crystal
+and logo cyan.  LOWER_OWN: accents with few points that always keep a
+register of their own.
 
 Tables in fantasy_st_data.i:
     St_rep_upper, St_rep_lower  16 bytes: Amiga colour of each ST register
@@ -70,6 +76,7 @@ import os
 import re
 import sys
 import paths
+import st_contrast
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "build")
@@ -91,13 +98,19 @@ BIG_IMAGES = 12         # sparkle stars (overfunkel), 9 rows, 180 bytes each
 SMALL_IMAGES = 3        # small stars (stars), 5 rows, 100 bytes each
 LOGO_ROWS = 83          # logo (flogo), 26 bytes a plane row
 LOGO_WIDTH = 26
+LOGO_TOP = 146          # its place on the background (FAIRY.S)
+LOGO_LEFT = 64
 BIG_IMAGE = 9 * PLANES * 4
 SMALL_IMAGE = 5 * PLANES * 4
-# Colour distance: first whether a channel moves by 2 levels or more (the
-# measure of the analysis in docs/05c), then the squared differences
+# Colour distance of the extro's pictures (extro_st_data.py): first whether a
+# channel moves by 2 levels or more, then the squared differences
 SHIFTED = 100
 FALCON_LINE = 320       # bytes a Falcon line: 20 groups of 8 planes
 FALCON_BAND = 32        # plane 5: the lower band
+# The lower band's weights and its colours with a register of their own (header)
+LOWER_SHARES = {"background": .5, "fairy": .23, "logo": .2, "stars": .05,
+                "dust": .02}
+LOWER_OWN = (0x7CD, 0x88E, 0xA77)   # turquoise, violet, the light skin
 
 
 class Error(Exception):
@@ -161,6 +174,10 @@ def distance(a, b):
     return q + SHIFTED if max(abs(x - y) for x, y in zip(a, b)) >= 2 else q
 
 
+def lab_distance(a, b):
+    return sum((x - y) ** 2 for x, y in zip(a, b))
+
+
 def amiga_pixels(g, base, row):
     """The 320 colours of one Amiga row of the background."""
     o = base + row * BPSCANL
@@ -179,10 +196,11 @@ def normalised(h):
 
 def histograms(g, where, fairy):
     """Weights of the 32 Amiga colours per band."""
-    bg = where["background"]
+    rows = [amiga_pixels(g, where["background"], y)
+            for y in range(AMIGA_ROWS)]
     upper, lower = [0] * 32, [0] * 32
     for y in range(FIRST, AMIGA_ROWS):
-        for c in amiga_pixels(g, bg, y):
+        for c in rows[y]:
             (upper if y < SPLIT else lower)[c] += 1
 
     fairy_h = [0] * 32      # attached sprite pairs: colour 16 + 4-bit value
@@ -201,14 +219,23 @@ def histograms(g, where, fairy):
                     if v:
                         fairy_h[16 + v] += 1
 
-    logo = [0] * 32         # the logo replaces the background, 0 included
+    # the logo replaces the background, 0 included: the lower background
+    # counts as it is before the logo and with it, the logo the points it
+    # changes
+    logo = [0] * 32
+    lower = [2 * n for n in lower]
     for r in range(LOGO_ROWS):
         o = where["flogo"] + r * PLANES * LOGO_WIDTH
         planes = [g[o + p * LOGO_WIDTH:o + (p + 1) * LOGO_WIDTH]
                   for p in range(PLANES)]
         for x in range(LOGO_WIDTH * 8):
             b, m = x >> 3, 0x80 >> (x & 7)
-            logo[sum(1 << p for p in range(PLANES) if planes[p][b] & m)] += 1
+            c = sum(1 << p for p in range(PLANES) if planes[p][b] & m)
+            under = rows[LOGO_TOP + r][LOGO_LEFT + x]
+            if c != under:
+                logo[c] += 1
+                lower[c] += 1
+                lower[under] -= 1
 
     # stars: per line (row * 5 + plane) a data word and a mask word
     def star(base, rows, weight, h):
@@ -239,42 +266,46 @@ def histograms(g, where, fairy):
         if w > 0:
             dust[w // 4] += 1
 
-    lower = [sum(t) for t in zip(*(normalised(h) for h in
-                                   (lower, fairy_h, logo, stars, dust)))]
+    parts = {"background": lower, "fairy": fairy_h, "logo": logo,
+             "stars": stars, "dust": dust}
+    lower = [sum(t) for t in zip(*([v * share for v in normalised(parts[n])]
+                                   for n, share in LOWER_SHARES.items()))]
     return normalised(upper), lower
 
 
-def cost(colours, weights, reps):
-    return sum(w * min(distance(colours[i], colours[r]) for r in reps)
+def cost(colours, weights, reps, dist=distance):
+    return sum(w * min(dist(colours[i], colours[r]) for r in reps)
                for i, w in enumerate(weights) if w)
 
 
-def choose_reps(colours, weights):
-    """16 representatives, colour 0 first; k-medoids (greedy, then swap)."""
+def choose_reps(colours, weights, own=(), dist=distance):
+    """16 representatives, colour 0 first, then the colours `own` in any
+    case; k-medoids (greedy, then swap)."""
     used = [i for i, w in enumerate(weights) if w and i]
     if len(used) <= 15:
         return [0] + used
-    reps = [0]
+    reps = [0, *own]
     while len(reps) < 16:
         reps.append(min((i for i in used if i not in reps),
-                        key=lambda i: cost(colours, weights, reps + [i])))
+                        key=lambda i: cost(colours, weights, reps + [i],
+                                           dist)))
     better = True
     while better:
         better = False
-        now = cost(colours, weights, reps)
-        for k in range(1, 16):
+        now = cost(colours, weights, reps, dist)
+        for k in range(1 + len(own), 16):
             for i in used:
                 if i in reps:
                     continue
                 new = reps[:k] + [i] + reps[k + 1:]
-                if cost(colours, weights, new) < now - 1e-12:
-                    reps, now, better = new, cost(colours, weights, new), True
+                c = cost(colours, weights, new, dist)
+                if c < now - 1e-12:
+                    reps, now, better = new, c, True
     return [0] + sorted(reps[1:])
 
 
-def colour_map(colours, reps):
-    return [min(range(16), key=lambda r: (distance(colours[i],
-                                                   colours[reps[r]]),
+def colour_map(colours, reps, dist=distance):
+    return [min(range(16), key=lambda r: (dist(colours[i], colours[reps[r]]),
                                           r)) for i in range(32)]
 
 
@@ -566,16 +597,17 @@ def main():
                for i in range(32)]
     lower_w = [word(g, where["Palette_unten_quelle"] + 2 * i)
                if i in changes else upper_w[i] for i in range(32)]
-    upper_c = [colour(w) for w in upper_w]
-    lower_c = [colour(w) for w in lower_w]
+    upper_c = [st_contrast.lab(w, 15) for w in upper_w]
+    lower_c = [st_contrast.lab(w, 15) for w in lower_w]
+    own = [lower_w.index(w) for w in LOWER_OWN]
 
     h_upper, h_lower = histograms(g, where, fairy)
-    rep_upper = choose_reps(upper_c, h_upper)
-    rep_lower = choose_reps(lower_c, h_lower)
+    rep_upper = choose_reps(upper_c, h_upper, dist=lab_distance)
+    rep_lower = choose_reps(lower_c, h_lower, own, lab_distance)
     rep_upper += [0] * (16 - len(rep_upper))
     rep_lower += [0] * (16 - len(rep_lower))
-    k_upper = colour_map(upper_c, rep_upper)
-    k_lower = colour_map(lower_c, rep_lower)
+    k_upper = colour_map(upper_c, rep_upper, lab_distance)
+    k_lower = colour_map(lower_c, rep_lower, lab_distance)
 
     os.makedirs(OUT, exist_ok=True)
     bg = bytearray()

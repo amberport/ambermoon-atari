@@ -38,5 +38,7 @@ if vasmm68k_mot -m68000 -Fvobj -quiet -I"$1" -Iamiga -Imusik -Ibuild $VASM_EXTRA
 else
 	echo "  ACHTUNG: $NAME geht nicht mehr durch einen 68000" >&2
 fi
-vlink -b ataritos -s -N ${ABSCHNITT}_code .text -N ${ABSCHNITT}_daten .data \
+# -tos-flags 1: fastload, TOS clears only the BSS at Pexec, not all free
+# memory (1.8 s per start on a 14 MB Falcon; main's wish of 2026-12-12)
+vlink -b ataritos -s -tos-flags 1 -N ${ABSCHNITT}_code .text -N ${ABSCHNITT}_daten .data \
 	-N ${ABSCHNITT}_bss .bss -M -o build/$NAME.TOS build/$NAME.o > build/$NAME.map

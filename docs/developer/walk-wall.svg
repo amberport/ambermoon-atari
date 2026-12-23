@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="640" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">One wall column, from the map to the screen</text>
+  <text x="24" y="70" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">1  The map from above</text>
+  <rect x="40" y="86" width="56" height="56" fill="#c9d6ea" stroke="#888888" stroke-width="1"/>
+  <rect x="96" y="86" width="56" height="56" fill="#c9d6ea" stroke="#888888" stroke-width="1"/>
+  <rect x="152" y="86" width="56" height="56" fill="#c9d6ea" stroke="#888888" stroke-width="1"/>
+  <rect x="40" y="142" width="56" height="56" fill="#ffffff" stroke="#888888" stroke-width="1"/>
+  <rect x="96" y="142" width="56" height="56" fill="#ffffff" stroke="#888888" stroke-width="1"/>
+  <rect x="152" y="142" width="56" height="56" fill="#c9d6ea" stroke="#888888" stroke-width="1"/>
+  <rect x="40" y="198" width="56" height="56" fill="#c9d6ea" stroke="#888888" stroke-width="1"/>
+  <rect x="96" y="198" width="56" height="56" fill="#ffffff" stroke="#888888" stroke-width="1"/>
+  <rect x="152" y="198" width="56" height="56" fill="#c9d6ea" stroke="#888888" stroke-width="1"/>
+  <rect x="96" y="86" width="56" height="56" fill="#8fa9d0" stroke="#5b7bb0" stroke-width="2"/>
+  <text x="124.0" y="118" font-size="12" font-weight="bold" text-anchor="middle" fill="#333" xml:space="preserve">10/2</text>
+  <circle cx="124.0" cy="226.0" r="7" fill="#b04a3a"/>
+  <text x="124.0" y="248.0" font-size="12" text-anchor="middle" fill="#333" xml:space="preserve">10/4</text>
+  <path d="M124.0,217.0 L124.0,145" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <text x="222" y="170" font-size="12" fill="#333" xml:space="preserve">768 units:</text>
+  <text x="222" y="186" font-size="12" fill="#333" xml:space="preserve">1.5 squares</text>
+  <path d="M218,174 L130.0,174" fill="none" stroke="#555" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="24" y="276" font-size="12" fill="#333" xml:space="preserve">wall number 0 of the labyrinth's</text>
+  <text x="24" y="292" font-size="12" fill="#333" xml:space="preserve">list, picture 77 of 2Wall3D.amb</text>
+  <text x="340" y="70" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">2  The 3D window, 144 × 144</text>
+  <rect x="340" y="86" width="216.0" height="216.0" fill="#f4f1ea" stroke="#888888" stroke-width="1"/>
+  <rect x="352.0" y="111.5" width="193.5" height="127.5" fill="#c9d6ea" stroke="#5b7bb0" stroke-width="1.5"/>
+  <rect x="400.0" y="111.5" width="12.0" height="127.5" fill="#4f9a63" stroke="#2f6a3f" stroke-width="1"/>
+  <path d="M340,158.0 L556.0,158.0" fill="none" stroke="#555" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="564.0" y="162.0" font-size="11" fill="#333" xml:space="preserve">horizon, row 48</text>
+  <text x="564.0" y="115.5" font-size="11" fill="#333" xml:space="preserve">row 17</text>
+  <text x="564.0" y="239.0" font-size="11" fill="#333" xml:space="preserve">row 101</text>
+  <text x="564.0" y="198.5" font-size="11" fill="#333" xml:space="preserve">columns 8 to 136</text>
+  <text x="340" y="320.0" font-size="12" fill="#333" xml:space="preserve">green: the group of columns 40 to 47</text>
+  <text x="24" y="346" font-size="14" font-weight="bold" fill="#333" xml:space="preserve">3  One row of the group: screen row 60, texel row 40</text>
+  <rect x="24" y="360" width="270" height="96" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="36" y="380" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">the wall's picture</text>
+  <text x="36" y="397" font-size="11" fill="#333" xml:space="preserve">128 × 80 texels, 64 bytes a row</text>
+  <text x="36" y="413" font-size="11" fill="#333" xml:space="preserve">longword at 40 × 64 + 16:</text>
+  <text x="36" y="429" font-size="11" fill="#333" xml:space="preserve">texels 32 to 39, four plane bytes</text>
+  <rect x="346" y="360" width="270" height="96" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="358" y="380" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Falcon: wall_column, long 43</text>
+  <text x="358" y="397" font-size="11" fill="#333" xml:space="preserve">pairs 40+41, 42+43, 44+45, 46+47:</text>
+  <text x="358" y="413" font-size="11" fill="#333" xml:space="preserve">one bit in each plane byte per texel;</text>
+  <text x="358" y="429" font-size="11" fill="#333" xml:space="preserve">85 rows, then written at once</text>
+  <rect x="668" y="360" width="268" height="96" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="680" y="380" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">ST: from the wall's form</text>
+  <text x="680" y="397" font-size="11" fill="#333" xml:space="preserve">four table look-ups, two texels each,</text>
+  <text x="680" y="413" font-size="11" fill="#333" xml:space="preserve">one longword, straight to the buffer</text>
+  <text x="680" y="429" font-size="11" fill="#333" xml:space="preserve">(no form yet: the Falcon's way)</text>
+  <path d="M294,408 L342,408" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M159,456 L159,470 L800,470 L800,459" fill="none" stroke="#555" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#pfeil)"/>
+  <rect x="24" y="490" width="592" height="50" rx="6" fill="#f6f6f6" stroke="#888888"/>
+  <text x="36" y="510" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">the 3D buffer, 72 bytes a row</text>
+  <text x="36" y="527" font-size="11" fill="#333" xml:space="preserve">longword at 60 × 72 + 20 = 4340: columns 40 to 47, plane bytes 0 to 3</text>
+  <path d="M481,456 L481,487" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <path d="M875,456 L875,515 L620,515" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="24" y="560" width="592" height="50" rx="6" fill="#ececec" stroke="#666666"/>
+  <text x="36" y="580" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Show_MOVEP_screen: screen row 49 + 60 = 109, x = 32 + 40 = 72</text>
+  <text x="36" y="597" font-size="11" fill="#333" xml:space="preserve">two longwords become a block of 16 points: 8 plane words (Falcon), 4 (ST)</text>
+  <path d="M320,540 L320,557" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#pfeil)"/>
+  <rect x="640" y="576" width="16" height="16" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="664" y="589" font-size="12" fill="#333" xml:space="preserve">Thalion's data</text>
+  <rect x="780.4" y="576" width="16" height="16" rx="3" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="804.4" y="589" font-size="12" fill="#333" xml:space="preserve">our loops</text>
+</svg>

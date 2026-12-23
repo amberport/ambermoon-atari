@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 862" width="960" height="862" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="862" rx="12" fill="#ffffff"/>
+  <text x="24" y="38" font-size="20" font-weight="bold" fill="#333" xml:space="preserve">The caches: what each keeps, and how it knows that it still holds</text>
+  <text x="335.0" y="72" font-size="15" font-weight="bold" text-anchor="middle" fill="#333" xml:space="preserve">Falcon and TT</text>
+  <text x="730.0" y="72" font-size="15" font-weight="bold" text-anchor="middle" fill="#333" xml:space="preserve">ST (and mono)</text>
+  <rect x="24" y="84" width="912" height="72" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="114" font-size="13" font-weight="bold" fill="#333" xml:space="preserve">files</text>
+  <rect x="24" y="168" width="912" height="72" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="198" font-size="13" font-weight="bold" fill="#333" xml:space="preserve">tiles</text>
+  <text x="36" y="215" font-size="12" fill="#333" xml:space="preserve">2D map</text>
+  <rect x="24" y="252" width="912" height="136" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="282" font-size="13" font-weight="bold" fill="#333" xml:space="preserve">large</text>
+  <text x="36" y="299" font-size="12" fill="#333" xml:space="preserve">blocks</text>
+  <rect x="24" y="400" width="912" height="72" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="430" font-size="13" font-weight="bold" fill="#333" xml:space="preserve">monsters</text>
+  <text x="36" y="447" font-size="12" fill="#333" xml:space="preserve">combat</text>
+  <rect x="24" y="484" width="912" height="136" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="514" font-size="13" font-weight="bold" fill="#333" xml:space="preserve">walls and</text>
+  <text x="36" y="531" font-size="12" fill="#333" xml:space="preserve">objects, 3D</text>
+  <rect x="24" y="632" width="912" height="72" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="662" font-size="13" font-weight="bold" fill="#333" xml:space="preserve">colours</text>
+  <rect x="24" y="716" width="912" height="72" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="36" y="746" font-size="13" font-weight="bold" fill="#333" xml:space="preserve">mouse</text>
+  <text x="36" y="763" font-size="12" fill="#333" xml:space="preserve">pointer</text>
+  <rect x="150" y="92" width="770" height="56" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="162" y="112" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Kept file blocks (memtab)</text>
+  <text x="162" y="129" font-size="11" fill="#333" xml:space="preserve">an unpacked file entry in Thalion's format, after Thalion has freed it; the oldest go first when memory runs short</text>
+  <rect x="150" y="176" width="370" height="56" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="162" y="196" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Tile cache (Kachel_holen)</text>
+  <text x="162" y="213" font-size="11" fill="#333" xml:space="preserve">a tile on eight planes with its mask; 1 024 places, 456 KB</text>
+  <rect x="540" y="176" width="186" height="56" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="552" y="196" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Tile cache (St_kachel)</text>
+  <text x="552" y="213" font-size="11" fill="#333" xml:space="preserve">1 024 places, 192 KB</text>
+  <rect x="734" y="176" width="186" height="56" rx="6" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="746" y="196" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Tile pairs (st_paar)</text>
+  <text x="746" y="213" font-size="11" fill="#333" xml:space="preserve">two tiles mixed, 34 KB</text>
+  <rect x="150" y="260" width="370" height="112" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="162" y="280" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">none</text>
+  <text x="162" y="297" font-size="11" fill="#333" xml:space="preserve">converted each time: five planes are copied as they are,</text>
+  <text x="162" y="313" font-size="11" fill="#333" xml:space="preserve">three are filled with the bank</text>
+  <rect x="540" y="260" width="380" height="56" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="552" y="280" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Central cache (St_block_cache)</text>
+  <text x="552" y="297" font-size="11" fill="#333" xml:space="preserve">converted lines; 256 KB, and up to 8 × 64 KB from TOS</text>
+  <rect x="540" y="324" width="380" height="56" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="552" y="344" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Memo list (St_block)</text>
+  <text x="552" y="361" font-size="11" fill="#333" xml:space="preserve">16 points of one line, the source itself is the key; 32 KB</text>
+  <rect x="150" y="408" width="370" height="56" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="162" y="428" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Shape cache (Zk_take)</text>
+  <text x="162" y="445" font-size="11" fill="#333" xml:space="preserve">a monster at one size, five planes and mask; 256 KB</text>
+  <rect x="540" y="408" width="380" height="56" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="552" y="428" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Central cache (St_cache_take)</text>
+  <text x="552" y="445" font-size="11" fill="#333" xml:space="preserve">zoomed shapes and their lines, in the same ring as above</text>
+  <rect x="150" y="492" width="370" height="112" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="162" y="512" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">none</text>
+  <text x="162" y="529" font-size="11" fill="#333" xml:space="preserve">drawn from Thalion's data, the bank added on the way;</text>
+  <text x="162" y="545" font-size="11" fill="#333" xml:space="preserve">prepared walls gained nothing on the 68030</text>
+  <rect x="540" y="492" width="186" height="56" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="552" y="512" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Colour copies</text>
+  <text x="552" y="529" font-size="11" fill="#333" xml:space="preserve">walls in registers</text>
+  <rect x="734" y="492" width="186" height="56" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="746" y="512" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Wall forms</text>
+  <text x="746" y="529" font-size="11" fill="#333" xml:space="preserve">30 KB each, at most 64</text>
+  <rect x="540" y="556" width="380" height="56" rx="6" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="552" y="576" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Parks (sab_parken)</text>
+  <text x="552" y="593" font-size="11" fill="#333" xml:space="preserve">the colour copies of up to six maps the party has left</text>
+  <rect x="150" y="640" width="370" height="56" rx="6" fill="#ffffff" stroke="#888888" stroke-dasharray="4 3"/>
+  <text x="162" y="660" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">none</text>
+  <text x="162" y="677" font-size="11" fill="#333" xml:space="preserve">a palette is a bank of colour registers</text>
+  <rect x="540" y="640" width="380" height="56" rx="6" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="552" y="660" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Register tables (St_bauen)</text>
+  <text x="552" y="677" font-size="11" fill="#333" xml:space="preserve">32 colours to 16 registers, for 8 palettes</text>
+  <rect x="150" y="724" width="770" height="56" rx="6" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="162" y="744" font-size="13" font-weight="bold" fill="#222" xml:space="preserve">Pointer images</text>
+  <text x="162" y="761" font-size="11" fill="#333" xml:space="preserve">the pointer shifted to each of 16 positions; the ST keeps them once for each screen area</text>
+  <text x="24" y="816" font-size="12" font-weight="bold" fill="#333" xml:space="preserve">How it knows:</text>
+  <rect x="130" y="804" width="16" height="16" rx="3" fill="#e9f5ec" stroke="#4f9a63"/>
+  <text x="154" y="817" font-size="12" fill="#333" xml:space="preserve">compares the source</text>
+  <rect x="303.4" y="804" width="16" height="16" rx="3" fill="#fdf1dc" stroke="#c08a2b"/>
+  <text x="327.4" y="817" font-size="12" fill="#333" xml:space="preserve">counts changes</text>
+  <rect x="443.79999999999995" y="804" width="16" height="16" rx="3" fill="#f1e9f7" stroke="#8a5bb0"/>
+  <text x="467.79999999999995" y="817" font-size="12" fill="#333" xml:space="preserve">is told</text>
+  <rect x="538.0" y="804" width="16" height="16" rx="3" fill="#e3f0f4" stroke="#3f8aa0"/>
+  <text x="562.0" y="817" font-size="12" fill="#333" xml:space="preserve">goes by the file entry</text>
+  <text x="24" y="844" font-size="12" fill="#333" xml:space="preserve">The tile pairs rest on the tiles: each tile made gets a new stamp, and a pair is found by its two stamps.</text>
+</svg>

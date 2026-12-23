@@ -95,7 +95,8 @@ def main():
     for name, quelle in EINHEITEN:
         lst = os.path.join(build, "%s.lst" % name)
         cmd = ["vasmm68k_mot", "-m" + a.cpu, "-Fvobj", "-esc", "-align", "-quiet",
-               "-I" + urcode, "-I../tools/originalcode", "-I" + build]
+               "-I" + os.path.join(build, "thalion_fixed"), "-I" + urcode,
+               "-I../tools/originalcode", "-I" + build]
         cmd += extra.split()
         cmd += ["-L", lst, "-Lni", "-o", os.devnull, quelle]
         r = subprocess.run(cmd, cwd=engine, capture_output=True, text=True,

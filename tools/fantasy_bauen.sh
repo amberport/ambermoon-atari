@@ -37,7 +37,9 @@ bauen() {
 	else
 		echo "  ACHTUNG: $1 geht nicht mehr durch einen 68000" >&2
 	fi
-	vlink -b ataritos -s -N Fee_code .text -N Fee_daten .data -N Fee_bss .bss \
+	# -tos-flags 1: fastload, TOS clears only the BSS at Pexec, not all free
+	# memory (1.8 s per start on a 14 MB Falcon; main's wish of 2026-12-12)
+	vlink -b ataritos -s -tos-flags 1 -N Fee_code .text -N Fee_daten .data -N Fee_bss .bss \
 		-M -o build/$1.TOS build/$1.o > build/$1.map
 	python3 tools/fairy_umbiegen.py build/$1.TOS build/$1.map
 }

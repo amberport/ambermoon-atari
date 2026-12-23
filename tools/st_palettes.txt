@@ -19,8 +19,9 @@
 #   <palette> ste <r> <RGB>      register r on the STE (and Falcon): three hex
 #                                digits 0..F, e.g. A84
 #   <palette> st <r> <RGB>       register r on the plain ST: three digits 0..7;
-#                                without this line the ST shows the upper
-#                                three bits of the STE value
+#                                without this line the ST shows the ST
+#                                colour nearest (OKLab) to the register's
+#                                Thalion colours, or to its ste line
 #   <palette> method <m>         how the palette is grouped: "unweighted"
 #                                (St_bauen as at run time; the default
 #                                without this line) or "weighted N" (by how
@@ -71,78 +72,234 @@
 # editor): pal 1, 2, 3, 4, 6, 7, 12, 14, 15, 16, 17.
 # Main_pal (user, 2026-11-22, set in the palette editor): neutral greys,
 # the blue bottles in registers of their own.
-main method unweighted oklab
+
+
+
+# --- Perceptual / accent tuning with reduced UI ramp on three world palettes ---
+
+# main - tuned registers
+
+# tactic - tuned registers
+
+# pal 1 - tuned registers
+
+# pal 2 - tuned registers
+
+# pal 3 - tuned registers
+
+# pal 4, 5, 6, 11, 12, 14, 15, 16 (3D maps): their tuned registers of T133 are gone.
+# st_split keeps colours 1..15, which Thalion dims at night, apart from 16..31, so the
+# old register numbers no longer meant the same colours; these palettes are set by
+# method, own and ramp lines only (user, 2026-12-19: away from hand values).
+
+# pal 7 - tuned registers
+
+# pal 10 - tuned registers
+
+# pal 17 - tuned registers
+
+# pal 18 - tuned registers
+
+# pal 19 - tuned registers
+
+# pal 20 - tuned registers
+
+# pal 21 - tuned registers
+
+# pal 22 - tuned registers
+
+# pal 23 - tuned registers
+
+# pal 24 - tuned registers
+
+# pal 25 - tuned registers
+
+# pal 26 - tuned registers
+
+# pal 27 - tuned registers
+
+# pal 32 - tuned registers
+
+# pal 34 - tuned registers
+
+# pal 35 - tuned registers
+
+# pal 37 - tuned registers
+
+# pal 40 - tuned registers
+
+# combat 28 - tuned registers
+
+# combat 29 - tuned registers
+
+# combat 30 - tuned registers
+
+# combat 31 - tuned registers
+
+# combat 36 - tuned registers
+
+# combat 39 - tuned registers
+
+# combat 41 - tuned registers
+
+# combat 42 - tuned registers
+
+# combat 43 - tuned registers
+
+# combat 44 - tuned registers
+
+# combat 45 - tuned registers
+
+# combat 46 - tuned registers
+
+# combat 47 - tuned registers
+
+# combat 48 - tuned registers
+
+# combat 49 - tuned registers
+main method weighted oklab contrast accent
 main ramp 4
-main own 7
-main own 6
+main colour 3 8
+main colour 17 7
+main colour 18 11
+main colour 22 7
 main st 1 111
 main st 2 555
 main st 3 333
 main st 4 222
-pal 1 method weighted 1 oklab # Lyramion, maps 1-256
+tactic method weighted oklab contrast accent
+tactic ramp 4
+tactic own 20 21
+tactic own 22 23
+pal 1 method weighted oklab contrast accent # Lyramion, maps 1-256
 pal 1 ramp 4
 pal 1 own 21
 pal 1 own 5 6
 pal 1 own 9 10 11
-pal 2 method weighted 1      # forest moon, maps 300-335
-pal 2 ramp 4
+pal 2 method weighted oklab contrast accent # forest moon, maps 300-335
+pal 2 ramp 3                 # world colours priority
 pal 2 own 21
 pal 2 own 22
 pal 2 own 19 20
-pal 3 method weighted 1      # Morag, maps 513-528
+pal 2 colour 24 13
+pal 2 ste 1 333
+pal 2 ste 8 A85
+pal 2 ste 13 324
+pal 2 st 4 111
+pal 2 st 9 666
+pal 3 method weighted oklab contrast accent # Morag, maps 513-528
 pal 3 own 22 23
 pal 3 own 10 11
 pal 3 own 7
-pal 4 method weighted 1
+pal 3 ste 6 E62
+pal 3 ste 11 B92
+pal 3 st 6 631
+pal 3 st 7 122
+pal 4 method weighted oklab contrast accent
+pal 4 ramp 4                 # world colours priority
 pal 4 own 7 8
-pal 6 method weighted 1
+pal 5 method weighted oklab contrast accent
+pal 5 ramp 4
+pal 5 ignore 24 25           # pink inks the pictures never show; they tinted UI colour 29 (user, 2026-12-19)
+pal 5 st 2 555
+pal 5 st 3 444
+pal 6 method weighted oklab contrast accent
+pal 6 ramp 4
 pal 6 own 14 15
 pal 6 own 12 13
-pal 7 method weighted 1
-pal 7 own 23 24
-pal 7 own 6 7
-pal 7 own 15
-pal 10 method weighted 3
-pal 11 method weighted 1
-pal 12 method weighted 1
-pal 12 own 12 13
-pal 12 own 2 3
-pal 13 method weighted 1
-pal 14 method weighted 1
+pal 6 ignore 24 25
+pal 6 st 7 221
+pal 7 method weighted oklab contrast accent
+pal 7 ramp 4                 # world colours priority
+pal 7 ignore 25
+pal 7 st 1 111
+pal 7 st 2 555
+pal 7 st 3 333
+pal 10 method weighted oklab contrast accent
+pal 11 method weighted oklab contrast accent
+pal 11 own 12 13
+pal 11 ignore 24 25
+pal 11 st 11 321
+pal 12 method weighted oklab contrast accent
+pal 12 ignore 24 25
+pal 12 st 9 321
+pal 13 method weighted oklab contrast accent
+pal 13 ignore 24 25
+pal 14 method weighted oklab contrast accent
+pal 14 ramp 4
 pal 14 own 14 15
-pal 15 method weighted 1
-pal 15 own 12 13
-pal 16 method weighted 1
-pal 16 own 12 13 23 24
-pal 17 method weighted 1
-pal 17 own 12 13
-pal 18 method weighted 1
-pal 19 method weighted 1
-pal 20 method weighted 1
-pal 21 method weighted 1
-pal 22 method weighted 1
-pal 23 method weighted 1
-pal 24 method weighted 1
-pal 25 method weighted 1
-pal 26 method weighted 1
-pal 27 method weighted 1
-pal 33 method weighted 3
-pal 34 method weighted 1
-pal 35 method weighted 1
-pal 37 method weighted 3
-pal 40 method weighted 1
-combat 28 method weighted 1
-combat 29 method weighted 1
-combat 30 method weighted 1
-combat 31 method weighted 1
-combat 36 method weighted 1
-combat 39 method weighted 3
-combat 41 method weighted 1
-combat 42 method weighted 3
-combat 43 method weighted 1
-combat 44 method weighted 1
-combat 45 method weighted 1
-combat 46 method weighted 1
-combat 47 method weighted 1
-combat 48 method weighted 1
-combat 49 method weighted 3
+pal 14 ignore 24 25
+pal 15 method weighted oklab contrast accent
+pal 15 ramp 4
+pal 15 ignore 24 25
+pal 16 method weighted oklab contrast accent
+pal 16 ramp 4
+pal 17 method weighted oklab contrast accent
+pal 17 colour 7 12
+pal 17 colour 14 15
+pal 18 method weighted oklab contrast accent
+pal 18 colour 13 8
+pal 18 colour 24 13
+pal 19 method weighted oklab contrast accent
+pal 19 colour 13 14
+pal 19 colour 25 14
+pal 20 method weighted oklab contrast accent
+pal 20 colour 16 7
+pal 21 method weighted oklab contrast accent
+pal 24 method weighted oklab contrast accent
+pal 25 method weighted oklab contrast accent
+pal 26 method weighted oklab contrast accent
+pal 26 colour 8 9
+pal 26 colour 9 9
+pal 27 method weighted oklab contrast accent
+pal 27 st 12 667
+pal 32 method weighted oklab contrast accent
+pal 32 ramp 4
+pal 33 method weighted oklab contrast accent
+pal 34 method weighted oklab contrast accent
+pal 34 own 12 13
+pal 35 method weighted oklab contrast accent
+pal 35 colour 17 8
+pal 35 colour 22 8
+pal 37 method unweighted oklab
+pal 40 colour 19 13
+pal 40 ste 7 E60
+pal 40 st 7 631
+combat 28 method weighted oklab contrast accent
+combat 28 own 14 15
+combat 29 method weighted oklab contrast accent
+combat 29 colour 9 13
+combat 29 colour 19 5
+combat 29 colour 20 5
+combat 29 colour 24 14
+combat 29 ste 14 202
+combat 29 st 8 212
+combat 30 method weighted oklab contrast accent
+combat 30 own 14 15
+combat 30 ste 7 468
+combat 30 ste 12 633
+combat 31 method weighted oklab contrast accent
+combat 36 method weighted oklab contrast accent
+combat 36 own 12 13
+combat 36 colour 22 13
+combat 39 method weighted oklab contrast accent
+combat 41 method weighted oklab contrast accent
+combat 41 own 14 15
+combat 42 method weighted oklab contrast accent
+combat 42 own 12 13
+combat 42 colour 15 12
+combat 42 colour 24 12
+combat 43 method weighted 3
+combat 43 colour 2 6
+combat 43 colour 9 5
+combat 44 method weighted oklab contrast accent
+combat 46 method weighted oklab contrast accent
+combat 46 own 12 13
+combat 47 method unweighted oklab
+combat 48 method unweighted oklab
+combat 48 own 14 15
+combat 48 own 12 13 23
+combat 49 method weighted 1
+combat 49 colour 8 10
+combat 49 colour 10 14
+combat 49 colour 12 14

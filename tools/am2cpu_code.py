@@ -54,59 +54,58 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from am2cpu_read import NAMES, amberfiles, load_hunks, objdump   # noqa: E402
 
-# (Einsprung, Hunk, von, bis, Tabellen [(von, bis)], Beleg).  Einsprung None:
-# das Stueck wird nur ueber Relokationen erreicht.
+# (entry, hunk, from, to, tables [(from, to)], evidence).  Entry None: the
+# piece is reached only through relocations.
 STUECKE = [
-    # DISPLAY.S und 3D_MAP.S Set_D3_light_level: eine Farbe $0RGB (d0) je
-    # Komponente um eine Stufe auf d1 zu.  Kein Blitter, keine Weiche.
+    # DISPLAY.S and 3D_MAP.S Set_D3_light_level: one colour $0RGB (d0), each
+    # component one step towards d1.  No blitter, no switch.
     ("Fade_colour", 0, 0x23332, 0x2338A, [],
-     "am Aufruf in Set_D3_light_level (moveq #14,d7 / sub.w d0,d7)"),
-    # 3D_MAP.S Draw_horizon: 20 Zeilen zu 72 Byte, Quelle mit 144 Byte
-    # Zeilenabstand.  Ziel von 11:$0000 bei Blitter_or_CPU <> 0.
+     "at the call in Set_D3_light_level (moveq #14,d7 / sub.w d0,d7)"),
+    # 3D_MAP.S Draw_horizon: 20 lines of 72 bytes, source with 144 bytes
+    # per line.  Target of 11:$0000 when Blitter_or_CPU <> 0.
     ("Insert_horizon", 0, 0x29A42, 0x29A6C, [],
-     "CPU-Fassung hinter 11:$0000 (einziger jsr aus Draw_horizon)"),
-    # 3D_MAP.S Draw_faces: eine Wand.  Nahebene, Projektion, Kantenliste,
-    # Spalten.  Am Ende eine Tabelle der Spaltenmasken (8 Langworte).
+     "CPU version behind 11:$0000 (the only jsr from Draw_horizon)"),
+    # 3D_MAP.S Draw_faces: one wall.  Near plane, projection, edge list,
+    # columns.  At the end a table of the column masks (8 longwords).
     ("put_dpoly", 0, 0x29A6E, 0x2A036, [(0x29E52, 0x29E72)],
-     "CPU-Fassung hinter 11:$0886 (jsr aus Draw_faces)"),
-    # Kantenliste fuellen: put_dpoly springt bei Blitter_or_CPU <> 0 mit jmp
-    # nach $019E (Schleife), sonst mit jsr nach $01B4 (ausgerollt).  Beide
-    # sind reiner Speichercode; die ausgerollte kommt mit, damit jede
-    # Relokation ein Ziel hat.
+     "CPU version behind 11:$0886 (jsr from Draw_faces)"),
+    # Filling the edge list: put_dpoly jumps with jmp to $019E (loop) when
+    # Blitter_or_CPU <> 0, otherwise with jsr to $01B4 (unrolled).  Both are
+    # pure memory code; the unrolled one comes along so that every
+    # relocation has a target.
     (None, 11, 0x019E, 0x0886, [],
-     "Ziel von jmp/jsr am Ende der Kantenroutine in put_dpoly"),
-    # 3D_MAP.S make_3dzoom2: ein Objekt, verkleinert oder vergroessert.  Am
-    # Ende die Randmasken links (5 Langworte) und rechts (ab +$20).
+     "target of jmp/jsr at the end of the edge routine in put_dpoly"),
+    # 3D_MAP.S make_3dzoom2: one object, shrunk or enlarged.  At the end the
+    # edge masks left (5 longwords) and right (from +$20).
     ("draw_zoomshape", 0, 0x2A036, 0x2A70A, [(0x2A6CA, 0x2A70A)],
-     "CPU-Fassung hinter 11:$3978 (jsr aus make_3dzoom2)"),
-    # 3D_MAP.S M3_DisUpd: texturierter Boden und Decke in den 3D-Puffer,
-    # nur bei Floor_ceiling_status <> 0, also nur bei CPU_68020_plus.
-    # Draw_ceiling setzt seine Werte und springt in Draw_floor hinein;
-    # darum ein Stueck mit zwei Einspruengen (EINSPRUENGE).  Kein Blitter,
-    # keine Weiche.  68020-Code (CPU_020).
+     "CPU version behind 11:$3978 (jsr from make_3dzoom2)"),
+    # 3D_MAP.S M3_DisUpd: textured floor and ceiling into the 3D buffer,
+    # only when Floor_ceiling_status <> 0, so only with CPU_68020_plus.
+    # Draw_ceiling sets its values and jumps into Draw_floor; hence one
+    # piece with two entries (EINSPRUENGE).  No blitter, no switch.  68020
+    # code (CPU_020).
     ("Draw_ceiling", 0, 0x2A70A, 0x2AA0E, [],
      "jsr Draw_ceiling / jsr Draw_floor in M3_DisUpd"),
-    # COMBAT.S Load_monster_graphics u. a.: ein Monsterbild ueber die
-    # Tabelle Amiga_recol umfaerben, in Thalions fuenf Ebenen.  Mit den
-    # Hilfsroutinen fuer ein und zwei Worte ($21BE8, $21C6E).  Reiner
-    # Speichercode, keine Weiche.
+    # COMBAT.S Load_monster_graphics and others: recolour a monster picture
+    # through the table Amiga_recol, in Thalion's five planes.  With the
+    # helpers for one and two words ($21BE8, $21C6E).  Pure memory code, no
+    # switch.
     ("Recolour_block", 0, 0x21B6C, 0x21CF4, [],
      "jsr Recolour_block in COMBAT.S (a0 Bild, a1 Amiga_recol, d6/d7)"),
-    # COMOBS.S: ein Kampfobjekt gezoomt und/oder gespiegelt.  Nur Thalions
-    # Einsprung und Vorspann (Merker, Lage, Beschneiden gegen die CA,
-    # jsr Zoom_tabellen); ab $2BE42 folgt der Blitter, dort geht es in
-    # unserer Routine weiter (FORTSETZUNGEN, COMBAT_SUP.S).  Eine CPU-Fassung
-    # gibt es nicht.
+    # COMOBS.S: one combat object zoomed and/or mirrored.  Only Thalion's
+    # entry and preamble (flags, position, clipping against the CA,
+    # jsr Zoom_tabellen); from $2BE42 the blitter follows, there our routine
+    # takes over (FORTSETZUNGEN, COMBAT_SUP.S).  There is no CPU version.
     ("Draw_zoom_shape", 0, 0x2BD2A, 0x2BE42, [],
-     "jsr Draw_zoom_shape in COMOBS.S (d2 < 0, Groesse oder Spiegelung)"),
-    # Die Schritttabellen des Zooms: je Zielzeile ($EBDC) und Zielspalte
-    # ($E95C) der Schritt in der Quelle, dazu die ersten Quellzeile/-spalte
-    # nach dem Beschneiden.  Reiner Speichercode.
+     "jsr Draw_zoom_shape in COMOBS.S (d2 < 0, size or mirroring)"),
+    # The zoom's step tables: for each target line ($EBDC) and target column
+    # ($E95C) the step in the source, plus the first source line/column
+    # after clipping.  Pure memory code.
     ("Zoom_tabellen", 0, 0x2C534, 0x2C636, [],
-     "jsr 0:$2C534 am Ende des Vorspanns von Draw_zoom_shape"),
-    # Dasselbe als Silhouette in einer Farbe (d2).  Der Vorspann endet vor
-    # dem Blitter; die Tabellen rechnet Thalion erst dahinter aus, bei uns
-    # also Zoom_silhouette_zeichnen.
+     "jsr 0:$2C534 at the end of the preamble of Draw_zoom_shape"),
+    # The same as a silhouette in one colour (d2).  The preamble ends before
+    # the blitter; Thalion computes the tables only after it, so with us
+    # Zoom_silhouette_zeichnen does.
     ("Draw_zoom_silhouette", 0, 0x2C636, 0x2C74E, [],
      "jsr Draw_zoom_silhouette in COMOBS.S (d2 >= 0)"),
     # The LOB unpacker: the loop of Thalion's Decompress (0:$26124), behind
@@ -117,20 +116,20 @@ STUECKE = [
     # reference.  Pure memory code.  Our LOB_decompress calls it.
     ("Lob_core", 0, 0x261E4, 0x2621E, [],
      "loop of Decompress 0:$26124 (jsr from 0:$257C8 after the LOB check)"),
-    # Der Musikspieler (Sonic Arranger), docs/13 Abschnitt 4.  Vorn die
-    # Sprungtabelle.  Thalions XREF Music_routine in VARIOUS.S (Makro music:
-    # +0/+12/+16) ist seit 2026-10-10 unsere Weiche in MUSIK_YM.S, die zu
-    # Sa_spieler oder zum YM-Spieler fuehrt; der VBL ruft Sa_spieler+24.
-    # Die Hardware biegt UMBIEGEN auf unseren Schattenblock (MUSIK_SUP.S).
-    # Tabellen: Variablen hinter der Sprungtabelle, zwei Interrupt-Saetze
-    # mit Namen, zwei Sprungversatz-Tabellen (Effektbefehle, Synth-Effekte).
+    # The music player (Sonic Arranger), docs/13 section 4.  At the front
+    # the jump table.  Thalion's XREF Music_routine in VARIOUS.S (macro
+    # music: +0/+12/+16) is our switch in MUSIK_YM.S, which leads to
+    # Sa_spieler or to the YM player; the VBL calls Sa_spieler+24.  UMBIEGEN
+    # bends the hardware onto our shadow block (MUSIK_SUP.S).  Tables:
+    # variables behind the jump table, two interrupt sets with names, two
+    # jump offset tables (effect commands, synth effects).
     ("Sa_spieler", 0, 0x2AA0E, 0x2BD2A,
      [(0x2AA2A, 0x2AA44), (0x2AB52, 0x2AB86), (0x2AD72, 0x2AD9C),
       (0x2B06E, 0x2B08E), (0x2B6B8, 0x2B6DC)],
-     "jsr 0:$2AA0E/$2AA1A/$2AA1E in Set_music und Remove_music, 0:$2AA26 im VBL"),
+     "jsr 0:$2AA0E/$2AA1A/$2AA1E in Set_music and Remove_music, 0:$2AA26 in the VBL"),
 ]
 
-# Weitere Einspruenge mitten in einem Stueck: (Hunk, Versatz) -> Name.
+# Further entries inside a piece: (hunk, offset) -> name.
 # The 3D renderer's entries and hooks are Falcon Tempo's (E31, 2026-11-16):
 # tools/am2cpu_3d.py; this file merges them into its own tables.
 import am2cpu_3d   # noqa: E402
@@ -143,6 +142,15 @@ EINSPRUENGE = {
 # 2026-11-18): name -> the piece's own label.
 UMBENENNEN = {
     **am2cpu_3d.UMBENENNEN,
+}
+
+# A line of ours at the head of a piece, behind its label: name -> line.
+# The macro STAGE_CALL (vorspann.i) is empty on every machine but the ST,
+# whose combat picture records the calls (ST_STAGE.S, E49).  In front of
+# Thalion's first instruction, so no jump inside the piece changes.
+AT_ENTRY = {
+    "Draw_zoom_shape": "\tSTAGE_CALL\tStage_zoom",
+    "Draw_zoom_silhouette": "\tSTAGE_CALL\tStage_zoom_silhouette",
 }
 
 # Hooks: an instruction of 6 bytes becomes "jmp <ours>", (Hunk, Versatz) ->
@@ -474,6 +482,8 @@ def main():
               "; Beleg: " + beleg, "; " + "-" * 70]
         if name:
             z.append(UMBENENNEN.get(name, name) + ":")
+            if name in AT_ENTRY:
+                z.append(AT_ENTRY[name])
         bytes_ges += bis - von
         for (eh, ev), en in EINSPRUENGE.items():
             if eh == h and von < ev < bis and (eh, ev) not in grenzen:

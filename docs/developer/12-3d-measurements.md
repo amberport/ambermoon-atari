@@ -14,6 +14,8 @@ VBL is 160 k cycles.
 
 ## How it is measured
 
+The steps for a measurement of your own: [H3](howto-3-measuring.md).
+
 | Method | Machine | What it gives | Limit |
 |---|---|---|---|
 | Hatari profiler (`profile on`, `profile cycles`) | STE, Falcon build | cycles per routine, callers, inclusive cycles; the frame count from the calls of `Schirmwechsel`/`Switch_screens` | **Falcon: the bus is missing.** Hatari's 68030 is too fast on every memory access (below). On the STE it agrees with the hardware |

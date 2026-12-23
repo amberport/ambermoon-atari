@@ -14,6 +14,9 @@ hunks, K1, K2, K3, the dc output) and does not change that file.
 
 DEVIATION (goals 1 and 2) D3: the K3 hooks.
 
+"intro_st_program.py mono" is for INTROMO.TOS (docs/12a 11.4): HOOKS_MONO,
+into build/mo_intro/.
+
 Writes build/st_intro/intro_hunks.i and the data hunks as .bin next to
 it.  Extracted hunks never go into the repository.  The German names
 (ap.hunks_lesen, p["marke"], "daten" ...) are those of amiga_programm.py
@@ -28,6 +31,7 @@ import amiga_programm as ap             # noqa: E402
 import amiga_places                       # noqa: E402
 
 OUT = os.path.join(ap.BUILD, "st_intro")
+OUT_MONO = os.path.join(ap.BUILD, "mo_intro")
 
 # The K3 hooks of the ST intro: offset in hunk 0 -> (the 6 original bytes,
 # our label).  Each label does the replaced instruction itself.
@@ -67,8 +71,8 @@ HOOKS = {
     # clouds ($D00 hold and table, $D74/$DA2 the screens filled, $1270 the
     # column copy) and the menu ($F4E hold, $FB2 table, $1030 the entries).
     # Our clouds ($E3A, the four cloud blits up to $EB2; intro_st/
-    # CLOUDS_ST.S): shifted once in ST format, put with the CPU (user,
-    # 2026-10-29, the Falcon's way).
+    # CLOUDS_ST.S): only the groups that change, from lists made at build
+    # time (tools/intro_clouds.py; user, 2026-10-29 and 2026-12-22).
     0x01E0: ("068000000370", "Logo_begin"),
     0x021E: ("20790000001c", "Logo_clear"),
     0x137E: ("20790000001c", "Zoom_clear"),
@@ -86,10 +90,41 @@ HOOKS = {
     0x1030: ("49f900000180", "Menu_texts"),
 }
 
+# INTROMO.TOS (intro_st/SCENES_MO.S): every writer draws dots itself, so no
+# blit of Thalion's is left.  The places it shares with the colour ST, and
+# its own: Twinlake prepared ($972, on at $A24) and the menu picture ($D4A,
+# on at $D6C) instead of Thalion's unpacking, the credits ($8A6), a picture
+# with mask ($1472), a logo stage read back ($1560) and shown ($13D0), after
+# each step of a fade ($1634, $1658), a text over the picture ($29FC: the
+# lines before the clouds, the menu's entries).
+HOOKS_MONO = {o: HOOKS[o] for o in (
+    0x1C98, 0x2824, 0x24BE, 0x04F4, 0x0AD4, 0x294E, 0x1A42, 0x0776, 0x0B40,
+    0x07BA, 0x06EE, 0x169C, 0x12C0, 0x01E0, 0x021E, 0x137E, 0x14E6, 0x2646,
+    0x0310, 0x03C0, 0x0D00, 0x0D74, 0x0DA2, 0x1270, 0x0E3A, 0x0F4E,
+    0x0FB2)}
+HOOKS_MONO.update({
+    0x0972: ("41f900000000", "Twinlake_begin"),
+    0x0D4A: ("41f900001954", "Menu_picture_skip"),
+    0x08A6: ("20790001220a", "Credits_new_text"),
+    0x1472: ("c2fc00a0e648", "Object_put"),
+    0x1560: ("740fc4400240", "Stage_read"),
+    0x13D0: ("20790001217e", "Stage_put"),
+    0x1634: ("4a4066de4e75", "Fade_step_16"),
+    0x1658: ("4a4066de4e75", "Fade_step_32"),
+    0x29FC: ("48a7e0002279", "Text_blit"),
+})
+
 
 def main():
+    global OUT
     p = dict(ap.PROGRAMME["intro"])
     p["k3"] = HOOKS
+    if sys.argv[1:] == ["mono"]:
+        OUT = OUT_MONO
+        p["k3"] = HOOKS_MONO
+    elif sys.argv[1:]:
+        sys.exit("intro_st_program.py [mono]")
+    out_name = os.path.relpath(OUT, os.path.dirname(ap.BUILD))
     prefix = p["marke"]
     kind = {n: a for n, (a, _) in p["hunks"].items()}
     try:
@@ -109,7 +144,7 @@ def main():
             with open(os.path.join(OUT, f"intro_h{n}.bin"), "wb") as f:
                 f.write(hunks[n]["daten"])
     with open(os.path.join(OUT, "intro_hunks.i"), "w") as f:
-        f.write("; build/st_intro/intro_hunks.i -- written by "
+        f.write(f"; {out_name}/intro_hunks.i -- written by "
                 "tools/intro_st_program.py from\n"
                 f"; {p['datei']}.  Thalion's program; do not edit, "
                 "not for the repository.\n\n")
@@ -137,7 +172,7 @@ def main():
         except amiga_places.PlacesError as e:
             sys.exit(f"intro_st_program: {e}")
     print(f"  {p['datei']}: {count} relocations, K1 at {len(k1)} places, "
-          f"K2 at {len(p['k2'])}, K3 at {len(HOOKS)} -> build/st_intro/intro_hunks.i")
+          f"K2 at {len(p['k2'])}, K3 at {len(p['k3'])} -> {out_name}/intro_hunks.i")
 
 
 if __name__ == "__main__":

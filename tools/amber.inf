@@ -1,15 +1,15 @@
-; AMBER.INF -- the settings of Ambermoon, Falcon and ST (E17).
+; AMBER.INF -- the settings of Ambermoon, Falcon, TT and ST (E17).
 ; KEY=VALUE, case does not matter, ";" starts a comment.  A line left
 ; out keeps the default.  Only the first 2048 bytes are read.
 ";
 VARIANT=OWN         ; the game variant, Falcon and TT.  OWN: the machine's
-                    ; own programs, 256 colours (the TT's intros
-                    ; silent for now).
+                    ; own programs, 256 colours, Thalion's music.
                     ; ST: the loader starts the ST's fantasy intro,
                     ; intro, game and extro, as on an STE: 16 colours,
                     ; YM music.
-MUSIC=DSP           ; OFF, DSP, CPU, YM (Falcon); on the ST only OFF
-                    ; counts, the ST always plays YM.
+MUSIC=DSP           ; OFF, DSP, CPU, YM (Falcon and TT; the TT has no
+                    ; DSP, there DSP and CPU are the same); on the ST
+                    ; only OFF counts, the ST always plays YM.
 PLAIN_ST=NO         ; developer test switch, ST only: YES makes an STE
                     ; run like a plain ST.
 COARSE_WALLS=NO     ; YES: while the view moves, the 3D walls are drawn

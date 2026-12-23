@@ -28,6 +28,10 @@
 ; so there the star lands on top.  CHECK_DEFER (with CHECK_STARS) makes
 ; Dust_st wait the same way; then Check_stars finds no difference at all.
 ;
+; ZIEL_MONO (FANTSYMO.TOS, DRAW_MO.S): the same routines, the same stars at the
+; same places in the same frames; a point is 2x2 dots, white with a black
+; rim, and what starts below the last line shown is not drawn.
+;
 ; CHECK_STARS (VASM_EXTRA="-DCHECK_STARS=1"): every frame runs Thalion's
 ; two routines and ours from the same state and counts the frames in
 ; which state or picture differ (Check_stars).
@@ -66,6 +70,17 @@ Stars_setup:
 	addq.w	#1,d0
 	cmp.w	#bpscanl/planes,d0
 	bne.b	.byte
+	ifd	ZIEL_MONO
+	lea	Dust_jmptab,a0		; per Amiga colour * 4: its part of
+	lea	Dust_levels,a1		; Dust_table, 8 points of 16 bytes
+	moveq	#32-1,d7
+.level:	moveq	#0,d0
+	move.b	(a1)+,d0
+	lsl.w	#7,d0
+	move.l	d0,(a0)+
+	dbf	d7,.level
+	rts
+	else
 	lea	Dust_jmptab,a0
 	lea	St_map_lower,a1
 	lea	Pixel_routines,a2
@@ -76,6 +91,7 @@ Stars_setup:
 	move.l	0(a2,d0.w),(a0)+
 	dbf	d7,.jmp
 	rts
+	endc
 
 ; ***************************************************************************
 ; Magic_st -- for Thalion's make_magic (with no_magicmake and blit_star).
@@ -93,6 +109,21 @@ Magic_st:
 	cmp.w	#LOGO_X_END,d4
 	bge.b	.new_stars
 	; --- the logo column: 4 pixels of 16, 83 rows, into the background ---
+	ifd	ZIEL_MONO
+	move.w	d4,d0			; four points: a byte of each dot row
+	sub.w	#LOGO_X,d0
+	lsr.w	#2,d0
+	lea	St_logo,a1
+	add.w	d0,a1
+	lea	St_background+(LOGO_ROW-AMIGA_FIRST)*ST_LINE+LOGO_X/4,a0
+	add.w	d0,a0
+	move.w	#ST_LOGO_ROWS-1,d0
+.logo:	move.b	(a1),(a0)
+	move.b	ST_LOGO_GROUPS*4(a1),MO_HALF(a0)
+	lea	ST_LINE(a0),a0
+	lea	ST_LOGO_GROUPS*8(a1),a1
+	dbf	d0,.logo
+	else
 	move.w	d4,d0
 	sub.w	#LOGO_X,d0
 	moveq	#15,d2
@@ -124,6 +155,7 @@ Magic_st:
 	lea	ST_LINE(a0),a0
 	lea	ST_LOGO_GROUPS*8(a1),a1
 	dbf	d0,.logo
+	endc
 .new_stars:
 	; --- 24 new stars around magic_x ---
 	moveq	#24-1,d7
@@ -174,13 +206,21 @@ Magic_st:
 	bra.b	.next
 .on:	addq.w	#2,4(a4)
 	move.w	2(a4),d1		; y
+	ifd	ZIEL_MONO
+	cmp.w	#AMIGA_FIRST+ST_SHOWN,d1
+	bcc.b	.next
+	endc
 	add.w	d1,d1
 	move.l	d6,a0
 	add.w	0(a2,d1.w),a0
 	moveq	#15,d3
 	and.w	d0,d3			; shift
 	and.w	#-16,d0
+	ifd	ZIEL_MONO
+	lsr.w	#2,d0
+	else
 	lsr.w	#1,d0
+	endc
 	add.w	d0,a0			; the 16-pixel group
 	lsl.w	#4,d2
 	add.w	d3,d2
@@ -229,11 +269,37 @@ Dust_st:
 	bra.b	.next
 .on:	addq.w	#2,d3
 	move.w	d3,8(a3)
+	ifd	ZIEL_MONO
+	cmp.w	#AMIGA_FIRST+ST_SHOWN,d5
+	bcc.b	.next
+	endc
 	add.w	d5,d5
 	tst.w	d2
 	bmi.b	.star
 	move.l	d6,a0
 	add.w	0(a6,d5.w),a0
+	ifd	ZIEL_MONO
+	add.w	d0,a0
+	add.w	d0,a0			; the word of its 8 points
+	swap	d0
+	lsr.w	#8,d0
+	and.w	#7*16,d0		; the point in it
+	cmp.w	#4*16,d0
+	bcc.b	.right
+	subq.l	#2,a0			; the rim reaches into the word before
+.right:	add.w	2(a2,d2.w),d0		; its colour's brightness
+	lea	Dust_table,a1
+	movem.l	0(a1,d0.w),d1/d3-d4	; what stays, the dots
+	and.l	d1,-MO_HALF(a0)
+	and.l	d1,2*MO_HALF(a0)
+	move.l	(a0),d0
+	and.l	d1,d0
+	or.l	d3,d0
+	move.l	d0,(a0)
+	and.l	MO_HALF(a0),d1
+	or.l	d4,d1
+	move.l	d1,MO_HALF(a0)
+	else
 	move.w	d0,d4
 	add.w	d4,d4
 	add.w	0(a4,d4.w),a0
@@ -242,6 +308,7 @@ Dust_st:
 	not.w	d1
 	move.l	0(a2,d2.w),a1
 	jsr	(a1)
+	endc
 .next:	lea	funkel_size2(a3),a3
 	dbf	d7,.dust
 	ifd	CHECK_DEFER
@@ -256,7 +323,11 @@ Dust_st:
 	move.w	d0,d4
 	and.w	#-2,d4			; the Amiga blitter ignores bit 0
 	add.w	d4,d4
+	ifd	ZIEL_MONO
+	add.w	d4,a0
+	else
 	add.w	0(a4,d4.w),a0
+	endc
 	swap	d0
 	rol.w	#4,d0
 	and.w	#15,d0			; shift
@@ -301,6 +372,7 @@ Deferred_star:
 .none:	rts
 	endc
 
+	ifnd	ZIEL_MONO
 ; Pixel_st0..15 -- a0 = byte in the ST work screen (plane 0), d0 = its
 ; pixels, d1 = not d0.  Sets ST register \1 there.  Changes nothing else.
 PIXEL_ST	macro
@@ -350,6 +422,7 @@ Pixel_routines:
 	dc.l	Pixel_st4,Pixel_st5,Pixel_st6,Pixel_st7
 	dc.l	Pixel_st8,Pixel_st9,Pixel_st10,Pixel_st11
 	dc.l	Pixel_st12,Pixel_st13,Pixel_st14,Pixel_st15
+	endc				; ZIEL_MONO
 
 	ifd	CHECK_STARS
 ; ***************************************************************************

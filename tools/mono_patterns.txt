@@ -1,0 +1,34 @@
+# mono_patterns.txt -- hand patterns for the SM124 (ENGINEMO.TOS)
+#
+# The mono build shows each of Thalion's colours as a 2x2 pattern chosen
+# from its brightness 3R+6G+B (MONO_SETS.S): black, one point of four, two
+# (grey: chequer; a hue: rows or columns), three, white.  A line here
+# replaces that pattern for one colour.  The build (tools/st_palettes.py
+# build) writes the lines behind the entries of STPAL.DAT
+# (tools/mono_patterns.py, docs/17 D1); the colour ST does not read them.
+# A hand pattern holds while the palette is at full light; dimmed or
+# faded, the computed patterns hold.
+#
+# One line per colour:
+#
+#   <palette> pattern <c> <p>    Thalion colour c (1..31) shows pattern p
+#
+# <palette> as in tools/st_palettes.txt (pal N, combat N, main, tactic,
+# automap), or "all" for every palette (a line naming the palette wins).
+# Colours 26..31 are Thalion's UI ramp in every palette; in mono they take
+# the inventory's patterns wherever they are near its brightness
+# (MONO_UI_PAT in MONO_SETS.S, docs/17 D1).  A line here still wins.
+#
+# p: one bit per point, set = white:
+#
+#   bit 0 top left    bit 1 top right    bit 2 bottom left    bit 3 bottom right
+#
+#    0 black           1, 2, 4, 8  one point
+#    9, 6  chequer     3, 12  rows      5, 10  columns
+#   14, 7, 13, 11  three points         15 white
+#
+# Avoid the sky's pattern for other colours of a 3D city palette: Thalion
+# plots the stars only where Get_pixel reads the sky back.
+#
+# Example (not active):
+#   main pattern 28 9

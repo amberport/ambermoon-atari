@@ -32,7 +32,7 @@ set -e
 cd "$(dirname "$0")/.."
 NUR="$*"
 
-bau() {	# name, cpu, tos flags, switches
+bau() {	# name, cpu, switches
 	if [ -n "$NUR" ]; then
 		case " $NUR " in *" $1 "*) ;; *) return 0 ;; esac
 	fi
@@ -40,7 +40,7 @@ bau() {	# name, cpu, tos flags, switches
 	rm -rf "$ZIEL"
 	mkdir -p "$ZIEL"
 	printf "\tdc.b\t'%s.TXT',0\n" "$1" > "$ZIEL/fc_name.i"
-	VASM_CPU="$2" VASM_EXTRA="$4 -DFRAME_CLOCK=1 -DFC_NAMED=1 -I$ZIEL" \
+	VASM_CPU="$2" VASM_EXTRA="$3 -DFRAME_CLOCK=1 -DFC_NAMED=1 -I$ZIEL" \
 		sh tools/build_engine.sh "$ZIEL/ENGINE.TOS" "$ZIEL" > "$ZIEL/build.txt" 2>&1 \
 		|| { cat "$ZIEL/build.txt"; exit 1; }
 	# Only the expected warnings (CLAUDE.md): 22, four times 58, 62; and
@@ -50,7 +50,8 @@ bau() {	# name, cpu, tos flags, switches
 	ANDERE=$(grep -E '^warning|^error' "$ZIEL/build.txt" | grep -vE '^warning (22|58|62|2047)[ :]' || true)
 	if [ -n "$ANDERE" ]; then echo "$ANDERE" >&2; exit 1; fi
 	cp "$ZIEL/ENGINE.TOS" "build/$1.TOS"
-	vlink -b ataritos -s -tos-flags "$3" -N Program .text -N Fast_DATA .data -N Fast_BSS .bss \
+	# -tos-flags as in build_engine.sh, or the cross-check stops.
+	vlink -b ataritos -s -tos-flags 7 -N Program .text -N Fast_DATA .data -N Fast_BSS .bss \
 		-N Longword_BSS .bss -N Chip_BSS .bss -M \
 		-o "$ZIEL/x.TOS" "$ZIEL/engine.o" "$ZIEL/spiel.o" > "build/$1.map"
 	cmp "$ZIEL/x.TOS" "build/$1.TOS"
@@ -59,12 +60,12 @@ bau() {	# name, cpu, tos flags, switches
 	echo "  build/$1.TOS, build/$1.map, writes $1.TXT"
 }
 
-bau T82F 68030 6 ""
-bau T82FTH 68030 6 "-DD3_THALION=1"
-bau T82S 68000 0 "-DZIEL_ST=1"
-bau T82STH 68000 0 "-DZIEL_ST=1 -DD3_THALION=1"
-bau T85S 68000 0 "-DZIEL_ST=1 -DTEX_ST=1"
-bau T82FL 68030 6 "-DFC_LIGHT=1"
-bau T85SL 68000 0 "-DZIEL_ST=1 -DTEX_ST=1 -DFC_LIGHT=1"
-bau T89SL 68000 0 "-DZIEL_ST=1 -DTEX_ST=1 -DFC_LIGHT=1"
-bau T89FL 68030 6 "-DFC_LIGHT=1"
+bau T82F 68030 ""
+bau T82FTH 68030 "-DD3_THALION=1"
+bau T82S 68000 "-DZIEL_ST=1"
+bau T82STH 68000 "-DZIEL_ST=1 -DD3_THALION=1"
+bau T85S 68000 "-DZIEL_ST=1 -DTEX_ST=1"
+bau T82FL 68030 "-DFC_LIGHT=1"
+bau T85SL 68000 "-DZIEL_ST=1 -DTEX_ST=1 -DFC_LIGHT=1"
+bau T89SL 68000 "-DZIEL_ST=1 -DTEX_ST=1 -DFC_LIGHT=1"
+bau T89FL 68030 "-DFC_LIGHT=1"

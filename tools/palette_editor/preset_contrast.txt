@@ -1,0 +1,87 @@
+# preset_contrast.txt -- a calibration of the ST palettes with the two OKLab
+# methods (tools/st_contrast.py), as lines of tools/st_palettes.txt.
+#
+# The palette editor's button "Calibration preset" loads this file, and
+# `python3 tools/st_palettes.py build --file tools/palette_editor/preset_contrast.txt`
+# builds from it.  It holds no register values by hand: the methods compute
+# them.  What it does hold is the choice made per palette: contrast or accent
+# (accent where a rare saturated colour must stay: the red mushrooms of the
+# forest moon, the fire in Grandfather's house, the blue bottles of the
+# inventory), the own groups and the ramp lines.  The 17 palettes without
+# pictures keep the default.
+main method weighted oklab contrast accent
+main ramp 4
+main own 7
+main own 6
+tactic method weighted oklab contrast accent
+pal 1 method weighted oklab contrast
+pal 1 ramp 4
+pal 1 own 21
+pal 1 own 5 6
+pal 1 own 9 10 11
+pal 2 method weighted oklab contrast accent
+pal 2 ramp 3
+pal 2 own 21
+pal 2 own 22
+pal 2 own 19 20
+pal 3 method weighted oklab contrast
+pal 3 own 22 23
+pal 3 own 10 11
+pal 3 own 7
+pal 4 method weighted oklab contrast
+pal 4 ramp 4
+pal 4 own 7 8
+pal 5 method weighted oklab contrast
+pal 6 method weighted oklab contrast
+pal 6 own 14 15
+pal 6 own 12 13
+pal 7 method weighted oklab contrast accent
+pal 7 ramp 4
+pal 7 own 23 24
+pal 7 own 6 7
+pal 7 own 15
+pal 10 method weighted oklab contrast
+pal 11 method weighted oklab contrast accent
+pal 12 method weighted oklab contrast
+pal 12 own 12 13
+pal 12 own 2 3
+pal 13 method weighted oklab contrast
+pal 14 method weighted oklab contrast
+pal 14 own 14 15
+pal 15 method weighted oklab contrast
+pal 15 own 12 13
+pal 16 method weighted oklab contrast
+pal 16 own 12 13
+pal 17 method weighted oklab contrast
+pal 17 own 12 13
+pal 18 method weighted oklab contrast
+pal 19 method weighted oklab contrast
+pal 20 method weighted oklab contrast
+pal 21 method weighted oklab contrast
+pal 22 method weighted oklab contrast accent
+pal 23 method weighted oklab contrast
+pal 24 method weighted oklab contrast accent
+pal 25 method weighted oklab contrast accent
+pal 26 method weighted oklab contrast
+pal 27 method weighted oklab contrast
+pal 32 method weighted oklab contrast
+pal 33 method weighted oklab contrast
+pal 34 method weighted oklab contrast
+pal 35 method weighted oklab contrast
+pal 37 method weighted oklab contrast
+pal 40 method weighted oklab contrast
+combat 28 method weighted oklab contrast accent
+combat 29 method weighted oklab contrast
+combat 30 method weighted oklab contrast
+combat 31 method weighted oklab contrast
+combat 36 method weighted oklab contrast
+combat 39 method weighted oklab contrast
+combat 41 method weighted oklab contrast accent
+combat 42 method weighted oklab contrast accent
+combat 43 method weighted oklab contrast
+combat 44 method weighted oklab contrast accent
+combat 45 method weighted oklab contrast
+combat 46 method weighted oklab contrast accent
+combat 47 method weighted oklab contrast
+combat 48 method weighted oklab contrast
+combat 49 method weighted oklab contrast accent

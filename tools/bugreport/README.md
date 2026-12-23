@@ -49,15 +49,17 @@ outside RAM, no dump".
 4. `BUGREPRT.TXT` is written again with the probes. A key ends it.
 
 The load address in `START.TXT` turns the PC of the record into an offset in
-the symbol map of the same build (CLAUDE.md, "Bombs on the Falcon"; for the
-ST, vlink with `-tos-flags 0`).
+the symbol map of the same build (step by step:
+`docs/developer/howto-2-faults.md`, "A crash").
 
 ## Tested
 
 - **Hardware:** the five reports from the STacy with PAK 68/3 (68030 at
   40 MHz with TOS 3.06, and 68000 at 8 MHz with TOS 1.04), in
-  `docs/bugreports/stacy-2026-11-21/`. Analysis:
-  `docs/handover-stacy-spurious-2026-11-28.md`.
+  `docs/bugreports/stacy-2026-11-21/`. They showed a spurious interrupt
+  (vector 24) right after the ST's Timer C wrapper lowered the interrupt
+  mask, on the 68030 at 40 MHz only; since then the game points vector 24
+  at an `rte` while it runs (`St_spur_an` in `ST_LIB.S`).
 - **Hatari** (EmuTOS 1.4, 4 MB), `examples/`:
 
 | Example | Machine | Call | Crash record |

@@ -19,7 +19,12 @@ python3 install.py GAME_FILES
 ```
 
 `GAME_FILES` is the Amiga folder `Amberfiles`, a folder above it, a zip, or
-the disk images (ADF, DMS, IPF). For the YM music put `ambermon.snd`
+the disk images (ADF, DMS, IPF). Without a name the tool looks for them
+beside itself and in the current folder; so you can also put the zip, the
+disk images or the folder `Amberfiles` beside `install.py` and start it with
+a double click. It takes what it finds only if there is exactly one set;
+otherwise it lists what it found and asks you to name one. After a double
+click the window stays open until you press Enter. For the YM music put `ambermon.snd`
 (`big_alec/ambermon.snd` from the SNDH archive) beside `install.py`, or name
 it with `--ym ambermon.snd`. The tool writes `MUSIK_YM.BIN`; the game reads
 only that file, never the `.snd`.
@@ -29,7 +34,7 @@ line per step, then what you now have on each machine. A fresh install
 with `ambermon.snd` beside it:
 
 ```
-  ok       Programs     Falcon, TT, ST
+  ok       Programs     Falcon, TT, ST, ST mono
   ok       Game files   ambermoone.zip
   ok       Version      matches the programs
   ok       YM music     from ./ambermon.snd
@@ -37,8 +42,9 @@ with `ambermon.snd` beside it:
   ok       Copy         111 files
 What you have now
   Falcon      game and intros, Thalion's music (DSP)
-  TT          game, YM music; intros silent for now
+  TT          game and intros, Thalion's music
   ST          game and intros, YM music
+  ST mono     game and intros, YM music
   Save games  Thalion's start (character editor)
   Settings    AMBER.INF new (defaults)
 Next: copy the folder ATARI to the Atari and start AMBER.TOS.
@@ -49,7 +55,7 @@ The word in front says what happened:
 | Word | Meaning |
 |---|---|
 | `ok` | found, checked or copied |
-| `missing` | not found; the game runs without it. For the YM music the line lists the folders searched: TT and ST then stay silent |
+| `missing` | not found; the game runs without it. For the YM music the line lists the folders searched: the ST then stays silent, the Falcon and the TT play Thalion's music unless `MUSIC=YM` |
 | `kept` | already there and left as it was (e.g. `MUSIK_YM.BIN` from an earlier run) |
 | `new` | not there before: Thalion's start, a new party in the character editor |
 | `taken` | from the old installation (`--saves`, below) |
@@ -61,8 +67,11 @@ On a terminal the word is coloured (`ok` green, `missing`, `kept` and
 it is plain text.
 
 "What you have now" follows `AMBER.INF`: with `VARIANT=ST` the Falcon and
-TT lines name the ST's game and intros with the YM music, and on the
-Falcon `MUSIC=OFF`, `CPU` or `YM` show there.
+TT lines name the ST's game and intros with the YM music; `MUSIC=OFF`
+shows on every line, `YM` on the Falcon's and the TT's, `CPU` on the
+Falcon's. "ST mono" is an ST or STE with the monochrome monitor SM124; it
+has programs of its own. The YM music plays in the game: the intros and the
+extro have none on the ST, in colour or mono.
 
 Then copy `ATARI/` to the Atari and start `AMBER.TOS`, or `AMBERCFG.PRG`
 to choose the settings first.
@@ -106,7 +115,7 @@ reported once, so start it only after the crash you mean.
 
 ## `MUSIK_YM.INF`: which YM piece plays where
 
-The YM plays on the ST, the STE and the TT, and on the Falcon with `MUSIC=YM` in
+The YM plays on the ST and the STE (in colour and on the SM124), and on the Falcon and the TT with `MUSIC=YM` in
 `AMBER.INF`.
 
 Thalion's game has 32 pieces. Big Alec's YM version has 14 of them; in

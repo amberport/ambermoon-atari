@@ -97,7 +97,8 @@ Musik_laden:
 ; MUSIC= in AMBER.INF decides how (E17), the file looked for in AMBFILES\
 ; first, then next to the program: OFF silent, CPU the processor,
 ; everything else (DSP, YM, no file, no MUSIC=) the DSP; YM on the Falcon
-; means DSP here (user, 2026-10-12).
+; means DSP here (user, 2026-10-12).  The TT has no DSP: anything but OFF
+; is the processor on the STE/TT DMA sound (MISCHER.S, since 2026-12-17).
 ; Nothing happens when Musik_laden failed.
 ;   IN : a0 = Thalion's word "music on" (tick only while it is set; Thalion
 ;        writes -1 or 0, so its first byte will do)
@@ -139,9 +140,6 @@ Musik_mischen:
 	bra.b	.wahl
 .cpu:	moveq	#MISCHER_CPU,d0
 .wahl:
-	IFD	ZIEL_TT
-	moveq	#0,d0			; the TT: silent for now (AMIGA_TT.S)
-	ENDC
 	move.w	d0,MS_WAHL(a1)
 	move.l	a1,a0
 	bsr	Mischer_install

@@ -98,8 +98,8 @@ sf_range:
 sf_gesammelt:
 	; Die Verlaeufe (R_range) setzen oder zum Blenden vormerken, nach
 	; Thalions Regeln (RASTER.S).  Die Liste steht in Letzte_RL, auch beim
-	; Abblenden.  The ST keeps the gradients flat: its Bereiche_sammeln
-	; gives d0 = 0 (ST_LIB.S), so only the palettes count there.
+	; Abblenden.  On the ST Bereiche_sammeln (ST_LIB.S) gives d0 = 0 and
+	; only marks the sky steps, which Platz_setzen builds with the places.
 	move.l	Letzte_RL,a0
 	jsr	Bereiche_sammeln	; d0 = zu blendende Plaetze
 	tst.w	d7
@@ -197,7 +197,7 @@ sf_platz_weiter:
 	addq.w	#1,d3
 	cmp.w	#PLAETZE,d3
 	bcs.b	sf_platz
-	jsr	Bereiche_schritt	; die Verlaeufe im selben Bild (ST: none)
+	jsr	Bereiche_schritt	; die Verlaeufe im selben Bild (ST: the sky steps)
 	bsr	My_vsync
 	addq.w	#1,d6
 	cmp.w	#FADE_STUFEN,d6
