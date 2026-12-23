@@ -35,7 +35,7 @@ grep -rn "DEVIATION (goal" engine shared tools lader intro extro fantasy amiga m
 | D13 | 1 | Our rotation of the 3D point grid and our sort of the faces instead of Thalion's `rotate_y` and `Quicksort`; same results | all | `HULL/D3_GEOM.S`, `HULL/D3_FRAME.S` |
 | D14 | 1 | ST intros with `LOWER_BORDER=CLOSED`: the lower border stays shut, 200 lines of each picture, the intro's window moved per scene; from a 68020 on always so | ST/STE | `intro_st/INTRO_ST.S`, `SHOW_ST.S`, `intro_st_defs.i`, `fantasy_st/FANTASY_ST.S` |
 | D15 | 1 | Combat pace: while a combat round plays, a frame is shown no sooner than 1/25 s after the one before | all | `HULL/LIBRARY.S` |
-| D16 | 1 | Bug fixes of the original: 40 corrected places in 13 of Thalion's game files, applied to copies at build time (crashes, record sizes, ageing, unsigned gold, random rewards, the parade, remove curse); 31 of them for 1.01 and 1.07 (save game exchange with the Amiga); `THALION_FIXES=NO` turns them all off | all | `tools/thalion_fixes.py`, `tools/build_engine.sh`, `tools/einheiten_verbinden.py` |
+| D16 | 1 | Bug fixes of the original: 40 corrected places in 13 of Thalion's game files, applied to copies at build time (crashes, record sizes, ageing, unsigned gold, random rewards, the parry, remove curse); 31 of them for 1.01 and 1.07 (save game exchange with the Amiga); `THALION_FIXES=NO` turns them all off | all | `tools/thalion_fixes.py`, `tools/build_engine.sh`, `tools/einheiten_verbinden.py` |
 | D17 | 1 | Combat on the colour ST: when drawing a step of a round took 4/50 s or more, the next step is worked out by Thalion's code but its picture is not drawn; no effect, sound or step is lost | ST/STE, colour | `HULL/ST_STEPS.S` |
 
 Not deviations: the 8.3 names of the game files (the contents stay as
@@ -787,8 +787,8 @@ listed in the table in the tool. By effect:
   the party had more than 32767 gold (trainer, healer, sage, inn, shops);
   F38 to F40 the same at the enchanter, the food merchant and the seller
   of horses and ships.
-- **The parade:** `Probe_100` returns plus for a success, but the blow went
-  on after a successful parade and was deflected after a failed one. F34
+- **The parry:** `Probe_100` returns plus for a success, but the blow went
+  on after a successful parry and was deflected after a failed one. F34
   (close combat) and F36 (long range) turn the branch round; F35 rolls the
   defender's skill against a shot instead of the attacker's. No version of
   the Amiga corrects this, so fights feel different from there.

@@ -31,7 +31,7 @@
 
 ### All machines
 
-- **A few known bugs of the original game corrected,** most of them after Pyrdacor's work on the Amiga version: leaving a conversation without taking the offered items, the giant eagle, the airship's automap, gold above 32767, the spell "remove curse" and some smaller ones. **Parade works the right way round:** a high skill now deflects more often, not less, so fights are harder for characters who parade badly. Save games still go back and forth with the Amiga. The list: [docs/developer/13-deviations.md](docs/developer/13-deviations.md), D16.
+- **A few known bugs of the original game corrected,** most of them after Pyrdacor's work on the Amiga version: leaving a conversation without taking the offered items, the giant eagle, the airship's automap, gold above 32767, the spell "remove curse" and some smaller ones. **Parrying works the right way round:** a high skill now deflects more often, not less, so fights are harder for characters who parry badly. Save games still go back and forth with the Amiga. The list: [docs/developer/13-deviations.md](docs/developer/13-deviations.md), D16.
 - **3D walls:** a plain wall no longer shows windows or pillars that belong to another wall with the same graphic.
 - **Every program starts sooner.**
 - **English messages throughout.** A start error names its reason, and a program on the wrong machine says which one it needs.

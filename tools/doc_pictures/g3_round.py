@@ -39,7 +39,7 @@ ASK = [
     ("can it be hurt?", "petrified: \"Cannot damage\"", "lib"),
     ("magic of armour > of weapon?", "\"Magic too strong\"", "lib"),
     ("attack skill: roll", "\"Attack failed\"", "thalion"),
-    ("ordered to parade, roll made?", "\"Deflected\"; weapons may break", "thalion"),
+    ("ordered to parry, roll made?", "\"Deflected\"; weapons may break", "thalion"),
     ("critical hit skill: roll", "all life points gone (not end monsters)", "thalion"),
     ("damage minus protection", "0 or less: \"No damage\"", "thalion"),
 ]

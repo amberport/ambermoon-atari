@@ -232,7 +232,7 @@ D16: the effect, and the number of places, which stands there several times.
   `SAVE_GAME_FIXES`? `build/build.log` says how many were left out.
 - **Corrected where it shows, not where it is.** If the value arrives wrong, the
   error is in the caller, and other callers have it too.
-- **The rules of the game change.** Turning the parade round made fights feel
+- **The rules of the game change.** Turning the parry round made fights feel
   different. That can be right, but it has to stand in chapter 14, or the next
   player reports it as a fault.
 

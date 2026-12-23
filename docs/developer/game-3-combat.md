@@ -59,7 +59,7 @@ character data, flags, and how much damage it has done so far.
 | Order | Kept for the next round? |
 |---|---|
 | close range, long range | yes, until the target dies or has gone, the weapon breaks or the ammunition is used up |
-| parade | yes |
+| parry | yes |
 | move, spell, use an item | no |
 | flee | the member is out |
 
@@ -97,8 +97,8 @@ Four things follow from this that one can feel while playing:
   acts. If the member a spell was meant for has moved away, it is wasted.
 - **An order aims at a square, not at a person.** Whoever stands there when
   the blow comes is hit; if nobody does: "Missed".
-- **Parading does not depend on speed.** What counts is that the order of
-  this round is "parade", not whether its owner has had the turn yet.
+- **Parrying does not depend on speed.** What counts is that the order of
+  this round is "parry", not whether its owner has had the turn yet.
 - **A party that is asleep has lost.** Only members *under control* count
   (not dead, petrified, asleep, mad or in panic). Monsters count until they
   are dead or have fled.
@@ -114,11 +114,11 @@ The picture above shows the ladder of checks, for a close attack
 | Step | Formula |
 |---|---|
 | skill (`Probe_100`) | a roll from 0 to 99, not above the skill; 0 never succeeds |
-| parade | the same roll with the defender's skill; if it succeeds, the blow is deflected |
+| parry | the same roll with the defender's skill; if it succeeds, the blow is deflected |
 | damage | weapon + magic + strength / 25; party: + the attack spell in %; of this 50 to 100 % at random |
 | protection | armour + magic + constitution / 25; party: + the shield spell in %; of this 50 to 100 % at random |
 | life points lost | damage − protection |
-| breaking | each item has a chance in thousandths (`Item_break`): the weapon with every blow that does not miss, sword and shield of the one who parades, the armour of the one who is hit |
+| breaking | each item has a chance in thousandths (`Item_break`): the weapon with every blow that does not miss, sword and shield of the one who parries, the armour of the one who is hit |
 
 A critical hit does not multiply the damage, it **takes all life points**.
 End monsters are safe from it.
@@ -151,7 +151,7 @@ he goes on.
 **Attack, but how?** It draws one of 16 lots: 8 for magic, 6 for long
 range, 2 for close range. What it cannot do is drawn again, and what fails
 (no target, no spell points) is tried no more in this round. Close range
-also means walking there. If nothing is left, it parades.
+also means walking there. If nothing is left, it parries.
 
 **Attack, but whom?** Whoever has done the most damage per attack so far
 (`Part_mean_damage`). In the first round all are equal, and chance
@@ -282,7 +282,7 @@ needs longer than that for a frame anyway (chapter 13, D15).
 **Corrected errors.** Seven of the corrections in
 [chapter 14](14-original-errors.md) are in the
 combat: which row a monster's spell goes for (F30), whose shield spell
-counts (F31), the spell point stealer (F32, F33) and the parade (F34 to
+counts (F31), the spell point stealer (F32, F33) and the parry (F34 to
 F36). The tables above
 describe the corrected code.
 
@@ -294,8 +294,8 @@ describe the corrected code.
 - **Nothing in a round returns to the main loop.** All frames of a round are
   drawn by `Update_combat_screen`, deep inside the actions. What must happen
   every frame has to hang in a queue ([G1](game-1-modules.md)).
-- **Parading differs from the Amiga.** In Thalion's source both routines go
-  on with the blow if the parade succeeds, and deflect it if it fails;
+- **Parrying differs from the Amiga.** In Thalion's source both routines go
+  on with the blow if the parry succeeds, and deflect it if it fails;
   against a shot, `Do_long_range` also rolls the skill of the *attacker*.
   Every version of the Amiga plays that way. Here the build corrects it, so
   the source and the running program do not agree at these lines

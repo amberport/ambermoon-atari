@@ -212,23 +212,23 @@ FIXES = [
       + "; FIX F33: was d0, the caster's new PP"],
      "(the victim lost the caster's new PP)"),
 
-    # ---- the parade (user, 2026-12-22; Docs' finding) ----------------------
+    # ---- the parry (user, 2026-12-22; Docs' finding) ----------------------
     # Probe_100 (MAIN.S) returns pl for a success; the blow went on after a
     # success and was deflected after a failure.
     ("F34", "COMBAT/COMBAT.S", 1007, ["bpl.s .Ok3"],
      [T + "bmi.s" + T + ".Ok3" + T + T + T
-      + "; FIX F34: was bpl, a failed parade deflected the blow"],
-     "Parading worked the wrong way round: the higher the skill, the less"
+      + "; FIX F34: was bpl, a failed parry deflected the blow"],
+     "Parrying worked the wrong way round: the higher the skill, the less"
      " it helped (close combat)"),
     ("F35", "COMBAT/COMBAT.S", 1299,
      ["move.w SParade(a2),d0", "add.w SParade+Magic(a2),d0"],
      [T + "move.w" + T + "SParade(a3),d0" + T + T
       + "; FIX F35: the defender's skill, not the attacker's (a2)",
       T + "add.w" + T + "SParade+Magic(a3),d0"],
-     "Against a shot the attacker's parade skill was rolled"),
+     "Against a shot the attacker's parry skill was rolled"),
     ("F36", "COMBAT/COMBAT.S", 1302, ["bpl.s .Ok3"],
      [T + "bmi.s" + T + ".Ok3" + T + T + T
-      + "; FIX F36: was bpl, a failed parade deflected the shot"],
+      + "; FIX F36: was bpl, a failed parry deflected the shot"],
      "(the wrong way round, as F34, long range)"),
 
     # ---- remove curse and the rest of the gold (user, 2026-12-22) ----------

@@ -103,15 +103,15 @@ before. The port fixes both when it is built with the files of 1.22.
 
 | What goes wrong in Thalion's game | Fixed in this Atari port | Fixed in Pyrdacor's 1.22 | Fix | Place in the code |
 |---|---|---|---|---|
-| Parading works the wrong way round: the blow is deflected when the roll *fails*. The higher the skill, the less it helps; with a skill of 0 every blow is deflected | fixed | **not fixed** | F34, F36 | `COMBAT/COMBAT.S`, `Do_close_range`, `Do_long_range` |
+| Parrying works the wrong way round: the blow is deflected when the roll *fails*. The higher the skill, the less it helps; with a skill of 0 every blow is deflected | fixed | **not fixed** | F34, F36 | `COMBAT/COMBAT.S`, `Do_close_range`, `Do_long_range` |
 | Against a shot, the skill of the *attacker* is rolled | fixed | **not fixed** | F35 | `COMBAT/COMBAT.S`, `Do_long_range` |
 | The party's shield spell protects the one who is attacked by the party: the monsters | fixed | **not fixed**; fixed later in the source | F31 | `COMBAT/COMBAT.S` |
 | Spell points stolen: the victim loses the wrong amount, the globes have the wrong size | fixed | fixed | F32, F33 | `COMBAT/COMBAT_M.S` |
 | When a monster chooses the row for a spell, only the first square of the back row counts, so that row is hardly ever chosen | fixed | fixed | F30 | `COMBAT/MONSTER_.S` |
 | A monster can cast a spell left over from another one (in 1.07 only Drek the mage and S'Lorwin can get there) | **not fixed** | **not fixed** | – | `COMBAT/MONSTER_.S`, `Try_magical_attack` |
 
-No version for the Amiga fixes the parade, so **fights feel different
-in the port**: whoever parades badly is hit more often, whoever parades well
+No version for the Amiga fixes the parry, so **fights feel different
+in the port**: whoever parries badly is hit more often, whoever parries well
 less. This holds for the monsters too. How a blow is worked out step by step:
 [G3](game-3-combat.md).
 
