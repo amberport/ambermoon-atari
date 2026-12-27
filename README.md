@@ -3,7 +3,7 @@
 > A technical approach to the question:  
 > **What might Ambermoon have felt like on the Atari ST and Falcon?**
 
-*An unofficial fan project. It is not affiliated with Thalion or with the current rights holders.*
+*An unofficial fan project by Palanor. It is not affiliated with Thalion or with the current rights holders.*
 
 <p align="center">
   <a href="docs/screenshots/falcon-fantasy.png"><img src="docs/screenshots/falcon-fantasy.png" width="32%" align="top" alt="Falcon030: the fantasy intro"></a>
